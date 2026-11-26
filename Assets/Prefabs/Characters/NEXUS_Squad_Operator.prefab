@@ -1,0 +1,156 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &7553296231512996959
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -293203802875518696, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_Name
+      value: NEXUS_Squad_Operator
+      objectReference: {fileID: 0}
+    - target: {fileID: -143913415002494984, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 9cfaa888f4486334ab31f9a65e6540c9, type: 2}
+    - target: {fileID: -143913415002494984, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 37217742da473804dab78ee79c9bcc03, type: 2}
+    - target: {fileID: -143913415002494984, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 5734eb2757d872d458d2c5febe9f59dc, type: 2}
+    - target: {fileID: -143913415002494984, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ca6c37fa1ac16ce4394b3285240e3b7b, type: 2}
+    - target: {fileID: -143913415002494984, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 08100a4cf27061d4ab11fd4b83b9f137, type: 2}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.875
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881466077556996133, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: -293203802875518696, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7698776900883776507}
+    - targetCorrespondingSourceObject: {fileID: -293203802875518696, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5090783409639073892}
+    - targetCorrespondingSourceObject: {fileID: -293203802875518696, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2421357367024847521}
+  m_SourcePrefab: {fileID: -3199799093341109342, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+--- !u!1 &1386236044788063559 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -293203802875518696, guid: 1fa703b828326d24ba0ff88a7e613d5c, type: 3}
+  m_PrefabInstance: {fileID: 7553296231512996959}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &7698776900883776507
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1386236044788063559}
+  m_Enabled: 1
+  m_Avatar: {fileID: 9000000, guid: 5169cff42f9893a41b35633d8ff94b41, type: 2}
+  m_Controller: {fileID: 9100000, guid: 48db7255b4ab9854ab699d4b2d967e10, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!143 &5090783409639073892
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1386236044788063559}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 1.86
+  m_Radius: 0.29
+  m_SlopeLimit: 45
+  m_StepOffset: 0.28
+  m_SkinWidth: 0.035
+  m_MinMoveDistance: 0
+  m_Center: {x: 0, y: 0.93, z: 0}
+--- !u!114 &2421357367024847521
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1386236044788063559}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a7acea17cbd9354fb86aa90be458d14, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NexusAnimatorDriver
+  targetAnimator: {fileID: 0}
+  characterController: {fileID: 0}
+  speedParameter: MoveSpeed
+  smoothing: 10

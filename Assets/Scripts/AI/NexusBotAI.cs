@@ -1,0 +1,261 @@
+using UnityEngine;
+
+[RequireComponent(typeof(CharacterController))]
+public class NexusBotAI : MonoBehaviour
+{
+    [Header("Targeting")]
+    [SerializeField] private float detectionRange = 42f;
+    [SerializeField] private float attackRange = 22f;
+    [SerializeField] private float fireInterval = 0.9f;
+    [SerializeField] private int damagePerShot = 8;
+    [SerializeField] private LayerMask obstacleMask = ~0;
+
+    [Header("Movement")]
+    [SerializeField] private float moveSpeed = 3.4f;
+    [SerializeField] private float turnSpeed = 8f;
+    [SerializeField] private float gravity = -20f;
+    [SerializeField] private float stoppingDistance = 13f;
+    [SerializeField] private float obstacleCheckDistance = 2.2f;
+
+    private CharacterController controller;
+    private FPSDamageable target;
+    private float nextShot;
+    private float verticalVelocity;
+    private float retargetAt;
+    private Vector3 wanderDirection;
+    
+    [Header("Difficulty")]
+    public enum BotDifficulty { Recruit, Soldier, Elite }
+    [SerializeField] private BotDifficulty difficulty = BotDifficulty.Soldier;
+    [SerializeField] private float strafeInterval = 1.1f;
+
+    [Header("Hearing & Investigation")]
+    [SerializeField] private float hearingSensitivity = 1f;
+    [SerializeField] private float investigateSpeedMultiplier = 0.8f;
+    [SerializeField] private float investigateDuration = 5f;
+    private Vector3 lastHeardPosition;
+    private float investigateUntil;
+    private bool hasHeardNoise;
+private float wanderUntil;
+    private float strafeDir = 1f;
+    private float nextStrafeAt;
+    private FPSDamageable selfDamageable;
+
+    private void Awake()
+    {
+        controller = GetComponent<CharacterController>();
+        if (controller == null) controller = gameObject.AddComponent<CharacterController>();
+        selfDamageable = GetComponent<FPSDamageable>();
+        if (selfDamageable != null) selfDamageable.Damaged += OnDamaged;
+    }
+
+    private void OnDestroy()
+    {
+        if (selfDamageable != null) selfDamageable.Damaged -= OnDamaged;
+    }
+
+    private void OnDamaged(int amount)
+    {
+        if (target == null) return;
+        // Return fire faster when hit.
+        nextShot = Mathf.Min(nextShot, Time.time + ReactionDelay() * 0.5f);
+    }
+
+    private float Accuracy()
+    {
+        switch (difficulty)
+        {
+            case BotDifficulty.Recruit: return 0.45f;
+            case BotDifficulty.Elite: return 0.92f;
+            default: return 0.72f;
+        }
+    }
+
+    private float ReactionDelay()
+    {
+        switch (difficulty)
+        {
+            case BotDifficulty.Recruit: return 0.55f;
+            case BotDifficulty.Elite: return 0.12f;
+            default: return 0.3f;
+        }
+    }
+
+    private float SpeedMultiplier()
+    {
+        switch (difficulty)
+        {
+            case BotDifficulty.Recruit: return 0.85f;
+            case BotDifficulty.Elite: return 1.25f;
+            default: return 1f;
+        }
+    }
+
+private void Update()
+    {
+        if (Time.time >= retargetAt || target == null || !target.gameObject.activeInHierarchy)
+        {
+            AcquireTarget();
+            retargetAt = Time.time + Random.Range(0.35f, 0.7f);
+        }
+
+        Vector3 desired = Vector3.zero;
+        if (target != null)
+        {
+            Vector3 toTarget = target.transform.position - transform.position;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            if (distance > 0.01f)
+            {
+                Vector3 direction = toTarget.normalized;
+                if (distance > stoppingDistance) desired = AvoidObstacles(direction);
+                Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
+                if (distance <= attackRange && HasLineOfSight()) TryShoot();
+            }
+        }
+        else if (hasHeardNoise && Time.time < investigateUntil)
+        {
+            Vector3 toNoise = lastHeardPosition - transform.position;
+            toNoise.y = 0f;
+            if (toNoise.magnitude > 1.4f)
+            {
+                Vector3 direction = toNoise.normalized;
+                desired = AvoidObstacles(direction) * investigateSpeedMultiplier;
+                Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
+            }
+            else
+            {
+                hasHeardNoise = false;
+                investigateUntil = Time.time + 1.2f;
+                wanderUntil = Time.time + 1.2f;
+            }
+        }
+        else
+        {
+            hasHeardNoise = false;
+            if (Time.time >= wanderUntil)
+            {
+                Vector2 random = Random.insideUnitCircle.normalized;
+                wanderDirection = new Vector3(random.x, 0f, random.y);
+                wanderUntil = Time.time + Random.Range(1.5f, 3.5f);
+            }
+            desired = AvoidObstacles(wanderDirection) * 0.35f;
+            if (desired.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(desired), turnSpeed * Time.deltaTime);
+        }
+
+        if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+        verticalVelocity += gravity * Time.deltaTime;
+        Vector3 velocity = desired * moveSpeed + Vector3.up * verticalVelocity;
+        controller.Move(velocity * Time.deltaTime);
+    }
+
+private void AcquireTarget()
+    {
+        FPSDamageable[] candidates = FindObjectsByType<FPSDamageable>();
+        float best = detectionRange;
+        FPSDamageable chosen = null;
+        Vector3 eye = transform.position + Vector3.up * 2.0f;
+        foreach (FPSDamageable candidate in candidates)
+        {
+            if (candidate == null || !candidate.gameObject.activeInHierarchy || candidate.health <= 0) continue;
+            NexusPlayerHealth playerTarget = candidate.GetComponent<NexusPlayerHealth>();
+            if (playerTarget == null || playerTarget.IsDead || playerTarget.IsSpawnProtected) continue;
+
+            Vector3 point = candidate.transform.position + Vector3.up * 0.8f;
+            Vector3 delta = point - eye;
+            float distance = delta.magnitude;
+            if (distance >= best || distance < 0.01f) continue;
+            float angle = Vector3.Angle(transform.forward, delta.normalized);
+            if (angle > 65f) continue;
+            if (!HasSightTo(candidate)) continue;
+            best = distance;
+            chosen = candidate;
+        }
+        if (chosen != null)
+        {
+            target = chosen;
+            hasHeardNoise = false;
+        }
+    }
+
+private Vector3 AvoidObstacles(Vector3 direction)
+    {
+        Vector3 origin = transform.position + Vector3.up * 0.9f;
+        if (!Physics.SphereCast(origin, 0.28f, direction, out RaycastHit hit,
+            obstacleCheckDistance, obstacleMask, QueryTriggerInteraction.Ignore))
+            return direction;
+
+        Vector3 left = Quaternion.AngleAxis(-55f, Vector3.up) * direction;
+        Vector3 right = Quaternion.AngleAxis(55f, Vector3.up) * direction;
+        RaycastHit sideHit;
+        bool leftBlocked = Physics.SphereCast(origin, 0.28f, left, out sideHit,
+            obstacleCheckDistance * 0.8f, obstacleMask, QueryTriggerInteraction.Ignore);
+        bool rightBlocked = Physics.SphereCast(origin, 0.28f, right, out sideHit,
+            obstacleCheckDistance * 0.8f, obstacleMask, QueryTriggerInteraction.Ignore);
+        if (!leftBlocked) return left;
+        if (!rightBlocked) return right;
+        return -direction;
+    }
+
+private bool HasSightTo(FPSDamageable candidate)
+    {
+        Vector3 origin = transform.position + Vector3.up * 2.0f;
+        Vector3 point = candidate.transform.position + Vector3.up * 1.0f;
+        Vector3 delta = point - origin;
+        if (delta.sqrMagnitude < 0.01f) return true;
+        if (Physics.Raycast(origin, delta.normalized, out RaycastHit hit, delta.magnitude + 0.15f, obstacleMask, QueryTriggerInteraction.Collide))
+            return hit.collider.GetComponentInParent<FPSDamageable>() == candidate;
+        return false;
+    }
+
+    private bool HasLineOfSight()
+    {
+        return target != null && HasSightTo(target);
+    }
+
+    private void TryShoot()
+    {
+        if (Time.time < nextShot || target == null) return;
+        nextShot = Time.time + fireInterval + Random.Range(-0.12f, 0.18f);
+        if (HasLineOfSight() && target != null)
+            target.TakeDamage(damagePerShot);
+    }
+
+
+private void OnEnable()
+    {
+        NexusNoiseSystem.NoiseEmitted += HearNoise;
+    }
+
+    private void OnDisable()
+    {
+        NexusNoiseSystem.NoiseEmitted -= HearNoise;
+    }
+
+private void HearNoise(NexusNoiseSystem.NoiseEvent noise)
+    {
+        if (noise.Source == null || noise.Source == transform || noise.Source.GetComponentInParent<NexusBotAI>() != null)
+            return;
+
+        Vector3 delta = noise.Position - transform.position;
+        delta.y = 0f;
+        float distance = delta.magnitude;
+        float effectiveRadius = noise.Radius * hearingSensitivity;
+        Vector3 ear = transform.position + Vector3.up * 2.0f;
+        Vector3 source = noise.Position + Vector3.up * 0.25f;
+        if (Physics.Linecast(ear, source, obstacleMask, QueryTriggerInteraction.Ignore))
+            effectiveRadius *= 0.55f;
+
+        if (distance > effectiveRadius) return;
+        if (distance > 0.1f)
+        {
+            lastHeardPosition = noise.Position;
+            hasHeardNoise = true;
+            investigateUntil = Time.time + investigateDuration;
+            target = null;
+        }
+    }
+}

@@ -1,0 +1,225 @@
+name: Build NEXUS STRIKE iOS IPA
+
+concurrency:
+  group: nexus-strike-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download and optimize 2K PBR textures
+        run: |
+          set -euo pipefail
+          mkdir -p Resources/Textures
+          for ASSET in Concrete012 Wood002 Plaster002; do
+            ZIP="/tmp/${ASSET}_2K-PNG.zip"
+            DEST="/tmp/${ASSET}"
+            curl --fail --location --retry 3 --retry-delay 2 \
+              "https://ambientcg.com/get?file=${ASSET}_2K-PNG.zip" \
+              --output "$ZIP"
+            mkdir -p "$DEST"
+            unzip -q "$ZIP" -d "$DEST"
+            for MAP in Color NormalGL Roughness; do
+              SOURCE="$DEST/${ASSET}_2K-PNG_${MAP}.png"
+              test -s "$SOURCE"
+              QUALITY=90
+              if [ "$MAP" = "NormalGL" ]; then QUALITY=94; fi
+              sips -s format jpeg -s formatOptions "$QUALITY" "$SOURCE" \
+                --out "Resources/Textures/${ASSET}_${MAP}.jpg" >/dev/null
+            done
+          done
+          printf '%s\n' \
+            'Concrete012, Wood002 and Plaster002: ambientCG, CC0 1.0.' \
+            '2K PNG source maps converted to optimized JPEG for iOS bundle.' \
+            > Resources/Textures/ASSET_LICENSES.txt
+          test -s Resources/Textures/Concrete012_Color.jpg
+          test -s Resources/Textures/Wood002_NormalGL.jpg
+          test -s Resources/Textures/Plaster002_Roughness.jpg
+
+      - name: Download Quaternius weapon models from Dropbox
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$DROPBOX_APP_KEY" || { echo "::error::Add the DROPBOX_APP_KEY GitHub Actions secret."; exit 1; }
+          test -n "$DROPBOX_APP_SECRET" || { echo "::error::Add the DROPBOX_APP_SECRET GitHub Actions secret."; exit 1; }
+          python3 <<'PY'
+          import base64, json, os, pathlib, urllib.parse, urllib.request
+
+          app_key = os.environ['DROPBOX_APP_KEY']
+          app_secret = os.environ['DROPBOX_APP_SECRET']
+          share_url = 'https://www.dropbox.com/scl/fo/oemvtgbepbwnsuib7tdnq/AIMeH7-RRPEkGIJn11ePpC4?rlkey=u3681whmecrapsyln709fh12f&st=uyspfxzb&dl=0'
+          root = pathlib.Path('/tmp/quaternius-shared-folder')
+          root.mkdir(parents=True, exist_ok=True)
+
+          token_req = urllib.request.Request(
+              'https://api.dropbox.com/oauth2/token',
+              data=urllib.parse.urlencode({'grant_type': 'client_credentials'}).encode(),
+              headers={'Authorization': 'Basic ' + base64.b64encode((app_key + ':' + app_secret).encode()).decode(),
+                       'Content-Type': 'application/x-www-form-urlencoded'})
+          with urllib.request.urlopen(token_req, timeout=60) as response:
+              token = json.load(response)['access_token']
+
+          def rpc(endpoint, payload):
+              req = urllib.request.Request(
+                  'https://api.dropboxapi.com/2/' + endpoint,
+                  data=json.dumps(payload).encode(),
+                  headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
+              with urllib.request.urlopen(req, timeout=120) as response:
+                  return json.load(response)
+
+          def download(relative_path, destination):
+              arg = json.dumps({'url': share_url, 'path': relative_path}, separators=(',', ':'))
+              req = urllib.request.Request(
+                  'https://content.dropboxapi.com/2/sharing/get_shared_link_file',
+                  data=b'',
+                  headers={'Authorization': 'Bearer ' + token, 'Dropbox-API-Arg': arg})
+              with urllib.request.urlopen(req, timeout=180) as response:
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.write_bytes(response.read())
+
+          pending = ['']
+          downloaded = 0
+          while pending:
+              folder_path = pending.pop(0)
+              result = rpc('files/list_folder', {
+                  'path': folder_path, 'recursive': False, 'limit': 2000,
+                  'shared_link': {'url': share_url}})
+              while True:
+                  for entry in result.get('entries', []):
+                      tag = entry.get('.tag')
+                      rel = entry.get('path_display') or entry.get('path_lower') or ''
+                      if not rel:
+                          raise RuntimeError('Dropbox returned an entry without a relative path')
+                      rel = '/' + rel.lstrip('/')
+                      if tag == 'folder':
+                          pending.append(rel)
+                      elif tag == 'file':
+                          target = root / rel.lstrip('/')
+                          download(rel, target)
+                          downloaded += 1
+                          print(f'Downloaded {rel} ({target.stat().st_size} bytes)')
+                  if not result.get('has_more'):
+                      break
+                  result = rpc('files/list_folder/continue', {'cursor': result['cursor']})
+
+          obj_dir = root / 'OBJ'
+          rifle_obj = obj_dir / 'AssaultRifle_1.obj'
+          rifle_mtl = obj_dir / 'AssaultRifle_1.mtl'
+          if not rifle_obj.is_file() or not rifle_mtl.is_file():
+              raise RuntimeError('Required AssaultRifle_1 OBJ/MTL files were not found in the shared folder')
+          if downloaded == 0:
+              raise RuntimeError('Dropbox shared folder returned no downloadable files')
+          print(f'Validated {downloaded} downloaded files from the shared folder')
+          PY
+
+          mkdir -p Resources/Models/Weapons
+          cp -R /tmp/quaternius-shared-folder/OBJ/. Resources/Models/Weapons/
+          cat > Resources/Models/Weapons/ASSET_LICENSES.txt <<'EOF'
+          Ultimate Gun Pack by Quaternius.
+          License: CC0 1.0. Source files are downloaded from the project's public Dropbox folder.
+          EOF
+          test -s Resources/Models/Weapons/AssaultRifle_1.obj
+          test -s Resources/Models/Weapons/AssaultRifle_1.mtl
+      - name: Download military soldier model from Dropbox
+        run: |
+          set -euo pipefail
+          SOLDIER_GLB="/tmp/Military_Male_03.glb"
+          DROPBOX_URL="https://www.dropbox.com/scl/fi/rus0aq0jod54afzn2sxpk/Military_Male_03.glb?rlkey=6xpdmof5t96qbo688u4in5k07&dl=1"
+          RAW_URL="https://www.dropbox.com/scl/fi/rus0aq0jod54afzn2sxpk/Military_Male_03.glb?rlkey=6xpdmof5t96qbo688u4in5k07&raw=1"
+
+          download_valid_glb() {
+            local URL="$1"
+            rm -f "$SOLDIER_GLB"
+            curl --fail --location --retry 2 --retry-delay 2 \
+              --header "User-Agent: Mozilla/5.0" "$URL" --output "$SOLDIER_GLB"
+            test -s "$SOLDIER_GLB"
+            test "$(head -c 4 "$SOLDIER_GLB")" = "glTF"
+          }
+
+          if ! download_valid_glb "$DROPBOX_URL"; then
+            echo "Primary Dropbox download was not a valid GLB; retrying raw link."
+            if ! download_valid_glb "$RAW_URL"; then
+              echo "::error::Dropbox did not return a valid Military_Male_03.glb file."
+              file "$SOLDIER_GLB" || true
+              head -c 240 "$SOLDIER_GLB" || true
+              exit 1
+            fi
+          fi
+
+          mkdir -p Resources/Models/Characters
+          cp "$SOLDIER_GLB" Resources/Models/Characters/Military_Male_03.glb
+          cat > Resources/Models/Characters/ASSET_LICENSES.txt <<'EOF'
+          Military Male 03 by CodeLove.
+          License: MIT. Preserve the original license when redistributing the model.
+          Source: https://models.codelove.in/models/military-male-03/
+          EOF
+          test -s Resources/Models/Characters/Military_Male_03.glb
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Verify generated scheme
+        run: xcodebuild -list -project NexusStrike.xcodeproj
+
+      - name: Build unsigned iOS app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project NexusStrike.xcodeproj \
+            -scheme NexusStrike \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package and verify unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/NexusStrike.app"
+          test -d "$APP_PATH"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist" | grep -Fx 'com.nexusstrike.game'
+          test -s "$APP_PATH/Textures/Concrete012_Color.jpg"
+          test -s "$APP_PATH/Textures/Wood002_NormalGL.jpg"
+          test -s "$APP_PATH/Textures/Plaster002_Roughness.jpg"
+          find "$APP_PATH" -type f -name 'AssaultRifle_1.obj' | grep -q .
+          find "$APP_PATH" -type f -name 'AssaultRifle_1.mtl' | grep -q .
+          find "$APP_PATH" -type f -name 'Military_Male_03.glb' | grep -q .
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          ditto "$APP_PATH" build/ipa/Payload/NexusStrike.app
+          (
+            cd build/ipa
+            /usr/bin/zip -qry "$GITHUB_WORKSPACE/NEXUS-STRIKE-SceneKit-Unsigned.ipa" Payload
+          )
+          IPA_PATH="$GITHUB_WORKSPACE/NEXUS-STRIKE-SceneKit-Unsigned.ipa"
+          test -s "$IPA_PATH"
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -E 'Payload/NexusStrike.app/.*/?AssaultRifle_1.obj$'
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx 'Payload/NexusStrike.app/Info.plist'
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx 'Payload/NexusStrike.app/NexusStrike'
+          echo "Unsigned IPA created: $IPA_PATH"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-STRIKE-SceneKit-IPA
+          path: NEXUS-STRIKE-SceneKit-Unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7

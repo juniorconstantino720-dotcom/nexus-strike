@@ -1,0 +1,46 @@
+name: NexusStrike
+options:
+  bundleIdPrefix: com.nexusstrike
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    PRODUCT_BUNDLE_IDENTIFIER: com.nexusstrike.game
+    PRODUCT_NAME: NexusStrike
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    INFOPLIST_KEY_CFBundleDisplayName: NEXUS STRIKE
+    INFOPLIST_KEY_NEXUS_FIREBASE_API_KEY: "$(NEXUS_FIREBASE_API_KEY)"
+    INFOPLIST_KEY_NEXUS_FIREBASE_PROJECT_ID: "nexus-strike-e818e"
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+    SUPPORTS_MACCATALYST: NO
+    INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeRight UIInterfaceOrientationLandscapeLeft"
+
+targets:
+  NexusStrike:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    resources:
+      - path: Resources/Textures
+        type: folder
+      - path: Resources/Models/Weapons
+        type: folder
+      - path: Resources/Models/Environments
+        type: folder
+      - path: Resources/Models/Characters
+        type: folder
+      - path: Resources/Models/arms_gloves_01.png
+      - path: Resources/Models/PavingStones152_1K-JPG_Color.jpg
+      - path: Resources/Models/PavingStones152_1K-JPG_NormalGL.jpg
+      - path: Resources/Models/PavingStones152_1K-JPG_Roughness.jpg
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusstrike.game
+        CODE_SIGNING_ALLOWED: NO
