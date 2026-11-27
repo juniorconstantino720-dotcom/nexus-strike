@@ -207,7 +207,7 @@ jobs:
           if-no-files-found: error
 
       - name: Criar GitHub Release da build aprovada
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3 (Node 24)
         with:
           tag_name: ios-build-${{ github.run_number }}
           name: NEXUS STRIKE iOS Build ${{ github.run_number }}
