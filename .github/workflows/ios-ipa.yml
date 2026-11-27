@@ -201,14 +201,59 @@ jobs:
           test "$IPA_BUNDLE_ID" = "com.nexusstrike.game"
           echo "IPA validado: $GITHUB_WORKSPACE/NEXUS-STRIKE-Unsigned.ipa"
 
-      - name: Upload IPA
+      - name: Upload IPA (tentativa 1)
+        id: upload_ipa_1
         uses: actions/upload-artifact@v6
+        continue-on-error: true
         with:
           name: NEXUS-STRIKE-Unsigned-IPA
           path: |
             NEXUS-STRIKE-Unsigned.ipa
             build/iOS/Info.plist
           if-no-files-found: error
+          compression-level: 0
+
+      - name: Aguardar antes da segunda tentativa de upload
+        if: steps.upload_ipa_1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Upload IPA (tentativa 2)
+        id: upload_ipa_2
+        if: steps.upload_ipa_1.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: NEXUS-STRIKE-Unsigned-IPA
+          path: |
+            NEXUS-STRIKE-Unsigned.ipa
+            build/iOS/Info.plist
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+      - name: Aguardar antes da terceira tentativa de upload
+        if: steps.upload_ipa_2.outcome == 'failure'
+        run: sleep 45
+
+      - name: Upload IPA (tentativa 3)
+        id: upload_ipa_3
+        if: steps.upload_ipa_2.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: NEXUS-STRIKE-Unsigned-IPA
+          path: |
+            NEXUS-STRIKE-Unsigned.ipa
+            build/iOS/Info.plist
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+      - name: Falhar se o upload não funcionar após 3 tentativas
+        if: always() && steps.upload_ipa_1.outcome != 'success' && steps.upload_ipa_2.outcome != 'success' && steps.upload_ipa_3.outcome != 'success'
+        run: |
+          echo "::error::GitHub artifact upload failed after 3 attempts."
+          exit 1
 
       - name: Criar GitHub Release da build aprovada
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3 (Node 24)
