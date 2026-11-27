@@ -6,13 +6,13 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 /// <summary>
-/// Called by Codemagic (-executeMethod NexusBuildScript.BuildIos) to generate the
-/// Xcode project from the Unity project. No manual steps required.
+/// Called by GameCI/Codemagic to generate the Xcode project from the Unity project.
+/// The output path must match GameCI's customBuildPath for the iOS target.
 /// </summary>
 public static class NexusBuildScript
 {
     private const string Scene = "Assets/Scenes/SampleScene.unity";
-    private const string Output = "build/ios/Xcode";
+    private const string Output = "build/iOS/iOS";
 
     public static void BuildIos()
     {
