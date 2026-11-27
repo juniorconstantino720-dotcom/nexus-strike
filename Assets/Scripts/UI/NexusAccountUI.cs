@@ -129,8 +129,7 @@ public sealed class NexusAccountUI : MonoBehaviour
             GUILayout.Space(10f);
             if (GUILayout.Button("TENTAR NOVAMENTE", button, GUILayout.Height(40f)))
             {
-                working = true;
-                _ = account.LoadPlayerProfile().ContinueWith(_ => working = false);
+                RetryProfile();
             }
         }
         else if (account.IsAuthenticated && !account.HasUsername)
@@ -143,6 +142,20 @@ public sealed class NexusAccountUI : MonoBehaviour
         }
 
         GUILayout.EndArea();
+    }
+
+    private async void RetryProfile()
+    {
+        if (working) return;
+        working = true;
+        try
+        {
+            await account.LoadPlayerProfile();
+        }
+        finally
+        {
+            working = false;
+        }
     }
 
     private void DrawAccountScreen()
