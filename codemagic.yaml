@@ -5,26 +5,80 @@ workflows:
     instance_type: mac_mini_m2
 
     environment:
-      unity: 6000.6.10f1
       xcode: latest
       groups:
         - unity_credentials
         - firebase
       vars:
         UNITY_PROJECT: .
+        UNITY_VERSION: 6000.6.10f1
+        UNITY_VERSION_CHANGESET: 40e81493c67d
         BUNDLE_ID: com.nexusstrike.game
         UNITY_XCODE: build/ios/Xcode
+        UNITY_BUILD_ARCH: arm64
         IPA_NAME: NEXUS-STRIKE-Unsigned.ipa
 
     scripts:
-      - name: Activate Unity license
+      # ---------------------------------------------------------------
+      # 1. Localizar o Unity padrão da máquina (usado só para a licença)
+      # ---------------------------------------------------------------
+      - name: Detect default Unity editor
         script: |
           set -euo pipefail
-          $UNITY_HOME/Contents/MacOS/Unity -batchmode -quit -logFile - \
-            -serial ${UNITY_SERIAL} \
-            -username ${UNITY_EMAIL} \
-            -password ${UNITY_PASSWORD}
+          if [ -z "${UNITY_HOME:-}" ] || [ ! -x "${UNITY_HOME}/Contents/MacOS/Unity" ]; then
+            CANDIDATE=$(find /Applications/Unity/Hub/Editor -maxdepth 4 \
+              -type f -path '*/Unity.app/Contents/MacOS/Unity' 2>/dev/null \
+              | sort | head -n 1 || true)
+            if [ -n "$CANDIDATE" ]; then
+              UNITY_HOME=$(printf '%s' "$CANDIDATE" | sed 's#/Contents/MacOS/Unity$##')
+            fi
+          fi
+          if [ -z "${UNITY_HOME:-}" ] || [ ! -x "${UNITY_HOME}/Contents/MacOS/Unity" ]; then
+            echo "ERRO: nenhum Unity padrao encontrado para ativar a licenca" >&2
+            exit 1
+          fi
+          echo "UNITY_HOME_DEFAULT=$UNITY_HOME" >> "$CM_ENV"
+          echo "UNITY_HOME=$UNITY_HOME" >> "$CM_ENV"
+          echo "Unity padrao para licenca: $UNITY_HOME"
 
+      # ---------------------------------------------------------------
+      # 2. Ativar licença com o Unity padrão já instalado no build machine
+      #    (Unity Hub CLI exige uma licença ativa antes de instalar versões)
+      # ---------------------------------------------------------------
+      - name: Activate Unity license (default editor)
+        script: |
+          set -euo pipefail
+          echo "UNITY_HOME padrao: $UNITY_HOME"
+          "$UNITY_HOME/Contents/MacOS/Unity" -batchmode -quit -logFile - \
+            -serial "${UNITY_SERIAL}" \
+            -username "${UNITY_EMAIL}" \
+            -password "${UNITY_PASSWORD}"
+
+      # ---------------------------------------------------------------
+      # 3. Instalar Unity 6000.6.10f1 + modulo iOS via Unity Hub CLI
+      #    (versao nao suportada via `environment: unity:` no Codemagic)
+      # ---------------------------------------------------------------
+      - name: Install Unity 6000.6.10f1 + iOS module
+        script: |
+          set -euo pipefail
+          yes Y | "/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" -- \
+            --headless install \
+            --version "${UNITY_VERSION}" \
+            --changeset "${UNITY_VERSION_CHANGESET}" \
+            -a "${UNITY_BUILD_ARCH}"
+          yes Y | "/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" -- \
+            --headless install-modules \
+            --version "${UNITY_VERSION}" \
+            -m ios \
+            -a "${UNITY_BUILD_ARCH}"
+
+          # Atualizar UNITY_HOME para a versao recem-instalada
+          echo "UNITY_HOME=/Applications/Unity/Hub/Editor/${UNITY_VERSION}/Unity.app" >> "$CM_ENV"
+          echo "UNITY_HOME apontado para: /Applications/Unity/Hub/Editor/${UNITY_VERSION}/Unity.app"
+
+      # ---------------------------------------------------------------
+      # 4. Injetar chave Firebase (grupo firebase) no projeto
+      # ---------------------------------------------------------------
       - name: Inject Firebase config into Unity project
         script: |
           set -euo pipefail
@@ -42,15 +96,23 @@ workflows:
           PY
           grep -q '"apiKey"' "$CM_BUILD_DIR/Assets/Resources/NexusFirebaseConfig.json"
 
+      # ---------------------------------------------------------------
+      # 5. Gerar projeto Xcode a partir do Unity
+      # ---------------------------------------------------------------
       - name: Generate Xcode project from Unity
         script: |
           set -euo pipefail
-          $UNITY_HOME/Contents/MacOS/Unity -batchmode -quit -logFile - \
+          echo "Unity usado no build: $UNITY_HOME"
+          "$UNITY_HOME/Contents/MacOS/Unity" -batchmode -quit -logFile - \
             -projectPath "$CM_BUILD_DIR/$UNITY_PROJECT" \
             -executeMethod NexusBuildScript.BuildIos \
+            -buildTarget iOS \
             -nographics
           test -d "$CM_BUILD_DIR/$UNITY_XCODE/Unity-iPhone.xcodeproj"
 
+      # ---------------------------------------------------------------
+      # 6. Verificar Bundle ID
+      # ---------------------------------------------------------------
       - name: Verify bundle identifier
         script: |
           set -euo pipefail
@@ -58,6 +120,9 @@ workflows:
           test -f "$PLIST"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST" | grep -Fx "$BUNDLE_ID"
 
+      # ---------------------------------------------------------------
+      # 7. Build iOS unsigned (sem assinatura, para AltStore)
+      # ---------------------------------------------------------------
       - name: Build unsigned iOS app
         script: |
           set -euo pipefail
@@ -75,6 +140,9 @@ workflows:
             CODE_SIGN_IDENTITY="" \
             build
 
+      # ---------------------------------------------------------------
+      # 8. Empacotar IPA
+      # ---------------------------------------------------------------
       - name: Package unsigned IPA
         script: |
           set -euo pipefail
@@ -97,5 +165,6 @@ workflows:
       scripts:
         - name: Deactivate Unity license
           script: |
-            $UNITY_HOME/Contents/MacOS/Unity -batchmode -quit -logFile - -returnlicense \
-              -username ${UNITY_EMAIL} -password ${UNITY_PASSWORD}
+            UNITY_FOR_LICENSE="${UNITY_HOME_DEFAULT:-$UNITY_HOME}"
+            "$UNITY_FOR_LICENSE/Contents/MacOS/Unity" -batchmode -quit -logFile - -returnlicense \
+              -username "${UNITY_EMAIL}" -password "${UNITY_PASSWORD}"

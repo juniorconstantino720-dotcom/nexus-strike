@@ -24,8 +24,8 @@ public class NexusBotAI : MonoBehaviour
     private float retargetAt;
     private Vector3 wanderDirection;
     
-    public enum BotDifficulty { Recruit, Soldier, Elite }
     [Header("Difficulty")]
+    public enum BotDifficulty { Recruit, Soldier, Elite }
     [SerializeField] private BotDifficulty difficulty = BotDifficulty.Soldier;
     [SerializeField] private float strafeInterval = 1.1f;
 
@@ -111,17 +111,7 @@ private void Update()
                 if (distance > stoppingDistance) desired = AvoidObstacles(direction);
                 Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
-                if (distance <= attackRange && HasLineOfSight())
-                {
-                    if (Time.time >= nextStrafeAt)
-                    {
-                        strafeDir = -strafeDir;
-                        nextStrafeAt = Time.time + strafeInterval * Random.Range(0.8f, 1.3f);
-                    }
-                    Vector3 side = Vector3.Cross(Vector3.up, direction) * strafeDir;
-                    desired = desired * 0.45f + side * 0.55f;
-                    TryShoot();
-                }
+                if (distance <= attackRange && HasLineOfSight()) TryShoot();
             }
         }
         else if (hasHeardNoise && Time.time < investigateUntil)
@@ -158,7 +148,7 @@ private void Update()
 
         if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
         verticalVelocity += gravity * Time.deltaTime;
-        Vector3 velocity = desired * moveSpeed * SpeedMultiplier() + Vector3.up * verticalVelocity;
+        Vector3 velocity = desired * moveSpeed + Vector3.up * verticalVelocity;
         controller.Move(velocity * Time.deltaTime);
     }
 
@@ -229,8 +219,7 @@ private bool HasSightTo(FPSDamageable candidate)
     private void TryShoot()
     {
         if (Time.time < nextShot || target == null) return;
-        nextShot = Time.time + fireInterval + ReactionDelay() + Random.Range(-0.08f, 0.18f);
-        if (Random.value > Accuracy()) return;
+        nextShot = Time.time + fireInterval + Random.Range(-0.12f, 0.18f);
         if (HasLineOfSight() && target != null)
             target.TakeDamage(damagePerShot);
     }

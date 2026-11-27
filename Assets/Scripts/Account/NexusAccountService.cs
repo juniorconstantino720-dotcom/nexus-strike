@@ -18,7 +18,7 @@ public sealed class NexusAccountService
     private const string UserIDKey = "firebase.userID";
     private const string ShortIdAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-    private string ApiKey { get { return NexusFirebaseConfig.ApiKey; } }
+    private string apiKey { get { return NexusFirebaseConfig.ApiKey; } }
     private string projectId { get { return NexusFirebaseConfig.ProjectId; } }
     private string DocumentsRoot { get { return "https://firestore.googleapis.com/v1/projects/" + projectId + "/databases/(default)/documents"; } }
     private string DocumentResourceRoot { get { return "projects/" + projectId + "/databases/(default)/documents"; } }

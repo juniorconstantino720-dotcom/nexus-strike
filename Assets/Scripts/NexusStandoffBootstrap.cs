@@ -28,20 +28,11 @@ public static class NexusStandoffBootstrap
         NexusMatchTestHUD oldHud = Object.FindObjectOfType<NexusMatchTestHUD>();
         if (oldHud != null) oldHud.enabled = false;
 
-        NexusVisuals.Apply();
-
         if (Object.FindObjectOfType<NexusAccountUI>() == null)
         {
             GameObject gate = new GameObject("NexusAccountGate");
             gate.AddComponent<NexusAccountUI>();
         }
-
-        // O primeiro teste precisa iniciar como Deathmatch de verdade, e não
-        // como uma cena vazia. O spawner já referencia o operador riggado e
-        // quatro pontos de spawn configurados na SampleScene.
-        NexusBotMatchSpawner botSpawner = Object.FindObjectOfType<NexusBotMatchSpawner>();
-        if (botSpawner != null && !botSpawner.matchActive)
-            botSpawner.StartMatch();
 
         Debug.Log("NEXUS STRIKE: Standoff layer inicializada.");
     }
