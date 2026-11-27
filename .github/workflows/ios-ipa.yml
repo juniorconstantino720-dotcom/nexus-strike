@@ -60,12 +60,13 @@ jobs:
       - name: Verificar projeto Xcode gerado
         run: |
           set -euo pipefail
-          test -d "$GITHUB_WORKSPACE/build/iOS/iOS/Unity-iPhone.xcodeproj"
+          test -d "$GITHUB_WORKSPACE/build/iOS/Unity-iPhone.xcodeproj"
+          test -s "$GITHUB_WORKSPACE/build/iOS/Info.plist"
 
       - name: Build iOS unsigned (sem assinatura)
         run: |
           set -euo pipefail
-          cd "$GITHUB_WORKSPACE/build/iOS/iOS"
+          cd "$GITHUB_WORKSPACE/build/iOS"
           xcodebuild \
             -project Unity-iPhone.xcodeproj \
             -scheme Unity-iPhone \
@@ -98,5 +99,5 @@ jobs:
           name: NEXUS-STRIKE-Unsigned-IPA
           path: |
             NEXUS-STRIKE-Unsigned.ipa
-            build/iOS/iOS/Info.plist
+            build/iOS/Info.plist
           if-no-files-found: error
