@@ -97,13 +97,6 @@ public class NexusBuildingUI : EditorWindow
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("Adicionar Objeto", EditorStyles.boldLabel);
 
-        selectedType = GUILayout.SelectionGrid(
-            System.Array.IndexOf(buildingTypes, selectedType) < 0 ? 0 : System.Array.IndexOf(buildingTypes, selectedType),
-            buildingTypes, 4) >= 0 && System.Array.IndexOf(buildingTypes, selectedType) >= 0
-            ? buildingTypes[GUILayout.SelectionGrid(0, buildingTypes, 4)]
-            : selectedType;
-
-        // Simpler type selector
         int idx = System.Array.IndexOf(buildingTypes, selectedType);
         idx = GUILayout.SelectionGrid(idx < 0 ? 0 : idx, buildingTypes, 4);
         selectedType = buildingTypes[idx];
