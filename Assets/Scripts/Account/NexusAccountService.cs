@@ -89,7 +89,7 @@ public sealed class NexusAccountService
     {
         if (!ValidateAuthConfig()) return "A autenticação online ainda precisa ser configurada no Firebase.";
 
-        string url = "https://identitytoolkit.googleapis.com/v1/" + endpoint + "?key=" + ApiKey;
+        string url = "https://identitytoolkit.googleapis.com/v1/" + endpoint + "?key=" + apiKey;
         string json = "{\"email\":" + Quote(email) + ",\"password\":" + Quote(password) + ",\"returnSecureToken\":true}";
         WebResponse response = await SendJson("POST", url, json);
         if (!Success(response)) return FriendlyAuthError(ParseFirebaseError(response.body, response.status, response.error));
