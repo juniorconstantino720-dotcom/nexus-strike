@@ -13,6 +13,8 @@ concurrency:
 jobs:
   build-ios:
     name: Build IPA unsigned para AltStore
+    permissions:
+      contents: write
     runs-on: macos-latest
     timeout-minutes: 120
 
@@ -105,3 +107,14 @@ jobs:
             NEXUS-STRIKE-Unsigned.ipa
             build/iOS/Info.plist
           if-no-files-found: error
+
+      - name: Criar GitHub Release da build aprovada
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-build-${{ github.run_number }}
+          name: NEXUS STRIKE iOS Build ${{ github.run_number }}
+          generate_release_notes: true
+          files: |
+            NEXUS-STRIKE-Unsigned.ipa
+            build/iOS/Info.plist
+          fail_on_unmatched_files: true
