@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: nexus-strike-ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-ios:
