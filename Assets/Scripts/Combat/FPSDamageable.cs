@@ -6,9 +6,11 @@ public class FPSDamageable : MonoBehaviour
 
     public event System.Action<int> Damaged;
 
-public void TakeDamage(int amount)
+    public void TakeDamage(int amount)
     {
         if (amount <= 0 || !gameObject.activeInHierarchy) return;
+
+        Damaged?.Invoke(amount);
 
         NexusPlayerHealth playerHealth = GetComponent<NexusPlayerHealth>();
         if (playerHealth != null)
