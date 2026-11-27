@@ -7,12 +7,12 @@ using UnityEngine;
 
 /// <summary>
 /// Called by GameCI/Codemagic to generate the Xcode project from the Unity project.
-/// The output path must match GameCI's customBuildPath for the iOS target.
+/// GameCI validates the iOS output directly inside build/iOS.
 /// </summary>
 public static class NexusBuildScript
 {
     private const string Scene = "Assets/Scenes/SampleScene.unity";
-    private const string Output = "build/iOS/iOS";
+    private const string Output = "build/iOS";
 
     public static void BuildIos()
     {
@@ -21,6 +21,8 @@ public static class NexusBuildScript
         if (!File.Exists(Scene))
             throw new Exception("NEXUS STRIKE: scene not found: " + Scene);
 
+        if (Directory.Exists(Output))
+            Directory.Delete(Output, true);
         Directory.CreateDirectory(Output);
 
         BuildPlayerOptions options = new BuildPlayerOptions
@@ -34,6 +36,10 @@ public static class NexusBuildScript
         BuildReport report = BuildPipeline.BuildPlayer(options);
         if (report.summary.result != BuildResult.Succeeded)
             throw new Exception("NEXUS STRIKE: iOS build failed: " + report.summary.result);
+
+        string project = Path.Combine(Output, "Unity-iPhone.xcodeproj");
+        if (!Directory.Exists(project))
+            throw new Exception("NEXUS STRIKE: Xcode project was not generated at " + project);
 
         Debug.Log("[NEXUS STRIKE] Xcode project generated at " + Output);
     }
