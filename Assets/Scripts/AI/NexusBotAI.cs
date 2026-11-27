@@ -24,8 +24,8 @@ public class NexusBotAI : MonoBehaviour
     private float retargetAt;
     private Vector3 wanderDirection;
     
-    [Header("Difficulty")]
     public enum BotDifficulty { Recruit, Soldier, Elite }
+    [Header("Difficulty")]
     [SerializeField] private BotDifficulty difficulty = BotDifficulty.Soldier;
     [SerializeField] private float strafeInterval = 1.1f;
 
