@@ -83,21 +83,7 @@ public class FPSWeapon : MonoBehaviour
         return false;
     }
 
-    void OnGUI()
-    {
-        GUIStyle style = new GUIStyle(GUI.skin.label);
-        style.fontSize = Mathf.Max(16, Screen.height / 36);
-        style.normal.textColor = Color.white;
-        GUI.Label(new Rect(20, Screen.height - 48, 260, 34), reloading ? "RELOADING..." : "AMMO  " + ammo + " / " + magazineSize, style);
-        float cx = Screen.width * 0.5f;
-        float cy = Screen.height * 0.5f;
-        GUI.color = Color.white;
-        GUI.DrawTexture(new Rect(cx - 1, cy - 9, 2, 18), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(cx - 9, cy - 1, 18, 2), Texture2D.whiteTexture);
-    }
-
-
-bool TouchReloadPressed(Touchscreen screen)
+    bool TouchReloadPressed(Touchscreen screen)
     {
         foreach (var touch in screen.touches)
         {
