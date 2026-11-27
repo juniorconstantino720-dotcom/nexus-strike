@@ -1,0 +1,101 @@
+workflows:
+  nexus-strike-unity-ios:
+    name: NEXUS STRIKE - Unity iOS Unsigned IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      unity: 6000.6.10f1
+      xcode: latest
+      groups:
+        - unity_credentials
+        - firebase
+      vars:
+        UNITY_PROJECT: .
+        BUNDLE_ID: com.nexusstrike.game
+        UNITY_XCODE: build/ios/Xcode
+        IPA_NAME: NEXUS-STRIKE-Unsigned.ipa
+
+    scripts:
+      - name: Activate Unity license
+        script: |
+          set -euo pipefail
+          $UNITY_HOME/Contents/MacOS/Unity -batchmode -quit -logFile - \
+            -serial ${UNITY_SERIAL} \
+            -username ${UNITY_EMAIL} \
+            -password ${UNITY_PASSWORD}
+
+      - name: Inject Firebase config into Unity project
+        script: |
+          set -euo pipefail
+          : "${NEXUS_FIREBASE_API_KEY:?NEXUS_FIREBASE_API_KEY missing from firebase group}"
+          python3 - "$CM_BUILD_DIR/Assets/Resources/NexusFirebaseConfig.json" "$NEXUS_FIREBASE_API_KEY" <<'PY'
+          import json, sys
+          path, key = sys.argv[1], sys.argv[2]
+          with open(path, encoding="utf-8") as f:
+              cfg = json.load(f)
+          cfg["apiKey"] = key
+          cfg["projectId"] = cfg.get("projectId") or "nexus-strike-e818e"
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2)
+          print("Firebase config injected:", cfg["projectId"])
+          PY
+          grep -q '"apiKey"' "$CM_BUILD_DIR/Assets/Resources/NexusFirebaseConfig.json"
+
+      - name: Generate Xcode project from Unity
+        script: |
+          set -euo pipefail
+          $UNITY_HOME/Contents/MacOS/Unity -batchmode -quit -logFile - \
+            -projectPath "$CM_BUILD_DIR/$UNITY_PROJECT" \
+            -executeMethod NexusBuildScript.BuildIos \
+            -nographics
+          test -d "$CM_BUILD_DIR/$UNITY_XCODE/Unity-iPhone.xcodeproj"
+
+      - name: Verify bundle identifier
+        script: |
+          set -euo pipefail
+          PLIST="$CM_BUILD_DIR/$UNITY_XCODE/Info.plist"
+          test -f "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST" | grep -Fx "$BUNDLE_ID"
+
+      - name: Build unsigned iOS app
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/$UNITY_XCODE"
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/build/ios/DerivedData" \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        script: |
+          set -euo pipefail
+          APP="$CM_BUILD_DIR/build/ios/DerivedData/Build/Products/Release-iphoneos/Unity-iPhone.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx "$BUNDLE_ID"
+          rm -rf "$CM_BUILD_DIR/build/ipa"
+          mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
+          ditto "$APP" "$CM_BUILD_DIR/build/ipa/Payload/Unity-iPhone.app"
+          (cd "$CM_BUILD_DIR/build/ipa" && /usr/bin/zip -qry "$CM_BUILD_DIR/$IPA_NAME" Payload)
+          test -s "$CM_BUILD_DIR/$IPA_NAME"
+          /usr/bin/unzip -Z1 "$CM_BUILD_DIR/$IPA_NAME" | grep -Fx 'Payload/Unity-iPhone.app/Info.plist'
+          echo "IPA pronto: $CM_BUILD_DIR/$IPA_NAME"
+
+    artifacts:
+      - $CM_BUILD_DIR/NEXUS-STRIKE-Unsigned.ipa
+      - $CM_BUILD_DIR/build/ios/Xcode/Info.plist
+
+    publishing:
+      scripts:
+        - name: Deactivate Unity license
+          script: |
+            $UNITY_HOME/Contents/MacOS/Unity -batchmode -quit -logFile - -returnlicense \
+              -username ${UNITY_EMAIL} -password ${UNITY_PASSWORD}

@@ -1,0 +1,13 @@
+NEXUS STRIKE — EXTERNAL ASSET CREDITS
+
+Poly Haven
+- PBR textures and modular urban/factory/fire-escape/chain-link environment models.
+- Assets are CC0. The Poly Haven public API terms request a clear in-product credit when using assets obtained through the live API. Add 'Environment assets and PBR materials: Poly Haven' to the in-game Credits screen before release.
+- https://polyhaven.com/
+
+Kenney
+- City Kit Roads, City Kit Suburban, City Kit Industrial, City Kit Commercial.
+- License: CC0 1.0 Universal; attribution not required, appreciated.
+- https://kenney.nl/
+
+Textures in Assets/ExternalAssets/PolyHaven/PBR_1K are limited to 1K and compressed for mobile/desktop import settings.

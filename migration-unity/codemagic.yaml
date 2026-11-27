@@ -1,0 +1,203 @@
+workflows:
+  nexus-strike-ios:
+    name: NEXUS STRIKE - iOS Unsigned IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      groups:
+        - firebase
+      xcode: latest
+
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          set -euo pipefail
+          brew install xcodegen
+
+      - name: Download and convert Python-authored EnemySoldier model
+        script: |
+          set -euo pipefail
+          brew install --cask blender
+          BLENDER_BIN="/Applications/Blender.app/Contents/MacOS/Blender"
+          test -x "$BLENDER_BIN"
+          mkdir -p Resources/Models/Characters
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://www.dropbox.com/scl/fi/lgppottg0hvmyqhoej77q/EnemySoldier.glb?rlkey=yaj9rx536itwi3umzyzrfar08&dl=1" \
+            --output /tmp/EnemySoldier.glb
+          test -s /tmp/EnemySoldier.glb
+          OUTPUT_USDZ="$CM_BUILD_DIR/Resources/Models/Characters/EnemySoldier.usdz"
+          "$BLENDER_BIN" --background --python Tools/Blender/convert_enemy_soldier.py -- \
+            /tmp/EnemySoldier.glb "$OUTPUT_USDZ"
+          test -s "$OUTPUT_USDZ"
+          if [ "$OUTPUT_USDZ" != "$CM_BUILD_DIR/clone/Resources/Models/Characters/EnemySoldier.usdz" ] && [ "$OUTPUT_USDZ" != "$PWD/Resources/Models/Characters/EnemySoldier.usdz" ]; then
+            cp "$OUTPUT_USDZ" Resources/Models/Characters/EnemySoldier.usdz
+          fi
+          test -s Resources/Models/Characters/EnemySoldier.usdz
+          /usr/bin/unzip -t Resources/Models/Characters/EnemySoldier.usdz
+
+      - name: Download and optimize 2K PBR textures
+        script: |
+          set -euo pipefail
+          mkdir -p Resources/Textures
+          for ASSET in Concrete012 Wood002 Plaster002; do
+            ZIP="/tmp/${ASSET}_2K-PNG.zip"
+            DEST="/tmp/${ASSET}"
+            curl --fail --location --retry 3 --retry-delay 2 "https://ambientcg.com/get?file=${ASSET}_2K-PNG.zip" --output "$ZIP"
+            mkdir -p "$DEST"
+            unzip -q "$ZIP" -d "$DEST"
+            for MAP in Color NormalGL Roughness; do
+              SOURCE="$DEST/${ASSET}_2K-PNG_${MAP}.png"
+              test -s "$SOURCE"
+              QUALITY=90
+              if [ "$MAP" = "NormalGL" ]; then QUALITY=94; fi
+              sips -s format jpeg -s formatOptions "$QUALITY" "$SOURCE" --out "Resources/Textures/${ASSET}_${MAP}.jpg" >/dev/null
+              sips -Z 1024 "Resources/Textures/${ASSET}_${MAP}.jpg" >/dev/null
+            done
+          done
+          printf '%s\n' \
+            'Concrete012, Wood002 and Plaster002: ambientCG, CC0 1.0.' \
+            '2K PNG source maps converted to optimized JPEG for iOS bundle.' \
+            > Resources/Textures/ASSET_LICENSES.txt
+          test -s Resources/Textures/Concrete012_Color.jpg
+          test -s Resources/Textures/Wood002_NormalGL.jpg
+          test -s Resources/Textures/Plaster002_Roughness.jpg
+          for TEXTURE in Resources/Textures/*.jpg; do
+            WIDTH=$(sips -g pixelWidth "$TEXTURE" | awk '/pixelWidth/ {print $2}')
+            HEIGHT=$(sips -g pixelHeight "$TEXTURE" | awk '/pixelHeight/ {print $2}')
+            if [ "$WIDTH" -gt 1024 ] || [ "$HEIGHT" -gt 1024 ]; then
+              echo "Texture exceeds 1K mobile budget: $TEXTURE ($WIDTH x $HEIGHT)"
+              exit 1
+            fi
+          done
+
+      - name: Generate Xcode project
+        script: |
+          set -euo pipefail
+          xcodegen generate
+          BUILD_SETTINGS="$(xcodebuild -showBuildSettings -project NexusStrike.xcodeproj -scheme NexusStrike)"
+          printf '%s\n' "$BUILD_SETTINGS" | grep -Eq 'IPHONEOS_DEPLOYMENT_TARGET = 16\.0'
+          xcodebuild -resolvePackageDependencies -project NexusStrike.xcodeproj -scheme NexusStrike
+          xcodebuild -list -project NexusStrike.xcodeproj -scheme NexusStrike
+
+      - name: Build unsigned iOS app
+        script: |
+          set -euo pipefail
+          xcodebuild \
+            -project NexusStrike.xcodeproj \
+            -scheme NexusStrike \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package and verify unsigned IPA
+        script: |
+          set -euo pipefail
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/NexusStrike.app"
+          test -d "$APP_PATH"
+          : "${NEXUS_FIREBASE_API_KEY:?NEXUS_FIREBASE_API_KEY is missing from the CodeMagic environment group}"
+          PLIST="$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Delete :NEXUS_FIREBASE_API_KEY' "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NEXUS_FIREBASE_API_KEY string $NEXUS_FIREBASE_API_KEY" "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Delete :NEXUS_FIREBASE_PROJECT_ID' "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Add :NEXUS_FIREBASE_PROJECT_ID string nexus-strike-e818e' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST" | grep -Fx 'com.nexusstrike.game'
+          BUNDLED_FIREBASE_API_KEY=$(/usr/libexec/PlistBuddy -c 'Print :NEXUS_FIREBASE_API_KEY' "$PLIST")
+          if [ "$BUNDLED_FIREBASE_API_KEY" != "$NEXUS_FIREBASE_API_KEY" ]; then
+            echo "Firebase API key injection verification failed."
+            exit 1
+          fi
+          /usr/libexec/PlistBuddy -c 'Print :NEXUS_FIREBASE_PROJECT_ID' "$PLIST" | grep -Fx 'nexus-strike-e818e'
+
+          test -d "Resources/Textures"
+          test -d "Resources/Models/Weapons"
+          test -d "Resources/Models/Environments"
+          test -d "Resources/Models/Characters"
+          mkdir -p "$APP_PATH/Textures" "$APP_PATH/Models/Weapons" "$APP_PATH/Models/Environments" "$APP_PATH/Models/Characters" "$APP_PATH/Models/Characters"
+          ditto "Resources/Textures/." "$APP_PATH/Textures/"
+          ditto "Resources/Models/Weapons/." "$APP_PATH/Models/Weapons/"
+          ditto "Resources/Models/Environments/." "$APP_PATH/Models/Environments/"
+          ditto "Resources/Models/Characters/." "$APP_PATH/Models/Characters/"
+          ditto "Resources/Models/Characters/." "$APP_PATH/Models/Characters/"
+
+          test -s "$APP_PATH/Textures/Concrete012_Color.jpg"
+          test -s "$APP_PATH/Textures/Wood002_NormalGL.jpg"
+          test -s "$APP_PATH/Textures/Plaster002_Roughness.jpg"
+          test -s "$APP_PATH/Models/Weapons/AssaultRifle.usdz"
+          test -s "$APP_PATH/Models/Environments/CombatBase.usdz"
+
+          MODEL_COUNT=$(find "$APP_PATH/Models" -type f -name '*.usdz' | wc -l | tr -d ' ')
+          if [ "$MODEL_COUNT" -lt 2 ]; then
+            echo "Expected the committed rifle and arena USDZ assets; found $MODEL_COUNT."
+            exit 1
+          fi
+          echo "Bundled committed USDZ assets: $MODEL_COUNT"
+          du -sh "$APP_PATH/Models/Weapons" "$APP_PATH/Models/Environments" "$APP_PATH/Models/Characters"
+          if [ -f "$APP_PATH/Models/Characters/EnemySoldier.usdz" ]; then
+            test -s "$APP_PATH/Models/Characters/EnemySoldier.usdz"
+            echo "EnemySoldier.usdz is included in the app bundle."
+          else
+            echo "EnemySoldier.usdz not found in app bundle; procedural RealityKit fallback will be used."
+          fi
+
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          ditto "$APP_PATH" build/ipa/Payload/NexusStrike.app
+          (cd build/ipa && /usr/bin/zip -qry "$CM_BUILD_DIR/NEXUS-STRIKE-RealityKit-Unsigned.ipa" Payload)
+          IPA_PATH="$CM_BUILD_DIR/NEXUS-STRIKE-RealityKit-Unsigned.ipa"
+          test -s "$IPA_PATH"
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx 'Payload/NexusStrike.app/Info.plist'
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx 'Payload/NexusStrike.app/NexusStrike'
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx 'Payload/NexusStrike.app/Textures/Concrete012_Color.jpg'
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx 'Payload/NexusStrike.app/Models/Weapons/AssaultRifle.usdz'
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx 'Payload/NexusStrike.app/Models/Environments/CombatBase.usdz'
+          if [ -f "$APP_PATH/Models/Characters/EnemySoldier.usdz" ]; then
+            /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx 'Payload/NexusStrike.app/Models/Characters/EnemySoldier.usdz'
+          fi
+          echo "Unsigned IPA created: $IPA_PATH"
+
+    artifacts:
+      - NEXUS-STRIKE-RealityKit-Unsigned.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
+
+  generate-enemy-soldier:
+    name: NEXUS STRIKE - Generate and validate soldier GLB USDZ
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    scripts:
+      - name: Install Blender
+        script: |
+          set -euo pipefail
+          brew install --cask blender
+          BLENDER_BIN="/Applications/Blender.app/Contents/MacOS/Blender"
+          test -x "$BLENDER_BIN"
+          "$BLENDER_BIN" --version
+
+      - name: Generate and validate soldier assets
+        script: |
+          set -euo pipefail
+          BLENDER_BIN="/Applications/Blender.app/Contents/MacOS/Blender"
+          mkdir -p "$CM_BUILD_DIR/build/generated"
+          "$BLENDER_BIN" --background --python Tools/Blender/generate_enemy_soldier.py -- \
+            --output "$CM_BUILD_DIR/build/generated/EnemySoldier.glb" \
+            --usdz-output "$CM_BUILD_DIR/build/generated/EnemySoldier.usdz"
+          test -s "$CM_BUILD_DIR/build/generated/EnemySoldier.glb"
+          test -s "$CM_BUILD_DIR/build/generated/EnemySoldier.usdz"
+          python3 Tools/Blender/validate_enemy_soldier_glb.py "$CM_BUILD_DIR/build/generated/EnemySoldier.glb" "$CM_BUILD_DIR/build/generated/EnemySoldier.usdz"
+          /usr/bin/unzip -t "$CM_BUILD_DIR/build/generated/EnemySoldier.usdz"
+          /usr/bin/unzip -Z1 "$CM_BUILD_DIR/build/generated/EnemySoldier.usdz" | grep -E '\.usd[a-z]?$'
+          swiftc -framework Foundation -framework RealityKit Tools/RealityKit/validate_enemy_soldier_usdz.swift -o "$CM_BUILD_DIR/build/validate-enemy-soldier-usdz"
+          "$CM_BUILD_DIR/build/validate-enemy-soldier-usdz" "$CM_BUILD_DIR/build/generated/EnemySoldier.usdz"
+          ls -lh "$CM_BUILD_DIR/build/generated/EnemySoldier.glb" "$CM_BUILD_DIR/build/generated/EnemySoldier.usdz"
+
+    artifacts:
+      - build/generated/EnemySoldier.glb
+      - build/generated/EnemySoldier.usdz

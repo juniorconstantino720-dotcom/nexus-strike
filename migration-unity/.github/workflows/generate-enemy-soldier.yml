@@ -1,0 +1,63 @@
+name: Generate Enemy Soldier
+
+on:
+  push:
+    branches:
+      - migration/realitykit
+    paths:
+      - "Tools/Blender/**"
+      - "Tools/RealityKit/**"
+      - ".github/workflows/generate-enemy-soldier.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Build and validate GLB + USDZ
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: migration/realitykit
+
+      - name: Install Blender 5.2
+        uses: bradyajohnston/setup-blender@v5
+        with:
+          version: "5.2"
+
+      - name: Install validation tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y unzip python3
+          blender --version
+
+      - name: Generate soldier assets
+        run: |
+          set -euo pipefail
+          blender --background --python Tools/Blender/generate_enemy_soldier.py -- \
+            --output "$RUNNER_TEMP/EnemySoldier.glb" \
+            --usdz-output "$RUNNER_TEMP/EnemySoldier.usdz"
+          test -s "$RUNNER_TEMP/EnemySoldier.glb"
+          test -s "$RUNNER_TEMP/EnemySoldier.usdz"
+
+      - name: Validate GLB and USDZ structure
+        run: |
+          set -euo pipefail
+          python3 Tools/Blender/validate_enemy_soldier_glb.py \
+            "$RUNNER_TEMP/EnemySoldier.glb" \
+            "$RUNNER_TEMP/EnemySoldier.usdz"
+
+      - name: Upload generated soldier assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: EnemySoldier-GLB-USDZ
+          path: |
+            ${{ runner.temp }}/EnemySoldier.glb
+            ${{ runner.temp }}/EnemySoldier.usdz
+          if-no-files-found: error
+          retention-days: 14
