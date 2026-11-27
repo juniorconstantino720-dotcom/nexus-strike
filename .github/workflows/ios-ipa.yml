@@ -20,17 +20,25 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           lfs: true
 
       - name: Cache Library do Unity
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: Library
           key: Library-iOS-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: |
             Library-iOS-
+
+      - name: Cache Unity Package Manager (UPM)
+        uses: actions/cache@v5
+        with:
+          path: ~/Library/Caches/Unity/upm
+          key: UPM-macos-6000.6.10f1-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json') }}
+          restore-keys: |
+            UPM-macos-6000.6.10f1-
 
       - name: Injectar chave Firebase
         env:
@@ -51,8 +59,10 @@ jobs:
           PY
           grep -q '"apiKey"' "$GITHUB_WORKSPACE/Assets/Resources/NexusFirebaseConfig.json"
 
-      - name: Build Xcode project com Unity
+      - name: Build Xcode project com Unity (tentativa 1)
+        id: unity_build_1
         uses: game-ci/unity-builder@v6
+        continue-on-error: true
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -64,6 +74,54 @@ jobs:
           allowDirtyBuild: true
           cliVersion: v0.1.77
           githubToken: ${{ github.token }}
+
+      - name: Aguardar antes da segunda tentativa do Unity
+        if: steps.unity_build_1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Build Xcode project com Unity (tentativa 2)
+        id: unity_build_2
+        if: steps.unity_build_1.outcome == 'failure'
+        uses: game-ci/unity-builder@v6
+        continue-on-error: true
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: iOS
+          unityVersion: 6000.6.10f1
+          buildMethod: NexusBuildScript.BuildIos
+          allowDirtyBuild: true
+          cliVersion: v0.1.77
+          githubToken: ${{ github.token }}
+
+      - name: Aguardar antes da terceira tentativa do Unity
+        if: steps.unity_build_2.outcome == 'failure'
+        run: sleep 30
+
+      - name: Build Xcode project com Unity (tentativa 3)
+        id: unity_build_3
+        if: steps.unity_build_2.outcome == 'failure'
+        uses: game-ci/unity-builder@v6
+        continue-on-error: true
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: iOS
+          unityVersion: 6000.6.10f1
+          buildMethod: NexusBuildScript.BuildIos
+          allowDirtyBuild: true
+          cliVersion: v0.1.77
+          githubToken: ${{ github.token }}
+
+      - name: Falhar se o Unity não gerar o projeto Xcode
+        if: always() && steps.unity_build_1.outcome != 'success' && steps.unity_build_2.outcome != 'success' && steps.unity_build_3.outcome != 'success'
+        run: |
+          echo "::error::Unity failed to generate the Xcode project after 3 attempts."
+          exit 1
 
       - name: Verificar projeto Xcode gerado
         run: |
@@ -140,7 +198,7 @@ jobs:
           echo "IPA validado: $GITHUB_WORKSPACE/NEXUS-STRIKE-Unsigned.ipa"
 
       - name: Upload IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: NEXUS-STRIKE-Unsigned-IPA
           path: |
