@@ -62,6 +62,8 @@ jobs:
           unityVersion: 6000.6.10f1
           buildMethod: NexusBuildScript.BuildIos
           allowDirtyBuild: true
+          cliVersion: v0.1.77
+          githubToken: ${{ github.token }}
 
       - name: Verificar projeto Xcode gerado
         run: |
