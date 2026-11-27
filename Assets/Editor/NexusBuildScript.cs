@@ -41,6 +41,10 @@ public static class NexusBuildScript
         if (!Directory.Exists(project))
             throw new Exception("NEXUS STRIKE: Xcode project was not generated at " + project);
 
+        // GameCI CLI validates custom build methods using this exact success marker.
+        // Emit it only after Unity reports success and the Xcode project exists.
+        Debug.Log("Build succeeded!");
+
         Debug.Log("[NEXUS STRIKE] Xcode project generated at " + Output);
     }
 }
