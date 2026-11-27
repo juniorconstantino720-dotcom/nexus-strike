@@ -49,8 +49,8 @@ jobs:
         uses: game-ci/unity-builder@v6
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          # Força ativação pelo arquivo .ulf (Personal), evitando login/2FA
+          UNITY_LICENSING_METHOD: file
         with:
           targetPlatform: iOS
           unityVersion: 6000.6.10f1
