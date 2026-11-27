@@ -1,0 +1,102 @@
+name: NEXUS STRIKE - IPA iOS (Unity Personal / GameCI)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-ios:
+    name: Build IPA unsigned para AltStore
+    runs-on: macos-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Library do Unity
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-iOS-
+
+      - name: Injectar chave Firebase
+        env:
+          NEXUS_FIREBASE_API_KEY: ${{ secrets.NEXUS_FIREBASE_API_KEY }}
+        run: |
+          set -euo pipefail
+          : "${NEXUS_FIREBASE_API_KEY:?NEXUS_FIREBASE_API_KEY missing from GitHub secrets}"
+          python3 - "$GITHUB_WORKSPACE/Assets/Resources/NexusFirebaseConfig.json" "$NEXUS_FIREBASE_API_KEY" <<'PY'
+          import json, sys
+          path, key = sys.argv[1], sys.argv[2]
+          with open(path, encoding="utf-8") as f:
+              cfg = json.load(f)
+          cfg["apiKey"] = key
+          cfg["projectId"] = cfg.get("projectId") or "nexus-strike-e818e"
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2)
+          print("Firebase config injected:", cfg["projectId"])
+          PY
+          grep -q '"apiKey"' "$GITHUB_WORKSPACE/Assets/Resources/NexusFirebaseConfig.json"
+
+      - name: Build Xcode project com Unity
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: iOS
+          unityVersion: 6000.6.10f1
+          buildMethod: NexusBuildScript.BuildIos
+          allowDirtyBuild: true
+
+      - name: Verificar projeto Xcode gerado
+        run: |
+          set -euo pipefail
+          test -d "$GITHUB_WORKSPACE/build/ios/Xcode/Unity-iPhone.xcodeproj"
+
+      - name: Build iOS unsigned (sem assinatura)
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/build/ios/Xcode"
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$GITHUB_WORKSPACE/build/ios/DerivedData" \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empacotar IPA
+        run: |
+          set -euo pipefail
+          APP="$GITHUB_WORKSPACE/build/ios/DerivedData/Build/Products/Release-iphoneos/Unity-iPhone.app"
+          test -d "$APP"
+          rm -rf "$GITHUB_WORKSPACE/build/ipa"
+          mkdir -p "$GITHUB_WORKSPACE/build/ipa/Payload"
+          ditto "$APP" "$GITHUB_WORKSPACE/build/ipa/Payload/Unity-iPhone.app"
+          (cd "$GITHUB_WORKSPACE/build/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/NEXUS-STRIKE-Unsigned.ipa" Payload)
+          test -s "$GITHUB_WORKSPACE/NEXUS-STRIKE-Unsigned.ipa"
+          /usr/bin/unzip -Z1 "$GITHUB_WORKSPACE/NEXUS-STRIKE-Unsigned.ipa" | grep -Fx 'Payload/Unity-iPhone.app/Info.plist'
+          echo "IPA pronto: $GITHUB_WORKSPACE/NEXUS-STRIKE-Unsigned.ipa"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-STRIKE-Unsigned-IPA
+          path: |
+            NEXUS-STRIKE-Unsigned.ipa
+            build/ios/Xcode/Info.plist
+          if-no-files-found: error
