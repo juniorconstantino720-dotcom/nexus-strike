@@ -59,7 +59,6 @@ jobs:
           targetPlatform: iOS
           unityVersion: 6000.6.10f1
           buildMethod: NexusBuildScript.BuildIos
-          cliVersion: v0.1.77
           allowDirtyBuild: true
 
       - name: Verificar projeto Xcode gerado
