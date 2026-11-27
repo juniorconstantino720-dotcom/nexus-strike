@@ -6,6 +6,9 @@ workflows:
 
     environment:
       xcode: latest
+      # Unity LTS suportado pelo Codemagic: usado apenas como editor padrão
+      # para ativar a licença. O build usa 6000.6.10f1 instalado via Hub.
+      unity: 6000.3.29f1
       groups:
         - unity_credentials
         - firebase
