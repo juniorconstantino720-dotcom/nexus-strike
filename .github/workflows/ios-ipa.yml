@@ -130,6 +130,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE/build/iOS"
+          XCODE_LOG="$GITHUB_WORKSPACE/build/ios/xcodebuild.log"
+          mkdir -p "$(dirname "$XCODE_LOG")"
           xcodebuild \
             -project Unity-iPhone.xcodeproj \
             -scheme Unity-iPhone \
@@ -141,7 +143,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee "$XCODE_LOG"
+
+          if grep -niE 'warning:' "$XCODE_LOG"; then
+            echo "::error::Xcode emitted warning(s); blocking IPA creation until they are reviewed and fixed."
+            exit 1
+          fi
 
       - name: Empacotar IPA
         run: |
