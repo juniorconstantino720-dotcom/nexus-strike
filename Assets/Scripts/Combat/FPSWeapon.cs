@@ -3,94 +3,246 @@ using UnityEngine.InputSystem;
 
 public class FPSWeapon : MonoBehaviour
 {
+    [Header("Weapon")]
     public Camera aimCamera;
     public int magazineSize = 30;
     public int ammo = 30;
     public int damage = 34;
     public float fireRate = 0.12f;
-    public float range = 100f;
+    public float range = 120f;
+    public string displayName = "RIFLE";
+
+    [Header("Handling")]
+    [SerializeField] private float reloadDuration = 1.45f;
+    [SerializeField] private float hipSpread = 0.22f;
+    [SerializeField] private float aimSpread = 0.045f;
+    [SerializeField] private float recoilPitch = 1.15f;
+    [SerializeField] private float recoilYaw = 0.28f;
+
     private float nextShot;
     private float reloadUntil;
+    private float tracerOffAt;
+    private float muzzleOffAt;
+    private float weaponKick;
     private bool reloading;
+    private Vector3 restLocalPosition;
+    private FPSPlayerController playerController;
+    private LineRenderer tracer;
+    private Light muzzleLight;
+    private Material tracerMaterial;
 
     public event System.Action ShotFired;
     public event System.Action HitConfirmed;
-    public string displayName = "RIFLE";
+    public bool IsReloading => reloading;
+    public float ReloadRemaining => reloading ? Mathf.Max(0f, reloadUntil - Time.time) : 0f;
 
-    void Awake()
+    private void Awake()
     {
-        if (aimCamera == null) aimCamera = GetComponentInParent<Camera>();
-        if (aimCamera == null) aimCamera = Camera.main;
-        ammo = magazineSize;
+        if (aimCamera == null)
+            aimCamera = GetComponentInParent<Camera>();
+        if (aimCamera == null)
+            aimCamera = Camera.main;
+
+        playerController = aimCamera != null
+            ? aimCamera.GetComponentInParent<FPSPlayerController>()
+            : FindObjectOfType<FPSPlayerController>();
+
+        restLocalPosition = transform.localPosition;
+        magazineSize = Mathf.Max(1, magazineSize);
+        ammo = Mathf.Clamp(ammo, 0, magazineSize);
+        CreateVisualEffects();
     }
 
-    void Update()
+    private void Update()
     {
         Keyboard keyboard = Keyboard.current;
         Mouse mouse = Mouse.current;
         Gamepad pad = Gamepad.current;
-        bool reload = (keyboard != null && keyboard.rKey.wasPressedThisFrame) ||
-                      (pad != null && pad.buttonWest.wasPressedThisFrame) ||
-                      (Touchscreen.current != null && TouchReloadPressed(Touchscreen.current));
-        if (reload && !reloading && ammo < magazineSize)
-        {
-            reloading = true;
-            NexusNoiseSystem.Emit(transform.position, 5f, transform, "reload");
-            reloadUntil = Time.time + 1.35f;
-        }
+        Touchscreen screen = Touchscreen.current;
+
+        bool reloadPressed = (keyboard != null && keyboard.rKey.wasPressedThisFrame) ||
+                             (pad != null && pad.buttonWest.wasPressedThisFrame) ||
+                             NexusMobileControls.ReloadPressed(screen);
+        if (reloadPressed)
+            BeginReload();
+
         if (reloading && Time.time >= reloadUntil)
         {
             ammo = magazineSize;
             reloading = false;
+            NexusStandoffHUD.ShowBanner("RECARGADO", 0.55f);
         }
 
-        bool fire = (mouse != null && mouse.leftButton.isPressed) ||
-                    (pad != null && pad.rightTrigger.ReadValue() > 0.35f) ||
-                    (Touchscreen.current != null && TouchFireHeld(Touchscreen.current));
-        if (fire && !reloading && ammo > 0 && Time.time >= nextShot)
+        bool fireHeld = (mouse != null && mouse.leftButton.isPressed && !Application.isMobilePlatform) ||
+                        (pad != null && pad.rightTrigger.ReadValue() > 0.35f) ||
+                        NexusMobileControls.FireHeld(screen);
+
+        if (fireHeld && !reloading && ammo > 0 && Time.time >= nextShot)
+            FireShot();
+
+        if (ammo <= 0 && !reloading)
+            BeginReload();
+
+        weaponKick = Mathf.MoveTowards(weaponKick, 0f, 0.48f * Time.deltaTime);
+        transform.localPosition = restLocalPosition - Vector3.forward * weaponKick;
+
+        if (tracer != null && tracer.enabled && Time.time >= tracerOffAt)
+            tracer.enabled = false;
+        if (muzzleLight != null && muzzleLight.enabled && Time.time >= muzzleOffAt)
+            muzzleLight.enabled = false;
+    }
+
+    public void BeginReload()
+    {
+        if (reloading || ammo >= magazineSize)
+            return;
+
+        reloading = true;
+        reloadUntil = Time.time + reloadDuration;
+        NexusNoiseSystem.Emit(transform.position, 5f, transform, "reload");
+        NexusStandoffHUD.ShowBanner("RECARREGANDO", reloadDuration);
+    }
+
+    private void FireShot()
+    {
+        if (aimCamera == null)
+            return;
+
+        nextShot = Time.time + Mathf.Max(0.055f, fireRate);
+        ammo--;
+        NexusNoiseSystem.Emit(transform.position, 58f, transform, "gunshot");
+        ShotFired?.Invoke();
+
+        bool aiming = playerController != null && playerController.IsAiming;
+        float spread = aiming ? aimSpread : hipSpread;
+        Quaternion spreadRotation = Quaternion.Euler(
+            Random.Range(-spread, spread), Random.Range(-spread, spread), 0f);
+        Vector3 direction = spreadRotation * aimCamera.transform.forward;
+        Vector3 origin = aimCamera.transform.position + direction * 0.28f;
+        Vector3 endPoint = origin + direction * range;
+
+        if (Physics.Raycast(origin, direction, out RaycastHit hit, range,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
-            nextShot = Time.time + fireRate;
-            ammo--;
-            NexusNoiseSystem.Emit(transform.position, 58f, transform, "gunshot");
-            ShotFired?.Invoke();
-            if (aimCamera != null && Physics.Raycast(aimCamera.transform.position, aimCamera.transform.forward, out RaycastHit hit, range))
+            endPoint = hit.point;
+            CreateImpact(hit);
+
+            FPSDamageable target = hit.collider.GetComponentInParent<FPSDamageable>();
+            if (target != null && target.health > 0)
             {
-                FPSDamageable target = hit.collider.GetComponentInParent<FPSDamageable>();
-                if (target != null)
+                int ownerTeam = NexusTeamMember.ResolveTeam(transform.root.gameObject);
+                int targetTeam = NexusTeamMember.ResolveTeam(target.gameObject);
+                bool friendly = ownerTeam >= 0 && targetTeam == ownerTeam;
+
+                if (!friendly)
                 {
-                    bool headshot = hit.point.y >= target.transform.position.y + 1.35f ||
-                                    hit.collider.name.ToLower().Contains("head");
-                    int applied = headshot ? damage * 2 : damage;
-                    target.TakeDamage(applied);
-                    HitConfirmed?.Invoke();
-                    NexusStandoffHUD.AddKillMarker(headshot);
-                    if (target.health <= 0)
-                        NexusDeathmatchManager.ReportPlayerKill(displayName, headshot);
+                    int healthBefore = target.health;
+                    bool headshot = hit.point.y >= target.transform.position.y + 1.42f ||
+                                    hit.collider.name.ToLowerInvariant().Contains("head");
+                    int appliedDamage = headshot ? damage * 2 : damage;
+                    target.TakeDamage(appliedDamage);
+
+                    if (target.health < healthBefore)
+                    {
+                        HitConfirmed?.Invoke();
+                        NexusStandoffHUD.AddKillMarker(headshot);
+
+                        if (healthBefore > 0 && target.health <= 0 && targetTeam != ownerTeam)
+                            NexusDeathmatchManager.ReportPlayerKill(displayName, headshot);
+                    }
                 }
             }
         }
+
+        ShowTracer(origin, endPoint);
+        if (muzzleLight != null)
+        {
+            muzzleLight.enabled = true;
+            muzzleOffAt = Time.time + 0.035f;
+        }
+
+        if (playerController != null)
+        {
+            float aimMultiplier = aiming ? 0.72f : 1f;
+            playerController.ApplyWeaponRecoil(
+                recoilPitch * aimMultiplier + Random.Range(0f, 0.18f),
+                Random.Range(-recoilYaw, recoilYaw) * aimMultiplier);
+        }
+
+        weaponKick = 0.065f;
     }
 
-    bool TouchFireHeld(Touchscreen screen)
+    private void CreateVisualEffects()
     {
-        foreach (var touch in screen.touches)
+        GameObject tracerObject = new GameObject("NEXUS_BulletTracer");
+        tracerObject.transform.SetParent(transform, false);
+        tracer = tracerObject.AddComponent<LineRenderer>();
+        tracer.useWorldSpace = true;
+        tracer.positionCount = 2;
+        tracer.startWidth = 0.025f;
+        tracer.endWidth = 0.006f;
+        tracer.numCapVertices = 2;
+        tracer.enabled = false;
+
+        Shader shader = Shader.Find("Sprites/Default");
+        if (shader == null)
+            shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader != null)
         {
-            if (!touch.press.isPressed) continue;
-            Vector2 p = touch.position.ReadValue();
-            if (p.x > Screen.width * 0.76f && p.y > Screen.height * 0.32f && p.y < Screen.height * 0.72f)
-                return true;
+            tracerMaterial = new Material(shader);
+            tracerMaterial.color = new Color(1f, 0.82f, 0.34f, 0.9f);
+            tracer.material = tracerMaterial;
         }
-        return false;
+
+        GameObject flashObject = new GameObject("NEXUS_MuzzleFlashLight");
+        flashObject.transform.SetParent(transform, false);
+        flashObject.transform.localPosition = new Vector3(0.05f, 0.035f, 0.72f);
+        muzzleLight = flashObject.AddComponent<Light>();
+        muzzleLight.type = LightType.Point;
+        muzzleLight.color = new Color(1f, 0.68f, 0.28f);
+        muzzleLight.intensity = 2.4f;
+        muzzleLight.range = 2.1f;
+        muzzleLight.enabled = false;
     }
 
-    bool TouchReloadPressed(Touchscreen screen)
+    private void ShowTracer(Vector3 start, Vector3 end)
     {
-        foreach (var touch in screen.touches)
+        if (tracer == null)
+            return;
+
+        tracer.SetPosition(0, start);
+        tracer.SetPosition(1, end);
+        tracer.enabled = true;
+        tracerOffAt = Time.time + 0.045f;
+    }
+
+    private static void CreateImpact(RaycastHit hit)
+    {
+        GameObject spark = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        spark.name = "NEXUS_ImpactSpark";
+        Collider collider = spark.GetComponent<Collider>();
+        if (collider != null)
+            Destroy(collider);
+
+        spark.transform.position = hit.point + hit.normal * 0.015f;
+        spark.transform.localScale = Vector3.one * 0.045f;
+        Renderer renderer = spark.GetComponent<Renderer>();
+        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null)
+            shader = Shader.Find("Unlit/Color");
+        if (renderer != null && shader != null)
         {
-            if (!touch.press.wasPressedThisFrame) continue;
-            Vector2 p = touch.position.ReadValue();
-            if (p.x > Screen.width * 0.78f && p.y > Screen.height * 0.78f) return true;
+            Material material = new Material(shader);
+            material.color = new Color(1f, 0.7f, 0.28f, 1f);
+            renderer.material = material;
+            Destroy(material, 0.18f);
         }
-        return false;
+        Destroy(spark, 0.16f);
+    }
+
+    private void OnDestroy()
+    {
+        if (tracerMaterial != null)
+            Destroy(tracerMaterial);
     }
 }

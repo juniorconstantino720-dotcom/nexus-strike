@@ -1,11 +1,11 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
-#import <AuthenticationServices/AuthenticationServices.h>
+#import <GoogleSignIn/GoogleSignIn.h>
 #include <stdlib.h>
 #include <string.h>
 
-static ASWebAuthenticationSession *NexusGoogleSession = nil;
 static char *NexusGoogleResult = NULL;
+static BOOL NexusGoogleCancelled = NO;
 
 static void NexusGoogleSetResult(NSString *value)
 {
@@ -19,13 +19,10 @@ static void NexusGoogleSetResult(NSString *value)
         NexusGoogleResult = strdup([value UTF8String]);
 }
 
-@interface NexusGooglePresentationContext : NSObject <ASWebAuthenticationPresentationContextProviding>
-@end
-
-@implementation NexusGooglePresentationContext
-
-- (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session API_AVAILABLE(ios(13.0))
+static UIViewController *NexusGoogleFindPresentingViewController(void)
 {
+    UIWindow *keyWindow = nil;
+
     if (@available(iOS 13.0, *))
     {
         for (UIScene *scene in UIApplication.sharedApplication.connectedScenes)
@@ -37,92 +34,84 @@ static void NexusGoogleSetResult(NSString *value)
             for (UIWindow *window in windowScene.windows)
             {
                 if (window.isKeyWindow)
-                    return window;
+                {
+                    keyWindow = window;
+                    break;
+                }
             }
+
+            if (keyWindow != nil)
+                break;
         }
     }
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    UIWindow *fallback = UIApplication.sharedApplication.keyWindow;
+    if (keyWindow == nil)
+        keyWindow = UIApplication.sharedApplication.keyWindow;
 #pragma clang diagnostic pop
-    if (fallback != nil)
-        return fallback;
 
-    return [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    UIViewController *controller = keyWindow.rootViewController;
+    while (controller.presentedViewController != nil &&
+           !controller.presentedViewController.isBeingDismissed)
+    {
+        controller = controller.presentedViewController;
+    }
+
+    return controller;
 }
 
-@end
-
-static NexusGooglePresentationContext *NexusGoogleContext = nil;
-
-extern "C" void NexusGoogleOAuthStart(const char *authorizationURLUTF8, const char *callbackSchemeUTF8)
+extern "C" void NexusGoogleOAuthStart(void)
 {
-    if (authorizationURLUTF8 == NULL || callbackSchemeUTF8 == NULL)
-    {
-        NexusGoogleSetResult(@"ERROR:Google OAuth configuration is incomplete.");
-        return;
-    }
-
-    NSString *urlString = [NSString stringWithUTF8String:authorizationURLUTF8];
-    NSString *callbackScheme = [NSString stringWithUTF8String:callbackSchemeUTF8];
-    NSURL *authorizationURL = [NSURL URLWithString:urlString];
-
-    if (authorizationURL == nil || callbackScheme.length == 0)
-    {
-        NexusGoogleSetResult(@"ERROR:Google OAuth URL is invalid.");
-        return;
-    }
-
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (@available(iOS 13.0, *))
+        NexusGoogleCancelled = NO;
+        NexusGoogleSetResult(nil);
+
+        NSString *iosClientId = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"GIDClientID"];
+        NSString *serverClientId = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"GIDServerClientID"];
+
+        if (iosClientId.length == 0 || serverClientId.length == 0)
         {
-            if (NexusGoogleSession != nil)
+            NexusGoogleSetResult(@"ERROR:Os Client IDs do Google não foram configurados no Info.plist.");
+            return;
+        }
+
+        UIViewController *presentingController = NexusGoogleFindPresentingViewController();
+        if (presentingController == nil)
+        {
+            NexusGoogleSetResult(@"ERROR:Não foi possível localizar a tela do aplicativo para abrir o Google.");
+            return;
+        }
+
+        GIDConfiguration *configuration =
+            [[GIDConfiguration alloc] initWithClientID:iosClientId
+                                         serverClientID:serverClientId];
+
+        GIDSignIn.sharedInstance.configuration = configuration;
+
+        [GIDSignIn.sharedInstance
+            signInWithPresentingViewController:presentingController
+                                    completion:^(GIDSignInResult *signInResult, NSError *error)
+        {
+            if (NexusGoogleCancelled)
+                return;
+
+            if (error != nil)
             {
-                [NexusGoogleSession cancel];
-                NexusGoogleSession = nil;
+                NexusGoogleSetResult([NSString stringWithFormat:@"ERROR:%@",
+                                      error.localizedDescription ?: @"Falha na autenticação Google."]);
+                return;
             }
 
-            NexusGoogleSetResult(nil);
-            NexusGoogleContext = [[NexusGooglePresentationContext alloc] init];
-
-            NexusGoogleSession = [[ASWebAuthenticationSession alloc]
-                initWithURL:authorizationURL
-                callbackURLScheme:callbackScheme
-                completionHandler:^(NSURL *callbackURL, NSError *error)
+            NSString *idToken = signInResult.user.idToken.tokenString;
+            if (idToken.length == 0)
             {
-                if (error != nil)
-                {
-                    if (error.code == ASWebAuthenticationSessionErrorCodeCanceledLogin)
-                        NexusGoogleSetResult(@"ERROR:Login Google cancelado.");
-                    else
-                        NexusGoogleSetResult([NSString stringWithFormat:@"ERROR:%@", error.localizedDescription ?: @"Falha na autenticação Google."]);
-                }
-                else if (callbackURL != nil)
-                {
-                    NexusGoogleSetResult([NSString stringWithFormat:@"URL:%@", callbackURL.absoluteString]);
-                }
-                else
-                {
-                    NexusGoogleSetResult(@"ERROR:O Google não retornou uma resposta.");
-                }
-
-                NexusGoogleSession = nil;
-            }];
-
-            NexusGoogleSession.presentationContextProvider = NexusGoogleContext;
-            NexusGoogleSession.prefersEphemeralWebBrowserSession = NO;
-
-            if (![NexusGoogleSession start])
-            {
-                NexusGoogleSession = nil;
-                NexusGoogleSetResult(@"ERROR:Não foi possível abrir a autenticação Google.");
+                NexusGoogleSetResult(@"ERROR:O Google não retornou um token de identidade.");
+                return;
             }
-        }
-        else
-        {
-            NexusGoogleSetResult(@"ERROR:O login Google requer iOS 13 ou superior.");
-        }
+
+            NexusGoogleSetResult(idToken);
+        }];
     });
 }
 
@@ -143,11 +132,14 @@ extern "C" void NexusGoogleOAuthClearResult(void)
 extern "C" void NexusGoogleOAuthCancel(void)
 {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (NexusGoogleSession != nil)
-        {
-            [NexusGoogleSession cancel];
-            NexusGoogleSession = nil;
-        }
-        NexusGoogleOAuthClearResult();
+        NexusGoogleCancelled = YES;
+    });
+}
+
+extern "C" void NexusGoogleOAuthSignOut(void)
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [GIDSignIn.sharedInstance signOut];
+        NexusGoogleSetResult(nil);
     });
 }

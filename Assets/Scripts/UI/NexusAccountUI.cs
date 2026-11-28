@@ -58,7 +58,7 @@ public sealed class NexusAccountUI : MonoBehaviour
             if (behaviour == this) continue;
             if (behaviour is FPSPlayerController || behaviour is FPSWeapon ||
                 behaviour is NexusWeaponSystem || behaviour is NexusBotAI ||
-                behaviour is NexusBotMatchSpawner || behaviour is NexusSquadRoundManager ||
+                behaviour is NexusBotMatchSpawner || behaviour is NexusSquadMatchController || behaviour is NexusSquadRoundManager ||
                 behaviour is NexusDeathmatchManager || behaviour is NexusMatchTestHUD ||
                 behaviour is NexusStandoffHUD)
             {
@@ -96,12 +96,10 @@ public sealed class NexusAccountUI : MonoBehaviour
     {
         if (entered) return;
         entered = true;
-        foreach (Behaviour behaviour in paused)
-            if (behaviour != null) behaviour.enabled = true;
+        GameObject lobbyObject = new GameObject("NEXUS_Lobby");
+        NexusLobbyUI lobby = lobbyObject.AddComponent<NexusLobbyUI>();
+        lobby.Initialize(paused.ToArray());
         paused.Clear();
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-        NexusStandoffHUD.ShowBanner("BEM-VINDO, " + account.Username.ToUpperInvariant(), 2f);
         Destroy(gameObject);
     }
 
@@ -232,8 +230,9 @@ public sealed class NexusAccountUI : MonoBehaviour
         GUI.DrawTexture(new Rect(0f, Screen.height * 0.82f, Screen.width, 1f), accentTexture);
         GUI.color = Color.white;
 
+        // Compact, responsive card: keep the authentication choices close together on phones.
         float width = Mathf.Min(470f, Screen.width - 24f);
-        float height = Mathf.Min(610f, Screen.height - 20f);
+        float height = Mathf.Min(560f, Screen.height - 32f);
         width = Mathf.Max(280f, width);
         height = Mathf.Max(250f, height);
         Rect card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
@@ -249,9 +248,9 @@ public sealed class NexusAccountUI : MonoBehaviour
         GUILayout.Space(2f);
         GUILayout.Label("NEXUS  STRIKE", brandStyle, GUILayout.Height(Mathf.Clamp(Screen.height * 0.075f, 28f, 42f)));
         GUILayout.Label("OPERACOES TATICAS  /  IDENTIFICACAO", taglineStyle, GUILayout.Height(18f));
-        GUILayout.Space(8f);
+        GUILayout.Space(5f);
 
-        float scrollHeight = Mathf.Max(120f, content.height - 70f);
+        float scrollHeight = Mathf.Max(120f, content.height - 88f);
         scrollPosition = GUILayout.BeginScrollView(scrollPosition, false, true, GUILayout.Height(scrollHeight));
         GUILayout.BeginVertical();
 
@@ -297,7 +296,7 @@ public sealed class NexusAccountUI : MonoBehaviour
     {
         GUILayout.Label(createMode ? "CRIE SUA CONTA" : "BEM-VINDO DE VOLTA", headingStyle, GUILayout.Height(24f));
         GUILayout.Label(createMode ? "Cadastre-se para entrar na operacao." : "Entre para continuar sua operacao.", bodyStyle, GUILayout.Height(17f));
-        GUILayout.Space(10f);
+        GUILayout.Space(6f);
 
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("ENTRAR", createMode ? tabStyle : selectedTabStyle, GUILayout.Height(34f)))
@@ -312,32 +311,30 @@ public sealed class NexusAccountUI : MonoBehaviour
             errorMessage = "";
         }
         GUILayout.EndHorizontal();
-        GUILayout.Space(10f);
+        GUILayout.Space(7f);
 
         GUI.enabled = !working;
-        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(46f)))
+        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(44f)))
             SubmitGoogle();
-        GUI.enabled = true;
-
-        GUILayout.Space(7f);
-        GUILayout.Label("OU ENTRE COM SEU E-MAIL", bodyStyle, GUILayout.Height(18f));
-        GUILayout.Space(4f);
+        GUILayout.Space(5f);
+        GUILayout.Label("OU ENTRE COM E-MAIL E SENHA", bodyStyle, GUILayout.Height(17f));
+        GUILayout.Space(2f);
 
         GUILayout.Label("E-MAIL", labelStyle);
-        email = GUILayout.TextField(email, fieldStyle, GUILayout.Height(34f));
-        GUILayout.Space(8f);
+        email = GUILayout.TextField(email, fieldStyle, GUILayout.Height(40f));
+        GUILayout.Space(5f);
 
         GUILayout.Label("SENHA", labelStyle);
-        password = GUILayout.PasswordField(password, '*', fieldStyle, GUILayout.Height(34f));
+        password = GUILayout.PasswordField(password, '*', fieldStyle, GUILayout.Height(40f));
 
         if (createMode)
         {
             GUILayout.Space(8f);
             GUILayout.Label("CONFIRMAR SENHA", labelStyle);
-            confirmPassword = GUILayout.PasswordField(confirmPassword, '*', fieldStyle, GUILayout.Height(34f));
+            confirmPassword = GUILayout.PasswordField(confirmPassword, '*', fieldStyle, GUILayout.Height(40f));
         }
 
-        GUILayout.Space(12f);
+        GUILayout.Space(8f);
         if (!string.IsNullOrEmpty(errorMessage))
         {
             GUILayout.Label(errorMessage, errorStyle, GUILayout.MinHeight(30f));
@@ -389,7 +386,7 @@ public sealed class NexusAccountUI : MonoBehaviour
     private async void SubmitAccount()
     {
         if (working) return;
-        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
         {
             errorMessage = "Preencha e-mail e senha.";
             return;
@@ -402,10 +399,22 @@ public sealed class NexusAccountUI : MonoBehaviour
 
         working = true;
         errorMessage = "";
-        string error = createMode
-            ? await account.CreateAccount(email.Trim(), password)
-            : await account.SignIn(email.Trim(), password);
-        working = false;
+        string error = "";
+        try
+        {
+            error = createMode
+                ? await account.CreateAccount(email.Trim(), password)
+                : await account.SignIn(email.Trim(), password);
+        }
+        catch (System.Exception exception)
+        {
+            error = "Falha ao autenticar: " + exception.Message;
+        }
+        finally
+        {
+            working = false;
+        }
+
         errorMessage = error;
         if (string.IsNullOrEmpty(error) && account.IsAuthenticated && account.HasUsername)
             EnterGame();
@@ -441,18 +450,27 @@ public sealed class NexusAccountUI : MonoBehaviour
         if (working) return;
         working = true;
         errorMessage = "";
-        bool available = await account.CheckUsernameAvailability(proposedName);
-        if (!available)
+        try
         {
-            errorMessage = string.IsNullOrEmpty(account.LastError) ? "Esse nome jÃ¡ estÃ¡ em uso." : account.LastError;
+            bool available = await account.CheckUsernameAvailability(proposedName);
+            if (!available)
+            {
+                errorMessage = string.IsNullOrEmpty(account.LastError) ? "Esse nome ja esta em uso." : account.LastError;
+                return;
+            }
+
+            errorMessage = await account.ClaimUsername(proposedName);
+        }
+        catch (System.Exception exception)
+        {
+            errorMessage = "Falha ao salvar o nome: " + exception.Message;
+        }
+        finally
+        {
             working = false;
-            return;
         }
 
-        errorMessage = await account.ClaimUsername(proposedName);
-        working = false;
         if (string.IsNullOrEmpty(errorMessage) && account.HasUsername)
             EnterGame();
     }
 }
-

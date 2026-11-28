@@ -4,64 +4,127 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public class FPSPlayerController : MonoBehaviour
 {
-    [Header("Movement")] public float walkSpeed = 5f;
+    [Header("Movement")]
+    public float walkSpeed = 5f;
     public float sprintSpeed = 8f;
+    public float crouchSpeed = 2.2f;
     public float jumpHeight = 1.2f;
     public float gravity = -20f;
-    [Header("Look")] public Transform playerCamera;
+    [SerializeField] private float acceleration = 18f;
+
+    [Header("Look")]
+    public Transform playerCamera;
     public float mouseSensitivity = 0.08f;
     public float gamepadLookSensitivity = 140f;
     public float maxLookAngle = 85f;
+    [SerializeField] private float aimFieldOfView = 60f;
+    [SerializeField] private float aimTransitionSpeed = 14f;
+
+    [Header("Crouch")]
+    [SerializeField] private float crouchHeightMultiplier = 0.62f;
+    [SerializeField] private float crouchCameraDrop = 0.38f;
+
     private CharacterController controller;
+    private Camera viewCamera;
     private float verticalVelocity;
     private float pitch;
-    [Header("Stealth & Footsteps")] public float crouchSpeed = 2.2f;
-    public float walkNoiseRadius = 10f;
-    public float sprintNoiseRadius = 24f;
-    public float crouchNoiseRadius = 3f;
-    private float footstepTimer;
-    
+    private float recoilPitch;
+    private float recoilYaw;
+    private float standingHeight;
+    private Vector3 standingCenter;
+    private Vector3 cameraStartLocalPosition;
+    private float normalFieldOfView;
+    private Vector3 planarVelocity;
+    private bool crouching;
+    private bool aiming;
+    private bool sprinting;
 
-    void Awake()
+    public bool IsCrouching => crouching;
+    public bool IsAiming => aiming;
+    public bool IsSprinting => sprinting;
+    public bool IsMoving => planarVelocity.sqrMagnitude > 0.04f;
+
+    private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        standingHeight = controller.height;
+        standingCenter = controller.center;
+
         if (playerCamera == null)
         {
             Camera childCamera = GetComponentInChildren<Camera>();
-            if (childCamera != null) playerCamera = childCamera.transform;
+            if (childCamera != null)
+                playerCamera = childCamera.transform;
         }
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+
+        if (playerCamera != null)
+        {
+            cameraStartLocalPosition = playerCamera.localPosition;
+            viewCamera = playerCamera.GetComponent<Camera>();
+            if (viewCamera != null)
+                normalFieldOfView = viewCamera.fieldOfView;
+        }
+
+        if (!Application.isMobilePlatform)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
     }
 
-    void Update()
+    private void Update()
     {
         Keyboard keyboard = Keyboard.current;
         Mouse mouse = Mouse.current;
         Gamepad pad = Gamepad.current;
         Touchscreen screen = Touchscreen.current;
 
-        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+        if (!Application.isMobilePlatform && keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+        if (!Application.isMobilePlatform && mouse != null && mouse.leftButton.wasPressedThisFrame &&
+            Cursor.lockState != CursorLockMode.Locked)
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
 
+        if ((keyboard != null && (keyboard.leftCtrlKey.wasPressedThisFrame || keyboard.cKey.wasPressedThisFrame)) ||
+            NexusMobileControls.CrouchPressed(screen))
+            crouching = !crouching;
+
+        aiming = (mouse != null && mouse.rightButton.isPressed) ||
+                 (pad != null && pad.leftTrigger.ReadValue() > 0.35f) ||
+                 NexusMobileControls.AimHeld(screen);
+
         Vector2 look = Vector2.zero;
-        if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
+        if (mouse != null && Cursor.lockState == CursorLockMode.Locked && !Application.isMobilePlatform)
             look += mouse.delta.ReadValue() * mouseSensitivity;
         if (pad != null)
             look += pad.rightStick.ReadValue() * gamepadLookSensitivity * Time.deltaTime;
-        if (screen != null) look += ReadTouchLook(screen);
+        if (screen != null)
+            look += NexusMobileControls.ReadLook(screen);
 
         pitch = Mathf.Clamp(pitch - look.y, -maxLookAngle, maxLookAngle);
-        if (playerCamera != null) playerCamera.localRotation = Quaternion.Euler(pitch, 0f, 0f);
-        transform.Rotate(Vector3.up * look.x);
+        if (playerCamera != null)
+        {
+            playerCamera.localRotation = Quaternion.Euler(pitch - recoilPitch, 0f, 0f);
+            Vector3 cameraPosition = cameraStartLocalPosition;
+            if (crouching)
+                cameraPosition.y -= crouchCameraDrop;
+            playerCamera.localPosition = Vector3.Lerp(
+                playerCamera.localPosition, cameraPosition, 14f * Time.deltaTime);
+        }
+
+        transform.Rotate(Vector3.up * (look.x + recoilYaw), Space.Self);
+        recoilPitch = Mathf.MoveTowards(recoilPitch, 0f, 20f * Time.deltaTime);
+        recoilYaw = Mathf.MoveTowards(recoilYaw, 0f, 24f * Time.deltaTime);
+
+        float wantedHeight = crouching ? standingHeight * crouchHeightMultiplier : standingHeight;
+        controller.height = Mathf.Lerp(controller.height, wantedHeight, 14f * Time.deltaTime);
+        controller.center = new Vector3(standingCenter.x, controller.height * 0.5f, standingCenter.z);
 
         Vector2 moveInput = Vector2.zero;
         if (keyboard != null)
@@ -69,82 +132,46 @@ public class FPSPlayerController : MonoBehaviour
             moveInput.x = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
             moveInput.y = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
         }
-        if (pad != null) moveInput += pad.leftStick.ReadValue();
-        if (screen != null) moveInput += ReadTouchMove(screen);
+        if (pad != null)
+            moveInput += pad.leftStick.ReadValue();
+        if (screen != null)
+            moveInput += NexusMobileControls.ReadMove(screen);
         moveInput = Vector2.ClampMagnitude(moveInput, 1f);
 
-        bool sprint = (keyboard != null && keyboard.leftShiftKey.isPressed) ||
-                      (pad != null && pad.leftStickButton.isPressed);
-        Vector3 move = transform.right * moveInput.x + transform.forward * moveInput.y;
-        controller.Move(move * (sprint ? sprintSpeed : walkSpeed) * Time.deltaTime);
+        sprinting = !crouching && moveInput.y > 0.15f &&
+                    ((keyboard != null && keyboard.leftShiftKey.isPressed) ||
+                     (pad != null && pad.leftStickButton.isPressed));
+
+        float speed = crouching ? crouchSpeed : (sprinting ? sprintSpeed : walkSpeed);
+        Vector3 desiredVelocity = (transform.right * moveInput.x + transform.forward * moveInput.y) * speed;
+        planarVelocity = Vector3.MoveTowards(planarVelocity, desiredVelocity, acceleration * Time.deltaTime);
+        if (moveInput.sqrMagnitude < 0.001f)
+            planarVelocity = Vector3.MoveTowards(planarVelocity, Vector3.zero, acceleration * 1.35f * Time.deltaTime);
 
         bool jump = (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) ||
                     (pad != null && pad.buttonSouth.wasPressedThisFrame) ||
-                    (screen != null && TouchJumpPressed(screen));
-        if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
-        if (controller.isGrounded && jump) verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                    NexusMobileControls.JumpPressed(screen);
+
+        if (controller.isGrounded && verticalVelocity < 0f)
+            verticalVelocity = -2f;
+        if (controller.isGrounded && jump && !crouching)
+            verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+
         verticalVelocity += gravity * Time.deltaTime;
-        controller.Move(Vector3.up * verticalVelocity * Time.deltaTime);
-    }
+        controller.Move((planarVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
 
-    Vector2 ReadTouchMove(Touchscreen screen)
-    {
-        foreach (var touch in screen.touches)
+        if (viewCamera != null)
         {
-            if (!touch.press.isPressed) continue;
-            Vector2 p = touch.position.ReadValue();
-            if (p.x < Screen.width * 0.42f && p.y < Screen.height * 0.72f)
-            {
-                Vector2 center = new Vector2(Screen.width * 0.18f, Screen.height * 0.22f);
-                return Vector2.ClampMagnitude((p - center) / (Screen.height * 0.13f), 1f);
-            }
+            float wantedFov = aiming ? aimFieldOfView : normalFieldOfView;
+            viewCamera.fieldOfView = Mathf.Lerp(
+                viewCamera.fieldOfView, wantedFov, aimTransitionSpeed * Time.deltaTime);
         }
-        return Vector2.zero;
     }
 
-    Vector2 ReadTouchLook(Touchscreen screen)
+    public void ApplyWeaponRecoil(float verticalKick, float horizontalKick)
     {
-        Vector2 result = Vector2.zero;
-        foreach (var touch in screen.touches)
-        {
-            if (!touch.press.isPressed) continue;
-            Vector2 p = touch.position.ReadValue();
-            if (p.x >= Screen.width * 0.42f && p.y > Screen.height * 0.28f &&
-                touch.phase.ReadValue() == UnityEngine.InputSystem.TouchPhase.Moved)
-                result += touch.delta.ReadValue() * 0.12f;
-        }
-        return result;
-    }
-
-    bool TouchJumpPressed(Touchscreen screen)
-    {
-        foreach (var touch in screen.touches)
-        {
-            if (touch.phase.ReadValue() != UnityEngine.InputSystem.TouchPhase.Began) continue;
-            Vector2 p = touch.position.ReadValue();
-            if (p.x > Screen.width * 0.72f && p.y < Screen.height * 0.28f) return true;
-        }
-        return false;
-    }
-
-
-void OnGUI()
-    {
-        if (!Application.isMobilePlatform) return;
-        GUIStyle control = new GUIStyle(GUI.skin.box);
-        control.fontSize = Mathf.Max(14, Screen.height / 48);
-        control.alignment = TextAnchor.MiddleCenter;
-        control.normal.textColor = Color.white;
-        GUI.color = new Color(1f, 1f, 1f, 0.38f);
-        float unit = Mathf.Min(Screen.width, Screen.height);
-        float joy = unit * 0.16f;
-        GUI.Box(new Rect(Screen.width * 0.18f - joy * 0.5f, Screen.height * 0.78f - joy * 0.5f, joy, joy), "MOVE", control);
-        float fire = unit * 0.14f;
-        GUI.Box(new Rect(Screen.width * 0.84f - fire * 0.5f, Screen.height * 0.48f - fire * 0.5f, fire, fire), "FIRE", control);
-        float jump = unit * 0.12f;
-        GUI.Box(new Rect(Screen.width * 0.84f - jump * 0.5f, Screen.height * 0.86f - jump * 0.5f, jump, jump), "JUMP", control);
-        float reload = unit * 0.10f;
-        GUI.Box(new Rect(Screen.width * 0.88f - reload * 0.5f, Screen.height * 0.12f - reload * 0.5f, reload, reload), "RELOAD", control);
-        GUI.color = Color.white;
+        recoilPitch = Mathf.Clamp(recoilPitch + Mathf.Max(0f, verticalKick), 0f, 7f);
+        recoilYaw = Mathf.Clamp(recoilYaw + horizontalKick, -2.2f, 2.2f);
     }
 }
+

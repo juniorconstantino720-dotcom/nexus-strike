@@ -122,6 +122,7 @@ public sealed class NexusAccountService
 
     public void SignOut()
     {
+        NexusGoogleOAuth.SignOut();
         NexusSecureStore.Delete(RefreshTokenKey);
         NexusSecureStore.Delete(UserIDKey);
         IsAuthenticated = false;

@@ -207,7 +207,18 @@ namespace HorrorTools.MacLessBuilder
                 targetGroup = BuildTargetGroup.iOS,
                 options = Settings.DevelopmentBuild ? BuildOptions.Development : BuildOptions.None,
             };
-            BuildReport report = BuildPipeline.BuildPlayer(options);
+            NexusFirebaseBuildConfig.PrepareForIosBuild();
+            BuildReport report;
+            try
+            {
+                report = BuildPipeline.BuildPlayer(options);
+            }
+            finally
+            {
+                // The API key is injected only for the export and never left in the source JSON.
+                NexusFirebaseBuildConfig.RestoreAfterIosBuild();
+            }
+
             // BuildPlayer logs invalid-argument errors itself and returns no report at all.
             if (report == null)
             {

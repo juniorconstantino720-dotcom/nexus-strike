@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Firebase public config. The Web API key is not a secret; it is injected by Codemagic
-/// before the Unity build by rewriting Assets/Resources/NexusFirebaseConfig.json.
+/// Firebase public config. The Web API key is injected temporarily by MacLess Builder
+/// during the Unity iOS export and the original JSON is restored immediately afterward.
 /// </summary>
 public static class NexusFirebaseConfig
 {

@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Standoff-style deathmatch: timed round, score by eliminations, first to the score limit or
-/// the time limit wins. Works offline with the existing bots and respawn system.
+/// Offline deathmatch loop with explicit lobby start, enemy spawning,
+/// timed scoring, cleanup and restart support.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class NexusDeathmatchManager : MonoBehaviour
@@ -12,13 +12,15 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
     [Header("Match rules")]
     [SerializeField] private float matchDuration = 300f;
     [SerializeField] private int scoreLimit = 30;
-    [SerializeField] private bool autoStart = true;
+    [SerializeField] private bool autoStart = false;
 
     private int playerScore;
     private int enemyScore;
     private float timeLeft;
     private bool running;
     private string winner = "";
+    private NexusBotMatchSpawner botSpawner;
+    private NexusPlayerHealth playerHealth;
 
     public int PlayerScore => playerScore;
     public int EnemyScore => enemyScore;
@@ -41,21 +43,34 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
 
     private void Start()
     {
-        NexusPlayerHealth health = FindObjectOfType<NexusPlayerHealth>();
-        if (health != null) health.Died += OnPlayerDied;
-        if (autoStart) Restart();
+        ResolveReferences();
+        if (playerHealth != null)
+            playerHealth.Died += OnPlayerDied;
+        if (autoStart)
+            Restart();
     }
 
     private void OnDestroy()
     {
-        NexusPlayerHealth health = FindObjectOfType<NexusPlayerHealth>();
-        if (health != null) health.Died -= OnPlayerDied;
-        if (Instance == this) Instance = null;
+        if (playerHealth != null)
+            playerHealth.Died -= OnPlayerDied;
+        if (Instance == this)
+            Instance = null;
+    }
+
+    private void ResolveReferences()
+    {
+        if (botSpawner == null)
+            botSpawner = FindObjectOfType<NexusBotMatchSpawner>();
+        if (playerHealth == null)
+            playerHealth = FindObjectOfType<NexusPlayerHealth>();
     }
 
     private void Update()
     {
-        if (!running) return;
+        if (!running)
+            return;
+
         timeLeft -= Time.deltaTime;
         if (timeLeft <= 0f)
         {
@@ -66,37 +81,77 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
 
     public void Restart()
     {
+        ResolveReferences();
+        if (botSpawner == null)
+        {
+            Debug.LogError("NEXUS DEATHMATCH: bot spawner was not found.");
+            running = false;
+            return;
+        }
+
+        botSpawner.EndMatch();
+        botSpawner.StartMatch();
+        if (!botSpawner.matchActive)
+        {
+            Debug.LogError("NEXUS DEATHMATCH: enemy squad failed to spawn. Check prefab and spawn markers.");
+            running = false;
+            return;
+        }
+
         playerScore = 0;
         enemyScore = 0;
         timeLeft = matchDuration;
         winner = "";
         running = true;
         NexusStandoffHUD.ClearFeed();
-        NexusStandoffHUD.ShowBanner("ROUND START", 1.5f);
+        NexusStandoffHUD.ShowBanner("NEXUS STRIKE  |  DEATHMATCH", 2f);
+        Debug.Log("[NEXUS STRIKE] Deathmatch started with " + botSpawner.ActiveEnemyCount + " enemy bots.");
+    }
+
+    public void StopMatchToLobby()
+    {
+        running = false;
+        winner = string.Empty;
+        timeLeft = 0f;
+        if (botSpawner != null)
+            botSpawner.EndMatch();
     }
 
     public static void ReportPlayerKill(string weapon, bool headshot)
     {
-        if (Instance == null || !Instance.running) return;
+        if (Instance == null || !Instance.running)
+            return;
+
         Instance.playerScore++;
-        NexusStandoffHUD.AddKill("VOCÊ", "BOT", weapon, headshot);
-        if (Instance.playerScore >= Instance.scoreLimit) Instance.Finish();
+        NexusStandoffHUD.AddKill("VOCE", "INIMIGO", weapon, headshot);
+        NexusStandoffHUD.AddKillMarker(headshot);
+        if (Instance.playerScore >= Instance.scoreLimit)
+            Instance.Finish();
     }
 
     private void OnPlayerDied()
     {
-        if (!running) return;
+        if (!running)
+            return;
+
         enemyScore++;
-        NexusStandoffHUD.AddKill("BOT", "VOCÊ", "", false);
-        if (enemyScore >= scoreLimit) Finish();
+        NexusStandoffHUD.AddKill("INIMIGO", "VOCE", "", false);
+        if (enemyScore >= scoreLimit)
+            Finish();
     }
 
     private void Finish()
     {
-        if (!running) return;
+        if (!running)
+            return;
+
         running = false;
-        winner = playerScore == enemyScore ? "EMPATE" : (playerScore > enemyScore ? "VITÓRIA" : "DERROTA");
-        NexusStandoffHUD.ShowBanner(winner, 4f);
+        winner = playerScore == enemyScore ? "EMPATE" : (playerScore > enemyScore ? "VITORIA" : "DERROTA");
+        if (botSpawner != null)
+            botSpawner.EndMatch();
+
+        NexusStandoffHUD.ShowBanner(winner + "  |  " + playerScore + " : " + enemyScore, 4f);
         MatchEnded?.Invoke();
+        Debug.Log("[NEXUS STRIKE] Deathmatch finished: " + winner + ".");
     }
 }

@@ -1,4 +1,4 @@
-# macless-builder v1 (managed by the MacLess Builder Unity tool; edits may be overwritten on upgrade)
+﻿# macless-builder v1.1 (iOS deployment target fix; managed by the MacLess Builder Unity tool)
 name: ios-build
 run-name: ios-build ${{ inputs.request_id }}
 
@@ -21,8 +21,16 @@ jobs:
         run: |
           gh release download ios-build-input -R "$GITHUB_REPOSITORY" -p "$ASSET_NAME" -O xcode.zip
           unzip -q xcode.zip -d xcode
-          # Zips made on Windows carry no Unix execute bits, which Unity's build-phase tools need.
           chmod -R u+x xcode
+          # GoogleSignIn 9.2.0 requires iOS 15.0+. Raise every Xcode target to iOS 16.0.
+          PBXPROJ="$(find xcode -maxdepth 5 -name project.pbxproj -print -quit)"
+          if [ -z "$PBXPROJ" ]; then echo "project.pbxproj not found"; exit 1; fi
+          perl -0pi -e 's/(IPHONEOS_DEPLOYMENT_TARGET\s*=\s*)[0-9.]+;/${1}16.0;/g' "$PBXPROJ"
+          if grep -qE 'IPHONEOS_DEPLOYMENT_TARGET = (9|10|11|12|13|14)(\.[0-9]+)?;' "$PBXPROJ"; then
+            echo "A deployment target below iOS 15 remains"; exit 1
+          fi
+          echo "Deployment targets after patch:"
+          grep -n 'IPHONEOS_DEPLOYMENT_TARGET' "$PBXPROJ" | sort -u
           echo "PROJ_DIR=$(dirname "$(find xcode -maxdepth 3 -name Unity-iPhone.xcodeproj | head -1)")" >> "$GITHUB_ENV"
 
       - name: Install CocoaPods dependencies
@@ -49,3 +57,4 @@ jobs:
           name: ios-ipa
           path: game.ipa
           retention-days: 1
+

@@ -11,10 +11,38 @@ public class NexusBotMatchSpawner : MonoBehaviour
     public bool spawnOnStart = false;
     public bool matchActive;
 
+    [Header("Enemy respawn")]
+    [SerializeField] private bool respawnEnemyBots = true;
+    [SerializeField, Min(1f)] private float respawnDelay = 4.5f;
+
+    private sealed class EnemySlot
+    {
+        public Transform spawnPoint;
+        public GameObject instance;
+        public float respawnAt;
+        public int serial;
+    }
+
     private readonly List<GameObject> spawnedBots = new List<GameObject>();
+    private readonly List<EnemySlot> enemySlots = new List<EnemySlot>();
 
     public GameObject BotPrefab => botPrefab;
     public IReadOnlyList<GameObject> SpawnedBots => spawnedBots;
+
+    public int ActiveEnemyCount
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < enemySlots.Count; i++)
+            {
+                GameObject bot = enemySlots[i].instance;
+                if (bot != null && bot.activeInHierarchy)
+                    count++;
+            }
+            return count;
+        }
+    }
 
     private void Awake()
     {
@@ -25,6 +53,28 @@ public class NexusBotMatchSpawner : MonoBehaviour
     {
         if (spawnOnStart)
             StartMatch();
+    }
+
+    private void Update()
+    {
+        if (!matchActive || !respawnEnemyBots)
+            return;
+
+        for (int i = 0; i < enemySlots.Count; i++)
+        {
+            EnemySlot slot = enemySlots[i];
+            if (slot.instance != null && slot.instance.activeInHierarchy)
+                continue;
+
+            if (slot.respawnAt <= 0f)
+            {
+                slot.respawnAt = Time.time + respawnDelay;
+                continue;
+            }
+
+            if (Time.time >= slot.respawnAt)
+                SpawnEnemyInSlot(slot);
+        }
     }
 
     public void StartMatch()
@@ -41,20 +91,50 @@ public class NexusBotMatchSpawner : MonoBehaviour
         ResolveSpawnPoints();
         if (spawnPoints == null || spawnPoints.Length == 0)
         {
-            Debug.LogError("NexusBotMatchSpawner: no bot spawn points were found.", this);
+            Debug.LogError("NexusBotMatchSpawner: no Bot_Spawn_ markers were found.", this);
             return;
         }
 
-        // Remove stale instances from a previous interrupted session before spawning a new team.
-        CleanupDestroyedReferences();
         if (spawnedBots.Count > 0)
             EndMatch();
 
-        SpawnAdditionalBots(1, botCount, spawnPoints, "NEXUS_Enemy");
-        matchActive = spawnedBots.Count > 0;
+        enemySlots.Clear();
+        int wanted = Mathf.Max(1, botCount);
+        for (int i = 0; i < wanted; i++)
+        {
+            Transform point = spawnPoints[i % spawnPoints.Length];
+            if (point == null)
+                continue;
 
+            EnemySlot slot = new EnemySlot
+            {
+                spawnPoint = point,
+                serial = i + 1,
+                respawnAt = 0f
+            };
+            enemySlots.Add(slot);
+            SpawnEnemyInSlot(slot);
+        }
+
+        matchActive = ActiveEnemyCount > 0;
         if (!matchActive)
             Debug.LogError("NexusBotMatchSpawner: no enemy bots could be spawned.", this);
+        else
+            Debug.Log("[NEXUS STRIKE] Enemy team ready: " + ActiveEnemyCount + " bots.", this);
+    }
+
+    private void SpawnEnemyInSlot(EnemySlot slot)
+    {
+        if (slot == null || slot.spawnPoint == null || botPrefab == null)
+            return;
+
+        Vector3 position = ResolveGroundPosition(slot.spawnPoint.position);
+        GameObject bot = Instantiate(botPrefab, position, slot.spawnPoint.rotation);
+        bot.name = "NEXUS_Enemy_" + slot.serial.ToString("00");
+        EnsureBotComponents(bot, 1);
+        slot.instance = bot;
+        slot.respawnAt = 0f;
+        spawnedBots.Add(bot);
     }
 
     public void SpawnAdditionalBots(int teamId, int count, Transform[] points, string namePrefix)
@@ -75,7 +155,6 @@ public class NexusBotMatchSpawner : MonoBehaviour
             Vector3 position = ResolveGroundPosition(point.position);
             GameObject bot = Instantiate(botPrefab, position, point.rotation);
             bot.name = namePrefix + "_" + (i + 1).ToString("00");
-
             EnsureBotComponents(bot, teamId);
             spawnedBots.Add(bot);
             spawned++;
@@ -86,16 +165,9 @@ public class NexusBotMatchSpawner : MonoBehaviour
 
     private static Vector3 ResolveGroundPosition(Vector3 requestedPosition)
     {
-        // Squad spawn markers may be authored above ground for the old round system.
-        // Snap the character root to the first solid floor directly below the marker.
         Vector3 origin = requestedPosition + Vector3.up * 2.5f;
-        if (Physics.Raycast(
-            origin,
-            Vector3.down,
-            out RaycastHit hit,
-            8f,
-            Physics.DefaultRaycastLayers,
-            QueryTriggerInteraction.Ignore))
+        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 8f,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
             requestedPosition.y = hit.point.y;
         }
@@ -135,9 +207,10 @@ public class NexusBotMatchSpawner : MonoBehaviour
 
         if (bot.GetComponent<NexusWorldBoundsGuard>() == null)
             bot.AddComponent<NexusWorldBoundsGuard>();
-
         if (bot.GetComponent<NexusBotAI>() == null)
             bot.AddComponent<NexusBotAI>();
+        if (bot.GetComponent<NexusAnimatorDriver>() == null)
+            bot.AddComponent<NexusAnimatorDriver>();
     }
 
     private void ResolveSpawnPoints()
@@ -176,6 +249,7 @@ public class NexusBotMatchSpawner : MonoBehaviour
         }
 
         spawnedBots.Clear();
+        enemySlots.Clear();
         matchActive = false;
     }
 }

@@ -6,7 +6,12 @@ using UnityEditor.iOS.Xcode;
 
 public static class NexusGoogleOAuthBuild
 {
+    private const string IosClientId = "290674167782-ov57gdpgq7lh54ne870vt72d0og3rflp.apps.googleusercontent.com";
+    private const string ServerClientId = "290674167782-cf91tvq6ljhk1kk87r8dp4ik96un5lv1.apps.googleusercontent.com";
     private const string ReversedClientId = "com.googleusercontent.apps.290674167782-ov57gdpgq7lh54ne870vt72d0og3rflp";
+    private const string GoogleSignInPackageUrl = "https://github.com/google/GoogleSignIn-iOS";
+    private const string GoogleSignInPackageVersion = "9.2.0";
+    private const string MinimumIosVersion = "16.0";
 
     [PostProcessBuild(850)]
     public static void ConfigureGoogleOAuth(BuildTarget target, string buildPath)
@@ -16,14 +21,14 @@ public static class NexusGoogleOAuthBuild
 
         string plistPath = Path.Combine(buildPath, "Info.plist");
         if (!File.Exists(plistPath))
-        {
-            UnityEngine.Debug.LogError("[NEXUS STRIKE] Google OAuth: Info.plist was not found in the iOS build.");
-            return;
-        }
+            throw new FileNotFoundException("[NEXUS STRIKE] Google OAuth: Info.plist was not found in the iOS build.", plistPath);
 
         PlistDocument plist = new PlistDocument();
         plist.ReadFromFile(plistPath);
         PlistElementDict root = plist.root;
+
+        root.SetString("GIDClientID", IosClientId);
+        root.SetString("GIDServerClientID", ServerClientId);
 
         PlistElementArray urlTypes;
         if (root.values.ContainsKey("CFBundleURLTypes"))
@@ -65,14 +70,21 @@ public static class NexusGoogleOAuthBuild
         PBXProject project = new PBXProject();
         project.ReadFromFile(projectPath);
 
-        string mainTarget = project.GetUnityMainTargetGuid();
         string frameworkTarget = project.GetUnityFrameworkTargetGuid();
-        project.SetBuildProperty(mainTarget, "IPHONEOS_DEPLOYMENT_TARGET", "13.0");
-        project.SetBuildProperty(frameworkTarget, "IPHONEOS_DEPLOYMENT_TARGET", "13.0");
-        project.AddFrameworkToProject(frameworkTarget, "AuthenticationServices.framework", false);
+        string mainTarget = project.GetUnityMainTargetGuid();
+
+        // GoogleSignIn is linked into UnityFramework because the native bridge is a Unity iOS plugin.
+        string packageGuid = project.AddRemotePackageReferenceAtVersion(
+            GoogleSignInPackageUrl, GoogleSignInPackageVersion);
+        project.AddRemotePackageFrameworkToProject(frameworkTarget, "GoogleSignIn", packageGuid, false);
+
+        // GoogleSignIn 9.2.0 requires iOS 15+. Keep both app and framework aligned
+        // with the cloud workflow's iOS 16.0 deployment target.
+        project.SetBuildProperty(mainTarget, "IPHONEOS_DEPLOYMENT_TARGET", MinimumIosVersion);
+        project.SetBuildProperty(frameworkTarget, "IPHONEOS_DEPLOYMENT_TARGET", MinimumIosVersion);
         project.WriteToFile(projectPath);
 
-        UnityEngine.Debug.Log("[NEXUS STRIKE] Google OAuth callback scheme registered for iOS.");
+        UnityEngine.Debug.Log("[NEXUS STRIKE] GoogleSignIn package linked with iOS and Web OAuth client IDs; deployment target " + MinimumIosVersion + ".");
     }
 }
 #endif

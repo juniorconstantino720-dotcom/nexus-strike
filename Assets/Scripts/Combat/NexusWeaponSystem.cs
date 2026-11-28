@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Standoff-style weapon slot switching. Reuses the existing FPSWeapon and swaps its stats
-/// at runtime, so no prefab rebuild is needed.
+/// Three weapon slots with distinct damage, cadence, range, magazine size and first-person
+/// models. Supports keyboard, gamepad and the mobile weapon-switch touch control.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class NexusWeaponSystem : MonoBehaviour
@@ -32,12 +32,16 @@ public sealed class NexusWeaponSystem : MonoBehaviour
     private int index;
     private float nextSwitch;
 
-    public string CurrentName => profiles != null && profiles.Length > 0 ? profiles[index].name : "";
+    public string CurrentName => profiles != null && profiles.Length > 0
+        ? profiles[Mathf.Clamp(index, 0, profiles.Length - 1)].name
+        : "RIFLE";
 
     private void Awake()
     {
         weapon = GetComponent<FPSWeapon>();
-        if (weapon == null) weapon = FindObjectOfType<FPSWeapon>();
+        if (weapon == null)
+            weapon = FindObjectOfType<FPSWeapon>();
+
         akmVisual = FindChild(transform, "NEXUS_Weapon_AKM");
         pistolVisual = FindChild(transform, "NEXUS_Weapon_Pistol");
         Apply(0);
@@ -45,21 +49,31 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
     private static GameObject FindChild(Transform root, string targetName)
     {
-        if (root == null) return null;
+        if (root == null)
+            return null;
+
         foreach (Transform child in root)
         {
-            if (child.name == targetName) return child.gameObject;
+            if (child.name == targetName)
+                return child.gameObject;
+
             GameObject nested = FindChild(child, targetName);
-            if (nested != null) return nested;
+            if (nested != null)
+                return nested;
         }
+
         return null;
     }
 
     private void Update()
     {
+        if (profiles == null || profiles.Length == 0)
+            return;
+
         Keyboard kb = Keyboard.current;
         Mouse mouse = Mouse.current;
         Gamepad pad = Gamepad.current;
+        Touchscreen screen = Touchscreen.current;
 
         int wanted = -1;
         if (kb != null)
@@ -68,34 +82,52 @@ public sealed class NexusWeaponSystem : MonoBehaviour
             if (kb.digit2Key.wasPressedThisFrame) wanted = 1;
             if (kb.digit3Key.wasPressedThisFrame) wanted = 2;
         }
-        if (mouse != null)
+
+        if (mouse != null && !Application.isMobilePlatform)
         {
             float scroll = mouse.scroll.ReadValue().y;
             if (scroll > 0.1f) wanted = (index + profiles.Length - 1) % profiles.Length;
             if (scroll < -0.1f) wanted = (index + 1) % profiles.Length;
         }
-        if (pad != null && pad.dpad.right.wasPressedThisFrame) wanted = (index + 1) % profiles.Length;
-        if (pad != null && pad.dpad.left.wasPressedThisFrame) wanted = (index + profiles.Length - 1) % profiles.Length;
+
+        if (pad != null)
+        {
+            if (pad.dpad.right.wasPressedThisFrame) wanted = (index + 1) % profiles.Length;
+            if (pad.dpad.left.wasPressedThisFrame) wanted = (index + profiles.Length - 1) % profiles.Length;
+        }
+
+        if (NexusMobileControls.SwitchWeaponPressed(screen))
+            wanted = (index + 1) % profiles.Length;
 
         if (wanted >= 0 && wanted < profiles.Length && wanted != index && Time.time >= nextSwitch)
             Apply(wanted);
     }
 
+    public void NextWeapon()
+    {
+        if (profiles != null && profiles.Length > 1 && Time.time >= nextSwitch)
+            Apply((index + 1) % profiles.Length);
+    }
+
     private void Apply(int i)
     {
-        if (profiles == null || profiles.Length == 0 || weapon == null) return;
-        index = Mathf.Clamp(i, 0, profiles.Length - 1);
-        if (akmVisual != null) akmVisual.SetActive(index != 2);
-        if (pistolVisual != null) pistolVisual.SetActive(index == 2);
+        if (profiles == null || profiles.Length == 0 || weapon == null)
+            return;
 
-        Profile p = profiles[index];
-        weapon.displayName = p.name;
-        weapon.damage = p.damage;
-        weapon.magazineSize = p.magazine;
-        weapon.ammo = p.magazine;
-        weapon.fireRate = p.fireRate;
-        weapon.range = p.range;
+        index = Mathf.Clamp(i, 0, profiles.Length - 1);
+        if (akmVisual != null)
+            akmVisual.SetActive(index != 2);
+        if (pistolVisual != null)
+            pistolVisual.SetActive(index == 2);
+
+        Profile profile = profiles[index];
+        weapon.displayName = profile.name;
+        weapon.damage = profile.damage;
+        weapon.magazineSize = Mathf.Max(1, profile.magazine);
+        weapon.ammo = Mathf.Clamp(weapon.ammo, 0, weapon.magazineSize);
+        weapon.fireRate = profile.fireRate;
+        weapon.range = profile.range;
         nextSwitch = Time.time + 0.25f;
-        NexusStandoffHUD.ShowBanner(p.name, 0.7f);
+        NexusStandoffHUD.ShowBanner(profile.name, 0.7f);
     }
 }
