@@ -21,6 +21,19 @@ public static class NexusStandoffBootstrap
             managerObject.AddComponent<NexusDeathmatchManager>();
         }
 
+        NexusBotMatchSpawner botSpawner = Object.FindObjectOfType<NexusBotMatchSpawner>();
+        if (botSpawner != null && botSpawner.GetComponent<NexusSquadMatchController>() == null)
+            botSpawner.gameObject.AddComponent<NexusSquadMatchController>();
+
+        FPSPlayerController player = Object.FindObjectOfType<FPSPlayerController>();
+        if (player != null)
+        {
+            if (player.GetComponent<NexusWorldBoundsGuard>() == null)
+                player.gameObject.AddComponent<NexusWorldBoundsGuard>();
+            if (player.GetComponent<NexusAnimatorDriver>() == null)
+                player.gameObject.AddComponent<NexusAnimatorDriver>();
+        }
+
         FPSWeapon weapon = Object.FindObjectOfType<FPSWeapon>();
         if (weapon != null && weapon.GetComponent<NexusWeaponSystem>() == null)
             weapon.gameObject.AddComponent<NexusWeaponSystem>();

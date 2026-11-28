@@ -43,10 +43,22 @@ private float wanderUntil;
 
     private void Awake()
     {
-        controller = GetComponent<CharacterController>();
-        if (controller == null) controller = gameObject.AddComponent<CharacterController>();
-        selfDamageable = GetComponent<FPSDamageable>();
-        if (selfDamageable != null) selfDamageable.Damaged += OnDamaged;
+        EnsureComponents();
+    }
+
+    private void EnsureComponents()
+    {
+        if (controller == null)
+        {
+            controller = GetComponent<CharacterController>();
+            if (controller == null) controller = gameObject.AddComponent<CharacterController>();
+        }
+
+        if (selfDamageable == null)
+        {
+            selfDamageable = GetComponent<FPSDamageable>();
+            if (selfDamageable != null) selfDamageable.Damaged += OnDamaged;
+        }
     }
 
     private void OnDestroy()
@@ -93,6 +105,7 @@ private float wanderUntil;
 
 private void Update()
     {
+        EnsureComponents();
         if (Time.time >= retargetAt || target == null || !target.gameObject.activeInHierarchy)
         {
             AcquireTarget();
@@ -155,14 +168,26 @@ private void Update()
 private void AcquireTarget()
     {
         FPSDamageable[] candidates = FindObjectsByType<FPSDamageable>();
+        NexusTeamMember ownTeam = GetComponent<NexusTeamMember>();
+        int ownTeamId = ownTeam != null ? ownTeam.TeamId : 1;
         float best = detectionRange;
         FPSDamageable chosen = null;
         Vector3 eye = transform.position + Vector3.up * 2.0f;
+
         foreach (FPSDamageable candidate in candidates)
         {
-            if (candidate == null || !candidate.gameObject.activeInHierarchy || candidate.health <= 0) continue;
+            if (candidate == null || candidate == selfDamageable ||
+                !candidate.gameObject.activeInHierarchy || candidate.health <= 0)
+                continue;
+
+            int candidateTeamId = NexusTeamMember.ResolveTeam(candidate.gameObject);
+            if (candidateTeamId < 0 || candidateTeamId == ownTeamId)
+                continue;
+
             NexusPlayerHealth playerTarget = candidate.GetComponent<NexusPlayerHealth>();
-            if (playerTarget == null || playerTarget.IsDead || playerTarget.IsSpawnProtected) continue;
+            if (playerTarget == null) playerTarget = candidate.GetComponentInParent<NexusPlayerHealth>();
+            if (playerTarget != null && (playerTarget.IsDead || playerTarget.IsSpawnProtected))
+                continue;
 
             Vector3 point = candidate.transform.position + Vector3.up * 0.8f;
             Vector3 delta = point - eye;
@@ -174,6 +199,7 @@ private void AcquireTarget()
             best = distance;
             chosen = candidate;
         }
+
         if (chosen != null)
         {
             target = chosen;

@@ -69,6 +69,57 @@ public sealed class NexusAccountService
         return await Authenticate("accounts:signInWithPassword", email, password);
     }
 
+    public async Task<string> SignInWithGoogle()
+    {
+        if (!ValidateAuthConfig())
+            return "A autenticação online ainda precisa ser configurada no Firebase.";
+
+        string googleIdToken = await NexusGoogleOAuth.GetIdToken();
+        if (string.IsNullOrEmpty(googleIdToken) || googleIdToken.IndexOf('.') < 0)
+            return string.IsNullOrEmpty(googleIdToken) ? "O Google não retornou um token de identidade." : googleIdToken;
+
+        string postBody = "id_token=" + Uri.EscapeDataString(googleIdToken) + "&providerId=google.com";
+        string requestUri = !string.IsNullOrEmpty(projectId)
+            ? "https://" + projectId + ".firebaseapp.com/__/auth/handler"
+            : "http://localhost";
+        string json =
+            "{\"requestUri\":" + Quote(requestUri) +
+            ",\"postBody\":" + Quote(postBody) +
+            ",\"returnIdpCredential\":true,\"returnSecureToken\":true}";
+
+        string url = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=" + apiKey;
+        WebResponse response = await SendJson("POST", url, json);
+        if (!Success(response))
+        {
+            string code = ParseFirebaseError(response.body, response.status, response.error);
+            if (code.Contains("OPERATION_NOT_ALLOWED"))
+                return "Ative o provedor Google em Firebase > Authentication > Sign-in method.";
+            if (code.Contains("INVALID_IDP_RESPONSE") || code.Contains("FEDERATED_USER_ID_ALREADY_LINKED"))
+                return "O Firebase recusou o token Google. Confira o Client ID e o provedor Google no Firebase.";
+            return FriendlyAuthError(code);
+        }
+
+        AuthResponse auth = JsonUtility.FromJson<AuthResponse>(response.body);
+        if (auth == null || string.IsNullOrEmpty(auth.idToken))
+            return "O Firebase não retornou uma sessão válida para o Google.";
+
+        NexusSecureStore.Set(RefreshTokenKey, auth.refreshToken);
+        NexusSecureStore.Set(UserIDKey, auth.localId);
+        Email = auth.email ?? "";
+        UserID = auth.localId;
+        IdToken = auth.idToken;
+        Username = "";
+        ShortPlayerID = "";
+        HasUsername = false;
+        ProfileError = "";
+        LastError = "";
+        IsAuthenticated = true;
+        Notify();
+
+        await LoadPlayerProfile();
+        return "";
+    }
+
     public void SignOut()
     {
         NexusSecureStore.Delete(RefreshTokenKey);

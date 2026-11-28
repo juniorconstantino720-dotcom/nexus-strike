@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Account gate shown before gameplay: sign in / create account, profile errors and
-/// first-run player name selection. Matches the original Swift AccountGateView flow.
+/// first-run player name selection. Matches the original account flow.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class NexusAccountUI : MonoBehaviour
@@ -18,14 +18,33 @@ public sealed class NexusAccountUI : MonoBehaviour
     private bool working;
     private bool entered;
     private NexusAccountService account;
+    private Vector2 scrollPosition;
 
-    private GUIStyle title;
-    private GUIStyle subtitle;
-    private GUIStyle button;
-    private GUIStyle field;
-    private GUIStyle small;
+    private GUIStyle brandStyle;
+    private GUIStyle taglineStyle;
+    private GUIStyle headingStyle;
+    private GUIStyle bodyStyle;
+    private GUIStyle labelStyle;
+    private GUIStyle buttonStyle;
+    private GUIStyle googleButtonStyle;
+    private GUIStyle selectedTabStyle;
+    private GUIStyle tabStyle;
+    private GUIStyle fieldStyle;
+    private GUIStyle errorStyle;
+    private GUIStyle footerStyle;
+    private GUIStyle panelStyle;
 
     private static Texture2D backgroundTexture;
+    private static Texture2D panelTexture;
+    private static Texture2D fieldTexture;
+    private static Texture2D fieldFocusTexture;
+    private static Texture2D buttonTexture;
+    private static Texture2D buttonHoverTexture;
+    private static Texture2D googleButtonTexture;
+    private static Texture2D googleButtonHoverTexture;
+    private static Texture2D selectedTexture;
+    private static Texture2D accentTexture;
+    private static Texture2D errorTexture;
 
     private void Awake()
     {
@@ -33,7 +52,7 @@ public sealed class NexusAccountUI : MonoBehaviour
         account.StateChanged += OnStateChanged;
 
         // Freeze gameplay while the account gate is visible.
-        Behaviour[] behaviours = FindObjectsOfType<Behaviour>();
+        Behaviour[] behaviours = FindObjectsByType<Behaviour>();
         foreach (Behaviour behaviour in behaviours)
         {
             if (behaviour == this) continue;
@@ -50,9 +69,9 @@ public sealed class NexusAccountUI : MonoBehaviour
                 }
             }
         }
+
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-
         _ = account.RestoreSession();
     }
 
@@ -86,15 +105,118 @@ public sealed class NexusAccountUI : MonoBehaviour
         Destroy(gameObject);
     }
 
+    private static Texture2D MakeTexture(Color color)
+    {
+        Texture2D texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        texture.hideFlags = HideFlags.HideAndDontSave;
+        texture.SetPixel(0, 0, color);
+        texture.Apply();
+        return texture;
+    }
+
     private void EnsureStyles()
     {
-        if (title != null) return;
+        if (brandStyle != null) return;
+
+        if (backgroundTexture == null) backgroundTexture = MakeTexture(new Color(0.012f, 0.022f, 0.031f, 0.72f));
+        if (panelTexture == null) panelTexture = MakeTexture(new Color(0.035f, 0.055f, 0.067f, 0.98f));
+        if (fieldTexture == null) fieldTexture = MakeTexture(new Color(0.018f, 0.033f, 0.043f));
+        if (fieldFocusTexture == null) fieldFocusTexture = MakeTexture(new Color(0.025f, 0.065f, 0.075f));
+        if (buttonTexture == null) buttonTexture = MakeTexture(new Color(0.055f, 0.105f, 0.12f));
+        if (buttonHoverTexture == null) buttonHoverTexture = MakeTexture(new Color(0.075f, 0.16f, 0.17f));
+        if (googleButtonTexture == null) googleButtonTexture = MakeTexture(new Color(0.94f, 0.96f, 0.97f));
+        if (googleButtonHoverTexture == null) googleButtonHoverTexture = MakeTexture(new Color(1f, 1f, 1f));
+        if (selectedTexture == null) selectedTexture = MakeTexture(new Color(0.02f, 0.48f, 0.52f));
+        if (accentTexture == null) accentTexture = MakeTexture(new Color(0.12f, 0.88f, 0.82f));
+        if (errorTexture == null) errorTexture = MakeTexture(new Color(0.22f, 0.055f, 0.055f));
+
         int h = Screen.height;
-        title = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(22, h / 22), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
-        subtitle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, h / 56), alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.65f) } };
-        small = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(11, h / 64), normal = { textColor = new Color(1f, 1f, 1f, 0.8f) } };
-        button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.Max(13, h / 46), fontStyle = FontStyle.Bold };
-        field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.Max(14, h / 42) };
+        int baseFont = Mathf.Clamp(h / 34, 12, 20);
+        Color white = new Color(0.92f, 0.97f, 0.98f);
+        Color muted = new Color(0.57f, 0.68f, 0.72f);
+        Color cyan = new Color(0.25f, 0.91f, 0.85f);
+
+        brandStyle = new GUIStyle(GUI.skin.label);
+        brandStyle.fontSize = Mathf.Clamp(h / 22, 22, 34);
+        brandStyle.fontStyle = FontStyle.Bold;
+        brandStyle.alignment = TextAnchor.MiddleCenter;
+        brandStyle.normal.textColor = white;
+
+        taglineStyle = new GUIStyle(GUI.skin.label);
+        taglineStyle.fontSize = Mathf.Clamp(h / 68, 10, 13);
+        taglineStyle.fontStyle = FontStyle.Bold;
+        taglineStyle.alignment = TextAnchor.MiddleCenter;
+        taglineStyle.normal.textColor = cyan;
+
+        headingStyle = new GUIStyle(GUI.skin.label);
+        headingStyle.fontSize = Mathf.Clamp(h / 42, 15, 21);
+        headingStyle.fontStyle = FontStyle.Bold;
+        headingStyle.alignment = TextAnchor.MiddleCenter;
+        headingStyle.normal.textColor = white;
+
+        bodyStyle = new GUIStyle(GUI.skin.label);
+        bodyStyle.fontSize = Mathf.Clamp(h / 70, 10, 13);
+        bodyStyle.alignment = TextAnchor.MiddleCenter;
+        bodyStyle.wordWrap = true;
+        bodyStyle.normal.textColor = muted;
+
+        labelStyle = new GUIStyle(GUI.skin.label);
+        labelStyle.fontSize = Mathf.Clamp(h / 76, 10, 12);
+        labelStyle.fontStyle = FontStyle.Bold;
+        labelStyle.normal.textColor = new Color(0.55f, 0.82f, 0.83f);
+
+        fieldStyle = new GUIStyle(GUI.skin.textField);
+        fieldStyle.fontSize = baseFont;
+        fieldStyle.padding = new RectOffset(14, 14, 7, 7);
+        fieldStyle.border = new RectOffset(10, 10, 10, 10);
+        fieldStyle.normal.background = fieldTexture;
+        fieldStyle.focused.background = fieldFocusTexture;
+        fieldStyle.normal.textColor = white;
+        fieldStyle.focused.textColor = Color.white;
+        buttonStyle = new GUIStyle(GUI.skin.button);
+        buttonStyle.fontSize = Mathf.Clamp(h / 48, 12, 16);
+        buttonStyle.fontStyle = FontStyle.Bold;
+        buttonStyle.alignment = TextAnchor.MiddleCenter;
+        buttonStyle.padding = new RectOffset(12, 12, 8, 8);
+        buttonStyle.normal.background = buttonTexture;
+        buttonStyle.hover.background = buttonHoverTexture;
+        buttonStyle.active.background = selectedTexture;
+        buttonStyle.normal.textColor = white;
+        buttonStyle.hover.textColor = Color.white;
+        buttonStyle.active.textColor = Color.white;
+
+        googleButtonStyle = new GUIStyle(buttonStyle);
+        googleButtonStyle.fontSize = Mathf.Clamp(h / 50, 12, 16);
+        googleButtonStyle.normal.background = googleButtonTexture;
+        googleButtonStyle.hover.background = googleButtonHoverTexture;
+        googleButtonStyle.active.background = googleButtonTexture;
+        googleButtonStyle.normal.textColor = new Color(0.07f, 0.09f, 0.11f);
+        googleButtonStyle.hover.textColor = Color.black;
+        googleButtonStyle.active.textColor = Color.black;
+
+        selectedTabStyle = new GUIStyle(buttonStyle);
+        selectedTabStyle.normal.background = selectedTexture;
+        selectedTabStyle.hover.background = selectedTexture;
+        selectedTabStyle.normal.textColor = Color.white;
+
+        tabStyle = new GUIStyle(buttonStyle);
+        tabStyle.normal.textColor = muted;
+
+        errorStyle = new GUIStyle(GUI.skin.label);
+        errorStyle.fontSize = Mathf.Clamp(h / 70, 10, 13);
+        errorStyle.wordWrap = true;
+        errorStyle.padding = new RectOffset(10, 10, 7, 7);
+        errorStyle.normal.background = errorTexture;
+        errorStyle.normal.textColor = new Color(1f, 0.78f, 0.74f);
+
+        footerStyle = new GUIStyle(GUI.skin.label);
+        footerStyle.fontSize = Mathf.Clamp(h / 82, 9, 11);
+        footerStyle.alignment = TextAnchor.MiddleCenter;
+        footerStyle.normal.textColor = new Color(0.38f, 0.52f, 0.56f);
+
+        panelStyle = new GUIStyle(GUI.skin.box);
+        panelStyle.normal.background = panelTexture;
+        panelStyle.border = new RectOffset(18, 18, 18, 18);
     }
 
     private void OnGUI()
@@ -102,35 +224,56 @@ public sealed class NexusAccountUI : MonoBehaviour
         if (entered) return;
         EnsureStyles();
 
-        if (backgroundTexture == null) backgroundTexture = MakeTexture(new Color(0.025f, 0.04f, 0.05f));
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), backgroundTexture);
 
-        float width = Mathf.Min(420f, Screen.width * 0.9f);
-        float x = (Screen.width - width) * 0.5f;
-        float y = Screen.height * 0.5f - 230f;
-        GUILayout.BeginArea(new Rect(x, y, width, 460f));
+        // Restrained tactical HUD details behind the login panel.
+        GUI.color = new Color(0.08f, 0.48f, 0.5f, 0.22f);
+        GUI.DrawTexture(new Rect(0f, Screen.height * 0.18f, Screen.width, 1f), accentTexture);
+        GUI.DrawTexture(new Rect(0f, Screen.height * 0.82f, Screen.width, 1f), accentTexture);
+        GUI.color = Color.white;
 
-        GUILayout.Label("NEXUS  STRIKE", title);
-        GUILayout.Label("OPERAÇÕES TÁTICAS", subtitle);
-        GUILayout.Space(18f);
+        float width = Mathf.Min(470f, Screen.width - 24f);
+        float height = Mathf.Min(610f, Screen.height - 20f);
+        width = Mathf.Max(280f, width);
+        height = Mathf.Max(250f, height);
+        Rect card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+
+        GUI.Box(card, GUIContent.none, panelStyle);
+        GUI.DrawTexture(new Rect(card.x + 22f, card.y, card.width - 44f, 3f), accentTexture);
+
+        float pad = Mathf.Clamp(width * 0.075f, 18f, 30f);
+        Rect content = new Rect(card.x + pad, card.y + 13f, card.width - pad * 2f, card.height - 25f);
+        GUILayout.BeginArea(content);
+        GUILayout.BeginVertical();
+
+        GUILayout.Space(2f);
+        GUILayout.Label("NEXUS  STRIKE", brandStyle, GUILayout.Height(Mathf.Clamp(Screen.height * 0.075f, 28f, 42f)));
+        GUILayout.Label("OPERACOES TATICAS  /  IDENTIFICACAO", taglineStyle, GUILayout.Height(18f));
+        GUILayout.Space(8f);
+
+        float scrollHeight = Mathf.Max(120f, content.height - 70f);
+        scrollPosition = GUILayout.BeginScrollView(scrollPosition, false, true, GUILayout.Height(scrollHeight));
+        GUILayout.BeginVertical();
 
         if (account.IsCheckingSession)
         {
-            GUILayout.Label("VERIFICANDO CONTA...", title);
+            GUILayout.Space(18f);
+            GUILayout.Label("VALIDANDO ACESSO", headingStyle, GUILayout.Height(30f));
+            GUILayout.Label("Conectando ao sistema de autenticacao...", bodyStyle);
         }
         else if (account.IsAuthenticated && account.IsCheckingProfile)
         {
-            GUILayout.Label("CARREGANDO PERFIL...", title);
+            GUILayout.Space(18f);
+            GUILayout.Label("CARREGANDO PERFIL", headingStyle, GUILayout.Height(30f));
+            GUILayout.Label("Sincronizando seus dados de jogador...", bodyStyle);
         }
         else if (account.IsAuthenticated && !string.IsNullOrEmpty(account.ProfileError))
         {
-            GUILayout.Label("NÃO FOI POSSÍVEL CARREGAR O PERFIL", subtitle);
-            GUILayout.Label(account.ProfileError, small);
-            GUILayout.Space(10f);
-            if (GUILayout.Button("TENTAR NOVAMENTE", button, GUILayout.Height(40f)))
-            {
+            GUILayout.Label("FALHA AO CARREGAR O PERFIL", headingStyle);
+            GUILayout.Label(account.ProfileError, bodyStyle);
+            GUILayout.Space(12f);
+            if (GUILayout.Button("TENTAR NOVAMENTE", buttonStyle, GUILayout.Height(44f)))
                 RetryProfile();
-            }
         }
         else if (account.IsAuthenticated && !account.HasUsername)
         {
@@ -141,56 +284,106 @@ public sealed class NexusAccountUI : MonoBehaviour
             DrawAccountScreen();
         }
 
+        GUILayout.EndVertical();
+        GUILayout.EndScrollView();
+
+        GUILayout.FlexibleSpace();
+        GUILayout.Label("ACESSO PROTEGIDO  -  NEXUS ID", footerStyle, GUILayout.Height(17f));
+        GUILayout.EndVertical();
         GUILayout.EndArea();
+    }
+
+    private void DrawAccountScreen()
+    {
+        GUILayout.Label(createMode ? "CRIE SUA CONTA" : "BEM-VINDO DE VOLTA", headingStyle, GUILayout.Height(24f));
+        GUILayout.Label(createMode ? "Cadastre-se para entrar na operacao." : "Entre para continuar sua operacao.", bodyStyle, GUILayout.Height(17f));
+        GUILayout.Space(10f);
+
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("ENTRAR", createMode ? tabStyle : selectedTabStyle, GUILayout.Height(34f)))
+        {
+            createMode = false;
+            errorMessage = "";
+        }
+        GUILayout.Space(7f);
+        if (GUILayout.Button("CRIAR CONTA", createMode ? selectedTabStyle : tabStyle, GUILayout.Height(34f)))
+        {
+            createMode = true;
+            errorMessage = "";
+        }
+        GUILayout.EndHorizontal();
+        GUILayout.Space(10f);
+
+        GUI.enabled = !working;
+        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(46f)))
+            SubmitGoogle();
+        GUI.enabled = true;
+
+        GUILayout.Space(7f);
+        GUILayout.Label("OU ENTRE COM SEU E-MAIL", bodyStyle, GUILayout.Height(18f));
+        GUILayout.Space(4f);
+
+        GUILayout.Label("E-MAIL", labelStyle);
+        email = GUILayout.TextField(email, fieldStyle, GUILayout.Height(34f));
+        GUILayout.Space(8f);
+
+        GUILayout.Label("SENHA", labelStyle);
+        password = GUILayout.PasswordField(password, '*', fieldStyle, GUILayout.Height(34f));
+
+        if (createMode)
+        {
+            GUILayout.Space(8f);
+            GUILayout.Label("CONFIRMAR SENHA", labelStyle);
+            confirmPassword = GUILayout.PasswordField(confirmPassword, '*', fieldStyle, GUILayout.Height(34f));
+        }
+
+        GUILayout.Space(12f);
+        if (!string.IsNullOrEmpty(errorMessage))
+        {
+            GUILayout.Label(errorMessage, errorStyle, GUILayout.MinHeight(30f));
+            GUILayout.Space(8f);
+        }
+
+        GUI.enabled = !working;
+        if (GUILayout.Button(working ? "AUTENTICANDO..." : (createMode ? "CRIAR MINHA CONTA" : "ENTRAR NA CONTA"), buttonStyle, GUILayout.Height(44f)))
+            SubmitAccount();
+        GUI.enabled = true;
+
+        GUILayout.Space(8f);
+        GUILayout.Label("Sua conta e seu progresso ficam vinculados ao seu perfil.", bodyStyle);
     }
 
     private async void RetryProfile()
     {
         if (working) return;
         working = true;
+        try { await account.LoadPlayerProfile(); }
+        finally { working = false; }
+    }
+
+    private async void SubmitGoogle()
+    {
+        if (working) return;
+
+        working = true;
+        errorMessage = "";
+        string error = "";
         try
         {
-            await account.LoadPlayerProfile();
+            error = await account.SignInWithGoogle();
+        }
+        catch (System.Exception exception)
+        {
+            error = "Falha no login Google: " + exception.Message;
         }
         finally
         {
             working = false;
         }
-    }
 
-    private void DrawAccountScreen()
-    {
-        GUILayout.Label(createMode ? "CRIAR CONTA" : "BEM-VINDO DE VOLTA", subtitle);
-        GUILayout.Space(6f);
-
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("ENTRAR", button, GUILayout.Height(34f))) { createMode = false; errorMessage = ""; }
-        if (GUILayout.Button("CRIAR CONTA", button, GUILayout.Height(34f))) { createMode = true; errorMessage = ""; }
-        GUILayout.EndHorizontal();
-        GUILayout.Space(8f);
-
-        GUILayout.Label("E-MAIL", small);
-        email = GUILayout.TextField(email, field, GUILayout.Height(38f));
-        GUILayout.Label("SENHA", small);
-        password = GUILayout.PasswordField(password, '*', field, GUILayout.Height(38f));
-        if (createMode)
-        {
-            GUILayout.Label("CONFIRMAR SENHA", small);
-            confirmPassword = GUILayout.PasswordField(confirmPassword, '*', field, GUILayout.Height(38f));
-        }
-        GUILayout.Space(10f);
-
-        if (!string.IsNullOrEmpty(errorMessage))
-        {
-            GUI.color = new Color(1f, 0.42f, 0.35f);
-            GUILayout.Label(errorMessage, small);
-            GUI.color = Color.white;
-        }
-
-        GUI.enabled = !working;
-        if (GUILayout.Button(working ? "AGUARDE..." : (createMode ? "CRIAR" : "ENTRAR"), button, GUILayout.Height(44f)))
-            SubmitAccount();
-        GUI.enabled = true;
+        errorMessage = error;
+        if (string.IsNullOrEmpty(error) && account.IsAuthenticated && account.HasUsername)
+            EnterGame();
     }
 
     private async void SubmitAccount()
@@ -203,14 +396,15 @@ public sealed class NexusAccountUI : MonoBehaviour
         }
         if (createMode && password != confirmPassword)
         {
-            errorMessage = "As senhas não coincidem.";
+            errorMessage = "As senhas nao coincidem.";
             return;
         }
+
         working = true;
         errorMessage = "";
         string error = createMode
-            ? await account.CreateAccount(email, password)
-            : await account.SignIn(email, password);
+            ? await account.CreateAccount(email.Trim(), password)
+            : await account.SignIn(email.Trim(), password);
         working = false;
         errorMessage = error;
         if (string.IsNullOrEmpty(error) && account.IsAuthenticated && account.HasUsername)
@@ -219,23 +413,25 @@ public sealed class NexusAccountUI : MonoBehaviour
 
     private void DrawUsernameSetup()
     {
-        GUILayout.Label("ESCOLHA SEU NOME DE JOGADOR", subtitle);
-        GUILayout.Label("De 3 a 16 caracteres: letras, números ou _", small);
-        GUILayout.Space(8f);
-        proposedName = GUILayout.TextField(proposedName, field, GUILayout.Height(38f));
-        GUILayout.Space(4f);
-        GUILayout.Label("ID público: NS-XXXXXXXX (gerado automaticamente)", small);
-        GUILayout.Space(10f);
+        GUILayout.Label("IDENTIDADE DE COMBATE", headingStyle, GUILayout.Height(28f));
+        GUILayout.Label("Escolha como voce sera identificado nas partidas.", bodyStyle);
+        GUILayout.Space(12f);
+        GUILayout.Label("NOME DE JOGADOR", labelStyle);
+        proposedName = GUILayout.TextField(proposedName, fieldStyle, GUILayout.Height(36f));
+        GUILayout.Space(7f);
+        GUILayout.Label("3 a 16 caracteres: letras, numeros ou _", bodyStyle);
+        GUILayout.Space(5f);
+        GUILayout.Label("ID PUBLICO  -  NS-XXXXXXXX  -  AUTOMATICO", bodyStyle);
+        GUILayout.Space(12f);
 
         if (!string.IsNullOrEmpty(errorMessage))
         {
-            GUI.color = new Color(1f, 0.42f, 0.35f);
-            GUILayout.Label(errorMessage, small);
-            GUI.color = Color.white;
+            GUILayout.Label(errorMessage, errorStyle, GUILayout.MinHeight(30f));
+            GUILayout.Space(8f);
         }
 
         GUI.enabled = !working;
-        if (GUILayout.Button(working ? "AGUARDE..." : "CONFIRMAR", button, GUILayout.Height(44f)))
+        if (GUILayout.Button(working ? "VERIFICANDO..." : "CONFIRMAR IDENTIDADE", buttonStyle, GUILayout.Height(44f)))
             SubmitUsername();
         GUI.enabled = true;
     }
@@ -248,21 +444,15 @@ public sealed class NexusAccountUI : MonoBehaviour
         bool available = await account.CheckUsernameAvailability(proposedName);
         if (!available)
         {
-            errorMessage = string.IsNullOrEmpty(account.LastError) ? "Esse nome já está em uso." : account.LastError;
+            errorMessage = string.IsNullOrEmpty(account.LastError) ? "Esse nome jÃ¡ estÃ¡ em uso." : account.LastError;
             working = false;
             return;
         }
+
         errorMessage = await account.ClaimUsername(proposedName);
         working = false;
         if (string.IsNullOrEmpty(errorMessage) && account.HasUsername)
             EnterGame();
     }
-
-    private static Texture2D MakeTexture(Color color)
-    {
-        Texture2D texture = new Texture2D(1, 1);
-        texture.SetPixel(0, 0, color);
-        texture.Apply();
-        return texture;
-    }
 }
+

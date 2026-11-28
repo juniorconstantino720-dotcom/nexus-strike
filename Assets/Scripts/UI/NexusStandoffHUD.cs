@@ -26,6 +26,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private FPSWeapon weapon;
     private NexusWeaponSystem weaponSystem;
     private NexusDeathmatchManager match;
+    private NexusSquadMatchController squadMode;
 
     private GUIStyle label;
     private GUIStyle small;
@@ -68,6 +69,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         weapon = FindObjectOfType<FPSWeapon>();
         weaponSystem = FindObjectOfType<NexusWeaponSystem>();
         match = NexusDeathmatchManager.Instance;
+        squadMode = FindObjectOfType<NexusSquadMatchController>();
         if (weapon != null) weapon.HitConfirmed += () => spread = Mathf.Min(18f, spread + 6f);
     }
 
@@ -92,8 +94,29 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         float h = Screen.height;
         float unit = Mathf.Min(w, h);
 
-        // Top-center scoreboard
-        if (match != null && match.IsRunning)
+        if (squadMode != null)
+        {
+            float buttonWidth = Mathf.Clamp(w * 0.28f, 154f, 220f);
+            Rect modeRect = new Rect(14f, 14f, buttonWidth, 42f);
+            string modeLabel = squadMode.IsActive ? "ENCERRAR SQUAD" : "SQUAD VS BOTS";
+            if (GUI.Button(modeRect, modeLabel))
+            {
+                if (squadMode.IsActive) squadMode.EndMatch();
+                else squadMode.StartMatch();
+            }
+        }
+
+        // Squad status takes priority while the cooperative mode is active.
+        if (squadMode != null && squadMode.IsActive)
+        {
+            GUI.Label(new Rect(w * 0.5f - 180f, 12f, 360f, 30f), "SQUAD VS BOTS", bold);
+            string squadStatus = "ALIADOS  " + squadMode.AliveAllies +
+                                 "       |       INIMIGOS  " + squadMode.AliveEnemies;
+            GUI.Label(new Rect(w * 0.5f - 190f, 42f, 380f, 24f), squadStatus, bold);
+        }
+
+        // Top-center deathmatch scoreboard is hidden while Squad vs Bots is active.
+        if ((squadMode == null || !squadMode.IsActive) && match != null && match.IsRunning)
         {
             string score = match.PlayerScore + "   :   " + match.EnemyScore;
             int seconds = Mathf.CeilToInt(match.TimeLeft);
