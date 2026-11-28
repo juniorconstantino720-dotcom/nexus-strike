@@ -1,0 +1,3 @@
+# NEXUS STRIKE - Unity Build Automation iOS signing workaround.
+# Swift Package Manager targets need the same development team during archive.
+xcargs("-UseModernBuildSystem=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=77CPSXB87F")
