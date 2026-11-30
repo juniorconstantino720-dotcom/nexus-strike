@@ -165,7 +165,8 @@ public class FPSPlayerController : MonoBehaviour
                     pad != null && pad.leftStickButton.isPressed;
 
         bool slidePressed = (keyboard != null && keyboard.leftAltKey.wasPressedThisFrame) ||
-                            (pad != null && pad.rightStickButton.wasPressedThisFrame);
+                            (pad != null && pad.rightStickButton.wasPressedThisFrame) ||
+                            NexusMobileControls.SlidePressed(screen);
         if (slidePressed && !sliding && controller.isGrounded && Time.time >= nextSlideAt &&
             planarVelocity.sqrMagnitude > 1f)
         {

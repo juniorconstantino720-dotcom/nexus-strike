@@ -20,6 +20,7 @@ public static class NexusMobileControls
     private static readonly Rect SwitchZone = new Rect(0.42f, 0.79f, 0.16f, 0.18f);
     private static readonly Rect CycleGrenadeZone = new Rect(0.045f, 0.58f, 0.15f, 0.17f);
     private static readonly Rect ThrowGrenadeZone = new Rect(0.205f, 0.58f, 0.15f, 0.17f);
+    private static readonly Rect SlideZone = new Rect(0.56f, 0.58f, 0.11f, 0.17f);
 
     private static Vector2 Normalize(Vector2 point)
     {
@@ -76,6 +77,7 @@ public static class NexusMobileControls
     public static bool SwitchWeaponPressed(Touchscreen screen) => WasPressed(screen, SwitchZone);
     public static bool CycleGrenadePressed(Touchscreen screen) => WasPressed(screen, CycleGrenadeZone);
     public static bool ThrowGrenadePressed(Touchscreen screen) => WasPressed(screen, ThrowGrenadeZone);
+    public static bool SlidePressed(Touchscreen screen) => WasPressed(screen, SlideZone);
 
     private static bool IsHeld(Touchscreen screen, Rect zone)
     {
@@ -211,5 +213,6 @@ public static class NexusMobileControls
         DrawAction(new Vector2(0.500f, 0.875f), 0.080f, "⇄", "ARMA", false);
         DrawAction(new Vector2(0.120f, 0.665f), 0.105f, "G", "TIPO", false);
         DrawAction(new Vector2(0.280f, 0.665f), 0.105f, "↗", "GRANADA", true);
+        DrawAction(new Vector2(0.615f, 0.665f), 0.090f, "»", "SLIDE", false);
     }
 }

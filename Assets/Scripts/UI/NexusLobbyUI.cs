@@ -230,53 +230,48 @@ public sealed class NexusLobbyUI : MonoBehaviour
     private void DrawPlay(Rect body)
     {
         bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
-        GUI.Label(new Rect(body.x, body.y, body.width, compact ? 28f : 42f), "ESCOLHA SUA PARTIDA", section);
-        GUI.Label(new Rect(body.x, body.y + (compact ? 28f : 42f), body.width, compact ? 22f : 42f),
-            compact
-                ? "Deathmatch local, contra IA ou online com amigos."
-                : "Selecione um modo e entre no campo de batalha. Online usa o servidor NEXUS.",
-            muted);
-
+        float startH = compact ? 46f : Mathf.Clamp(body.height * 0.10f, 54f, 76f);
         float gap = compact ? 6f : 10f;
-        float cardY = body.y + (compact ? 50f : Mathf.Max(105f, body.height * 0.19f));
-        float cardH = compact ? Mathf.Clamp(body.height * 0.46f, 96f, 118f)
-            : Mathf.Clamp(body.height * 0.24f, 145f, 230f);
+        float available = Mathf.Max(120f, body.yMax - startH - body.y - 10f);
+
+        GUI.Label(new Rect(body.x, body.y, body.width, compact ? 26f : 38f), "ESCOLHA SUA PARTIDA", section);
+        GUI.Label(new Rect(body.x, body.y + (compact ? 26f : 38f), body.width, compact ? 18f : 26f),
+            "Deathmatch local, contra IA ou online. Matar vale ponto.", muted);
+
+        float cardY = body.y + (compact ? 46f : 70f);
+        float cardH = Mathf.Clamp(available * (compact ? 0.26f : 0.28f), compact ? 84f : 140f, compact ? 150f : 230f);
         float cardW = (body.width - gap * 2f) / 3f;
         DrawModeCard(new Rect(body.x, cardY, cardW, cardH), "DEATHMATCH",
-            "Eliminacoes valem pontos contra bots.",
-            mode == MatchMode.Deathmatch, MatchMode.Deathmatch, compact);
+            "Eliminacoes contra bots.", mode == MatchMode.Deathmatch, MatchMode.Deathmatch, compact);
         DrawModeCard(new Rect(body.x + cardW + gap, cardY, cardW, cardH), "SQUAD VS BOTS",
-            "Voce e aliados contra inimigos de IA.",
-            mode == MatchMode.Squad, MatchMode.Squad, compact);
+            "Voce e aliados contra IA.", mode == MatchMode.Squad, MatchMode.Squad, compact);
         DrawModeCard(new Rect(body.x + (cardW + gap) * 2f, cardY, cardW, cardH), "ONLINE",
-            "Mata-mata com jogadores reais.",
-            mode == MatchMode.Online, MatchMode.Online, compact);
+            "Mata-mata com jogadores reais.", mode == MatchMode.Online, MatchMode.Online, compact);
 
-        float infoY = cardY + cardH + (compact ? 6f : 16f);
+        float lowerY = cardY + cardH + gap;
+        float lowerH = Mathf.Max(20f, body.yMax - startH - lowerY - 6f);
         if (mode == MatchMode.Online)
         {
-            float fieldW = body.width * 0.66f;
-            serverAddress = GUI.TextField(new Rect(body.x, infoY, fieldW, compact ? 28f : 36f), serverAddress, 48);
-            serverPort = EditorIntField(new Rect(body.x + fieldW + 6f, infoY, body.width - fieldW - 6f,
-                compact ? 28f : 36f), serverPort);
-            GUI.Label(new Rect(body.x, infoY + (compact ? 30f : 40f), body.width, 20f),
-                "IP DO SERVIDOR  /  PORTA   (iPhone e PC no mesmo Wi-Fi)", muted);
+            float fieldW = body.width * 0.68f;
+            serverAddress = GUI.TextField(new Rect(body.x, lowerY, fieldW, compact ? 30f : 36f), serverAddress, 48);
+            serverPort = EditorIntField(new Rect(body.x + fieldW + 6f, lowerY,
+                body.width - fieldW - 6f, compact ? 30f : 36f), serverPort);
+            lowerY += compact ? 34f : 42f;
+            lowerH -= compact ? 34f : 42f;
         }
-        float startH = compact ? 42f : Mathf.Clamp(body.height * 0.105f, 54f, 78f);
-        float opY = cardY + cardH + (compact ? 4f : 8f);
-        float opH = Mathf.Max(30f, Mathf.Min(compact ? 54f : 96f,
-            body.yMax - startH - 10f - opY));
-        if (opH > 28f)
-            DrawOperatorStrip(new Rect(body.x, opY, body.width, opH), compact);
 
-        if (!compact && mode != MatchMode.Online)
+        if (lowerH > 30f)
         {
-            GUI.Label(new Rect(body.x, opY + opH + 1f, body.width, 20f),
-                "JOGADOR  " + account.Username + "   /   " + playerIdText() +
-                "      AMIGOS  2/12 ONLINE", muted);
+            float opH = Mathf.Clamp(lowerH * 0.46f, compact ? 58f : 90f, compact ? 120f : 160f);
+            DrawOperatorStrip(new Rect(body.x, lowerY, body.width, opH), compact);
+            lowerY += opH + gap;
+            lowerH -= opH + gap;
         }
 
-        Rect start = new Rect(body.x, body.yMax - startH - (compact ? 2f : 12f), body.width, startH);
+        if (lowerH > 30f)
+            DrawRankedPanel(new Rect(body.x, lowerY, body.width, lowerH), compact);
+
+        Rect start = new Rect(body.x, body.yMax - startH - (compact ? 2f : 10f), body.width, startH);
         if (GUI.Button(start, "INICIAR PARTIDA", selectedButton))
             StartMatch();
     }
@@ -299,6 +294,32 @@ public sealed class NexusLobbyUI : MonoBehaviour
         if (GUI.Button(new Rect(rect.x + 10f, buttonY, rect.width - 20f, buttonH),
             selected ? "SELECIONADO" : "SELECIONAR", selected ? selectedButton : button))
             mode = selectedMode;
+    }
+
+    private void DrawRankedPanel(Rect rect, bool compact)
+    {
+        NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Panel, NexusVisualTheme.Yellow, 10f);
+        float labelH = Mathf.Min(24f, rect.height * 0.24f);
+        GUI.Label(new Rect(rect.x + 10f, rect.y + 1f, rect.width * 0.62f, labelH),
+            "RANKED 5v5  /  SALA TATICA", NexusVisualTheme.Label(compact ? 11 : 14, NexusVisualTheme.Yellow));
+        GUI.Label(new Rect(rect.xMax - rect.width * 0.36f, rect.y + 1f, rect.width * 0.34f, labelH),
+            "AMIGOS  2/12", NexusVisualTheme.Label(compact ? 10 : 12, NexusVisualTheme.Muted, TextAnchor.MiddleRight, false));
+
+        float rowH = (rect.height - labelH - 6f) / 3f;
+        string[] names = { account != null ? account.Username : "VOCE", "Frost_x7", "NadiaBR" };
+        string[] values = { "12 / 3 / 2  $4.250  12ms", "6 / 4 / 3  $3.200  18ms", "5 / 4 / 1  $2.900  20ms" };
+        for (int i = 0; i < 3 && i < names.Length; i++)
+        {
+            Rect row = new Rect(rect.x + 10f, rect.y + labelH + i * rowH, rect.width - 20f, rowH - 2f);
+            Color previous = GUI.color;
+            GUI.color = i == 0 ? new Color(1f, 0.82f, 0.08f, 0.16f) : new Color(1f, 1f, 1f, 0.06f);
+            GUI.DrawTexture(row, Texture2D.whiteTexture);
+            GUI.color = previous;
+            GUI.Label(new Rect(row.x + 8f, row.y, row.width * 0.28f, row.height),
+                (i + 1).ToString("00") + "  " + names[i], NexusVisualTheme.Label(compact ? 10 : 13, NexusVisualTheme.Text));
+            GUI.Label(new Rect(row.x + row.width * 0.30f, row.y, row.width * 0.68f, row.height),
+                values[i], NexusVisualTheme.Label(compact ? 10 : 12, NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false));
+        }
     }
 
     private void DrawOperatorStrip(Rect rect, bool compact)
@@ -651,19 +672,24 @@ public sealed class NexusLobbyUI : MonoBehaviour
             PlayerPrefs.SetInt("NEXUS_SERVER_PORT", serverPort);
             PlayerPrefs.Save();
 
-            if (!net.Connect(serverAddress, account.Username, serverPort))
+            string onlineName = account != null ? account.Username : "OPERADOR";
+            if (!net.Connect(serverAddress, onlineName, serverPort))
             {
-                notice = "Falha ao conectar: " + net.Error;
-                PauseGameplay();
+                // Never disable the HUD/touch controls when the server is down:
+                // fall back to a fully playable local deathmatch instead.
+                notice = "Servidor offline - deathmatch local";
+                mode = MatchMode.Deathmatch;
+                NexusStandoffHUD.ShowBanner("SERVIDOR OFFLINE - DEATHMATCH LOCAL", 2.5f);
+            }
+            else
+            {
+                visible = false;
+                notice = "";
+                Cursor.lockState = Application.isMobilePlatform ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = Application.isMobilePlatform;
+                NexusStandoffHUD.ShowBanner("CONECTANDO AO SERVER...", 2f);
                 return;
             }
-
-            visible = false;
-            notice = "";
-            Cursor.lockState = Application.isMobilePlatform ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = Application.isMobilePlatform;
-            NexusStandoffHUD.ShowBanner("CONECTANDO AO SERVER...", 2f);
-            return;
         }
 
         if (mode == MatchMode.Deathmatch)

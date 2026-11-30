@@ -124,8 +124,8 @@ public sealed class NexusAccountUI : MonoBehaviour
         if (buttonHoverTexture == null) buttonHoverTexture = MakeTexture(new Color(0.075f, 0.16f, 0.17f));
         if (googleButtonTexture == null) googleButtonTexture = MakeTexture(new Color(0.94f, 0.96f, 0.97f));
         if (googleButtonHoverTexture == null) googleButtonHoverTexture = MakeTexture(new Color(1f, 1f, 1f));
-        if (selectedTexture == null) selectedTexture = MakeTexture(new Color(0.02f, 0.48f, 0.52f));
-        if (accentTexture == null) accentTexture = MakeTexture(new Color(0.12f, 0.88f, 0.82f));
+        if (selectedTexture == null) selectedTexture = MakeTexture(NexusVisualTheme.DeepYellow);
+        if (accentTexture == null) accentTexture = MakeTexture(NexusVisualTheme.Yellow);
         if (errorTexture == null) errorTexture = MakeTexture(new Color(0.22f, 0.055f, 0.055f));
 
         int h = Screen.height;
@@ -133,7 +133,7 @@ public sealed class NexusAccountUI : MonoBehaviour
         int baseFont = mobile ? Mathf.Clamp(h / 22, 18, 24) : Mathf.Clamp(h / 34, 12, 20);
         Color white = new Color(0.92f, 0.97f, 0.98f);
         Color muted = new Color(0.57f, 0.68f, 0.72f);
-        Color cyan = new Color(0.25f, 0.91f, 0.85f);
+        Color cyan = NexusVisualTheme.Yellow;
 
         brandStyle = new GUIStyle(GUI.skin.label);
         brandStyle.fontSize = mobile ? Mathf.Clamp(h / 18, 26, 38) : Mathf.Clamp(h / 22, 22, 34);
@@ -223,57 +223,49 @@ public sealed class NexusAccountUI : MonoBehaviour
         if (entered) return;
         EnsureStyles();
 
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), backgroundTexture);
-
-        // Restrained tactical HUD details behind the login panel.
-        GUI.color = new Color(0.08f, 0.48f, 0.5f, 0.22f);
-        GUI.DrawTexture(new Rect(0f, Screen.height * 0.18f, Screen.width, 1f), accentTexture);
-        GUI.DrawTexture(new Rect(0f, Screen.height * 0.82f, Screen.width, 1f), accentTexture);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), NexusVisualTheme.Sunset);
+        GUI.color = new Color(0.02f, 0.02f, 0.02f, 0.55f);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Mathf.Max(4f, Screen.height * 0.012f)), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(0f, Screen.height - Mathf.Max(4f, Screen.height * 0.012f),
+            Screen.width, Mathf.Max(4f, Screen.height * 0.012f)), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        // Compact, responsive card: keep the authentication choices close together on phones.
         bool mobile = Application.isMobilePlatform || Screen.width < 900;
-        float width = Mathf.Min(mobile ? 600f : 470f, Screen.width - (mobile ? 20f : 24f));
-        float height = Mathf.Min(mobile ? 720f : 560f, Screen.height - (mobile ? 20f : 32f));
-        width = Mathf.Max(280f, width);
-        height = Mathf.Max(mobile ? 300f : 250f, height);
-        Rect card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+        float pad = mobile ? 12f : 26f;
+        Rect card = new Rect(pad, pad + 6f, Screen.width - pad * 2f, Screen.height - pad * 2f - 12f);
+        NexusVisualTheme.DrawAngularPanel(card, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 18f);
 
-        GUI.Box(card, GUIContent.none, panelStyle);
-        GUI.DrawTexture(new Rect(card.x + 22f, card.y, card.width - 44f, 3f), accentTexture);
-
-        float pad = mobile ? Mathf.Clamp(width * 0.07f, 20f, 36f) : Mathf.Clamp(width * 0.075f, 18f, 30f);
-        Rect content = new Rect(card.x + pad, card.y + 13f, card.width - pad * 2f, card.height - 25f);
+        float inset = mobile ? Mathf.Clamp(card.width * 0.045f, 14f, 30f) : 36f;
+        Rect content = new Rect(card.x + inset, card.y + 10f, card.width - inset * 2f, card.height - 24f);
         GUILayout.BeginArea(content);
         GUILayout.BeginVertical();
 
-        GUILayout.Space(2f);
-        GUILayout.Label("NEXUS  STRIKE", brandStyle, GUILayout.Height(mobile ? Mathf.Clamp(Screen.height * 0.09f, 40f, 56f) : Mathf.Clamp(Screen.height * 0.075f, 28f, 42f)));
+        GUILayout.Label("NEXUS  STRIKE", brandStyle,
+            GUILayout.Height(mobile ? Mathf.Clamp(Screen.height * 0.10f, 34f, 52f) : Mathf.Clamp(Screen.height * 0.08f, 28f, 40f)));
         GUILayout.Label("OPERACOES TATICAS  /  IDENTIFICACAO", taglineStyle, GUILayout.Height(18f));
-        GUILayout.Space(5f);
-
-        float scrollHeight = Mathf.Max(120f, content.height - (mobile ? 72f : 88f));
-        scrollPosition = GUILayout.BeginScrollView(scrollPosition, false, true, GUILayout.Height(scrollHeight));
-        GUILayout.BeginVertical();
+        GUILayout.Space(4f);
 
         if (account.IsCheckingSession)
         {
-            GUILayout.Space(18f);
-            GUILayout.Label("VALIDANDO ACESSO", headingStyle, GUILayout.Height(30f));
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("VALIDANDO ACESSO", headingStyle, GUILayout.Height(28f));
             GUILayout.Label("Conectando ao sistema de autenticacao...", bodyStyle);
         }
         else if (account.IsAuthenticated && account.IsCheckingProfile)
         {
-            GUILayout.Space(18f);
-            GUILayout.Label("CARREGANDO PERFIL", headingStyle, GUILayout.Height(30f));
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("CARREGANDO PERFIL", headingStyle, GUILayout.Height(28f));
             GUILayout.Label("Sincronizando seus dados de jogador...", bodyStyle);
         }
         else if (account.IsAuthenticated && !string.IsNullOrEmpty(account.ProfileError))
         {
+            GUILayout.FlexibleSpace();
             GUILayout.Label("FALHA AO CARREGAR O PERFIL", headingStyle);
             GUILayout.Label(account.ProfileError, bodyStyle);
-            GUILayout.Space(12f);
-            if (GUILayout.Button("TENTAR NOVAMENTE", buttonStyle, GUILayout.Height(mobile ? 56f : 44f)))
+            GUILayout.Space(8f);
+            if (GUILayout.Button("TENTAR NOVAMENTE", buttonStyle, GUILayout.Height(mobile ? 44f : 40f)))
                 RetryProfile();
         }
         else if (account.IsAuthenticated && !account.HasUsername)
@@ -285,11 +277,8 @@ public sealed class NexusAccountUI : MonoBehaviour
             DrawAccountScreen();
         }
 
-        GUILayout.EndVertical();
-        GUILayout.EndScrollView();
-
         GUILayout.FlexibleSpace();
-        GUILayout.Label("ACESSO PROTEGIDO  -  NEXUS ID", footerStyle, GUILayout.Height(17f));
+        GUILayout.Label("ACESSO PROTEGIDO  -  NEXUS ID", footerStyle, GUILayout.Height(15f));
         GUILayout.EndVertical();
         GUILayout.EndArea();
     }
