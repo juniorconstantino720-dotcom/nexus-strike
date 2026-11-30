@@ -44,6 +44,7 @@ public sealed class NexusWeaponSystem : MonoBehaviour
     };
 
     private static int skinIndex;
+    private static bool rifleUpgraded;
     private int index;
     private float nextSwitch;
     private readonly int[] loadedBySlot = { 30, 15, 5, 0 };
@@ -75,6 +76,7 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         skinIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_WEAPON_SKIN", 0), 0, SkinNames.Length - 1);
         Apply(0);
         ApplySkin();
+        UpgradeRifleVisual(akmVisual);
     }
 
     private static GameObject FindChild(Transform root, string targetName)
@@ -232,6 +234,73 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         ApplySkin();
     }
 
+    private static void UpgradeRifleVisual(GameObject root)
+    {
+        if (rifleUpgraded || root == null)
+            return;
+        rifleUpgraded = true;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null)
+            shader = Shader.Find("Standard");
+        if (shader == null)
+            return;
+
+        Material pink = new Material(shader);
+        pink.color = new Color(0.86f, 0.24f, 0.64f);
+        Material purple = new Material(shader);
+        purple.color = new Color(0.42f, 0.16f, 0.68f);
+        Material metal = new Material(shader);
+        metal.color = new Color(0.12f, 0.11f, 0.14f);
+
+        Renderer[] existing = root.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < existing.Length; i++)
+            existing[i].material = (i % 3 == 0) ? purple : pink;
+
+        MakeDetail(root.transform, "DETAIL_Rail", new Vector3(0f, 0.09f, 0.30f),
+            new Vector3(0.115f, 0.022f, 0.52f), metal);
+        MakeDetail(root.transform, "DETAIL_Scope", new Vector3(0f, 0.16f, 0.24f),
+            new Vector3(0.085f, 0.07f, 0.24f), metal);
+        MakeDetail(root.transform, "DETAIL_ScopeLens", new Vector3(0f, 0.16f, 0.37f),
+            new Vector3(0.075f, 0.055f, 0.018f), purple);
+        MakeDetail(root.transform, "DETAIL_Magazine", new Vector3(0f, -0.17f, 0.12f),
+            new Vector3(0.075f, 0.22f, 0.09f), purple);
+        MakeDetail(root.transform, "DETAIL_Muzzle", new Vector3(0f, 0.01f, 0.66f),
+            new Vector3(0.055f, 0.055f, 0.12f), metal);
+        MakeDetail(root.transform, "DETAIL_Grip", new Vector3(0f, -0.13f, -0.02f),
+            new Vector3(0.07f, 0.16f, 0.08f), metal);
+
+        MakeGlove(root.transform, "DETAIL_GloveLeft", new Vector3(0.20f, -0.24f, 0.18f), metal);
+        MakeGlove(root.transform, "DETAIL_GloveRight", new Vector3(-0.18f, -0.26f, -0.04f), metal);
+    }
+
+    private static void MakeDetail(Transform parent, string name, Vector3 position, Vector3 scale, Material material)
+    {
+        GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        part.name = name;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = position;
+        part.transform.localScale = scale;
+        Collider collider = part.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+        Renderer renderer = part.GetComponent<Renderer>();
+        if (renderer != null) renderer.material = material;
+    }
+
+    private static void MakeGlove(Transform parent, string name, Vector3 position, Material material)
+    {
+        GameObject glove = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        glove.name = name;
+        glove.transform.SetParent(parent, false);
+        glove.transform.localPosition = position;
+        glove.transform.localRotation = Quaternion.Euler(0f, 0f, 55f);
+        glove.transform.localScale = new Vector3(0.14f, 0.24f, 0.14f);
+        Collider collider = glove.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+        Renderer renderer = glove.GetComponent<Renderer>();
+        if (renderer != null) renderer.material = material;
+    }
+
     public static void CycleSkin()
     {
         skinIndex = (skinIndex + 1) % SkinNames.Length;
@@ -253,6 +322,8 @@ public sealed class NexusWeaponSystem : MonoBehaviour
             Renderer[] renderers = visuals[v].GetComponentsInChildren<Renderer>(true);
             for (int r = 0; r < renderers.Length; r++)
             {
+                if (renderers[r].name.StartsWith("DETAIL_", System.StringComparison.Ordinal))
+                    continue;
                 Material material = renderers[r].material;
                 if (material == null)
                     continue;
