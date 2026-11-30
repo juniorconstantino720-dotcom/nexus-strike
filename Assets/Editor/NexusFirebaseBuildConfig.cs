@@ -29,17 +29,28 @@ public sealed class NexusFirebaseBuildConfig : IPreprocessBuildWithReport
     public void OnPreprocessBuild(BuildReport report)
     {
         string apiKey = Environment.GetEnvironmentVariable(ApiKeyEnvironmentVariable);
+        string configPath = Path.GetFullPath(RelativeConfigPath);
+        if (!File.Exists(configPath))
+            throw new BuildFailedException("Firebase config file not found: " + RelativeConfigPath);
+
+        // GitHub Actions injects the key directly into the JSON before Unity starts.
+        // In that case there is no environment variable inside the editor process,
+        // and the existing valid config must be accepted instead of failing the build.
         if (string.IsNullOrWhiteSpace(apiKey))
         {
+            string injected = File.ReadAllText(configPath);
+            FirebaseConfig preexisting = JsonUtility.FromJson<FirebaseConfig>(injected);
+            if (preexisting != null && IsRealKey(preexisting.apiKey))
+            {
+                Debug.Log("NEXUS STRIKE Firebase config already injected; skipping environment injection.");
+                return;
+            }
+
             throw new BuildFailedException(
                 "Firebase config missing: environment variable " +
                 ApiKeyEnvironmentVariable +
                 " was not provided to the Unity build process. Add it to the Unity Build Automation environment and run the build again.");
         }
-
-        string configPath = Path.GetFullPath(RelativeConfigPath);
-        if (!File.Exists(configPath))
-            throw new BuildFailedException("Firebase config file not found: " + RelativeConfigPath);
 
         FirebaseConfig config;
         try
@@ -72,5 +83,15 @@ public sealed class NexusFirebaseBuildConfig : IPreprocessBuildWithReport
         }
 
         Debug.Log("NEXUS STRIKE Firebase config injected and verified for project " + verified.projectId + ".");
+    }
+
+    private static bool IsRealKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return false;
+        string trimmed = key.Trim();
+        return trimmed != "CONFIGURE_FIREBASE_API_KEY" &&
+               trimmed != "YOUR_API_KEY" &&
+               trimmed.Length > 12;
     }
 }
