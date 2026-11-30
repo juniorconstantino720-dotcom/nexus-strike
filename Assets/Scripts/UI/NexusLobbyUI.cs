@@ -297,10 +297,10 @@ public sealed class NexusLobbyUI : MonoBehaviour
         float buttonW = (selector.width - 12f) / 3f;
         for (int i = 0; i < 3; i++)
         {
-            Rect button = new Rect(selector.x + i * (buttonW + 6f), selector.y, buttonW, 32f);
+            Rect modeButton = new Rect(selector.x + i * (buttonW + 6f), selector.y, buttonW, 32f);
             bool selected = mode == modes[i];
-            GUIStyle style = selected ? selectedButton : button;
-            if (GUI.Button(button, labels[i], style))
+            GUIStyle style = selected ? selectedButton : this.button;
+            if (GUI.Button(modeButton, labels[i], style))
                 mode = modes[i];
         }
     }
