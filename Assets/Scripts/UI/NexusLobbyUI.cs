@@ -93,8 +93,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
         if (title != null)
             return;
 
-        if (backgroundTexture == null) backgroundTexture = Texture(new Color(0.012f, 0.024f, 0.032f, 0.42f));
-        if (panelTexture == null) panelTexture = Texture(new Color(0.02f, 0.035f, 0.045f, 0.52f));
+        if (backgroundTexture == null) backgroundTexture = Texture(new Color(0.012f, 0.024f, 0.032f, 0.20f));
+        if (panelTexture == null) panelTexture = Texture(new Color(0.02f, 0.035f, 0.045f, 0.34f));
         if (cardTexture == null) cardTexture = Texture(new Color(0.045f, 0.072f, 0.083f, 0.98f));
         if (accentTexture == null) accentTexture = Texture(NexusVisualTheme.Yellow);
         if (playTexture == null) playTexture = Texture(new Color(0.16f, 0.74f, 0.34f, 1f));
@@ -221,18 +221,28 @@ public sealed class NexusLobbyUI : MonoBehaviour
         float bodyY = tabsY + tabH + (compactMobile ? 8f : 15f);
         float footerH = compactMobile ? 42f : Mathf.Clamp(h * 0.075f, 52f, 82f);
         Rect body = new Rect(contentX, bodyY, contentW, shell.yMax - footerH - bodyY - 10f);
-        float side = (mobileLayout || compactMobile) ? 0f : Mathf.Clamp(w * 0.15f, 120f, 210f);
+        bool landscapeMobile = Application.isMobilePlatform && Screen.width > Screen.height;
+        float side = landscapeMobile
+            ? Mathf.Clamp(w * 0.13f, 110f, 190f)
+            : (mobileLayout ? 0f : Mathf.Clamp(w * 0.15f, 120f, 210f));
         Rect main = new Rect(body.x + side, body.y, Mathf.Max(240f, body.width - side * 2f), body.height);
 
         if (side > 0f)
             DrawLobbySidePanels(body, side);
 
-        switch (tab)
+        if (landscapeMobile)
         {
-            case Tab.Play: DrawPlay(main); break;
-            case Tab.Arsenal: DrawArsenal(main); break;
-            case Tab.Career: DrawCareer(main); break;
-            case Tab.More: DrawMore(main); break;
+            DrawStandoffLobby(main);
+        }
+        else
+        {
+            switch (tab)
+            {
+                case Tab.Play: DrawPlay(main); break;
+                case Tab.Arsenal: DrawArsenal(main); break;
+                case Tab.Career: DrawCareer(main); break;
+                case Tab.More: DrawMore(main); break;
+            }
         }
 
         if (!string.IsNullOrEmpty(notice))
@@ -249,6 +259,50 @@ public sealed class NexusLobbyUI : MonoBehaviour
     {
         if (GUI.Button(rect, label, tab == target ? selectedButton : button))
             tab = target;
+    }
+
+    private void DrawStandoffLobby(Rect body)
+    {
+        string playerName = account != null ? account.Username : "OPERADOR";
+
+        Rect chip = new Rect(body.x, body.y + 4f, Mathf.Min(230f, body.width * 0.30f), 40f);
+        GUI.color = new Color(0.02f, 0.02f, 0.02f, 0.55f);
+        GUI.DrawTexture(chip, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        Rect avatar = new Rect(chip.x + 4f, chip.y + 4f, 30f, 30f);
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(avatar, Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Ink;
+        GUI.Label(avatar, playerName.Substring(0, 1).ToUpperInvariant(),
+            NexusVisualTheme.Label(17, NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
+        GUI.color = Color.white;
+        GUI.Label(new Rect(chip.x + 40f, chip.y + 3f, chip.width - 44f, 20f),
+            playerName, NexusVisualTheme.Label(12, NexusVisualTheme.Text));
+        GUI.Label(new Rect(chip.x + 40f, chip.y + 21f, chip.width - 44f, 15f),
+            "NEXUS ID  /  NIVEL " + NexusAccountProgression.Level,
+            NexusVisualTheme.Label(9, NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false));
+
+        GUI.Label(new Rect(body.xMax - 260f, body.y + 6f, 250f, 20f),
+            "◆ " + NexusMatchEconomy.Instance?.Credits + "     ◈ " + NexusAccountProgression.Level,
+            NexusVisualTheme.Label(11, NexusVisualTheme.Yellow, TextAnchor.MiddleRight));
+
+        float bottomY = body.yMax - 128f;
+        float selectorW = Mathf.Min(300f, body.width * 0.62f);
+        Rect selector = new Rect(body.xMax - selectorW, bottomY, selectorW, 54f);
+        GUI.Label(new Rect(selector.x, selector.y - 20f, selector.width, 18f),
+            "SELECIONE O MODO", NexusVisualTheme.Label(10, NexusVisualTheme.Muted, TextAnchor.MiddleRight, false));
+
+        string[] labels = { "DM", "SQUAD", "ONLINE" };
+        MatchMode[] modes = { MatchMode.Deathmatch, MatchMode.Squad, MatchMode.Online };
+        float buttonW = (selector.width - 12f) / 3f;
+        for (int i = 0; i < 3; i++)
+        {
+            Rect button = new Rect(selector.x + i * (buttonW + 6f), selector.y, buttonW, 32f);
+            bool selected = mode == modes[i];
+            GUIStyle style = selected ? selectedButton : button;
+            if (GUI.Button(button, labels[i], style))
+                mode = modes[i];
+        }
     }
 
     private void DrawLobbySidePanels(Rect body, float side)
@@ -340,7 +394,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
             lowerH -= opH + gap;
         }
 
-        if (lowerH > 30f)
+        bool landscapeMobile = Application.isMobilePlatform && Screen.width > Screen.height;
+        if (lowerH > 30f && !landscapeMobile)
             DrawRankedPanel(new Rect(body.x, lowerY, body.width, lowerH), compact);
 
         Rect start = new Rect(body.x, body.yMax - startH - (compact ? 2f : 10f), body.width, startH);

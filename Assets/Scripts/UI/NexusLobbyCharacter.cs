@@ -67,10 +67,10 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     {
         if (pivot == null || camera == null)
             return;
-        Vector3 target = camera.transform.position + camera.transform.forward * 4.2f + Vector3.down * 1.35f;
+        Vector3 target = camera.transform.position + camera.transform.forward * 3.6f + Vector3.down * 0.60f;
         pivot.position = target;
         pivot.rotation = Quaternion.Euler(0f, camera.transform.eulerAngles.y + 180f, 0f);
-        float scale = Mathf.Clamp(Camera.main.fieldOfView / 65f, 0.85f, 1.35f);
+        float scale = Mathf.Clamp(Camera.main.fieldOfView / 55f, 1.05f, 1.55f);
         pivot.localScale = Vector3.one * scale;
     }
 
