@@ -7,6 +7,7 @@ public class FPSWeapon : MonoBehaviour
     public Camera aimCamera;
     public int magazineSize = 30;
     public int ammo = 30;
+    public int reserveAmmo = 90;
     public int damage = 34;
     public float fireRate = 0.12f;
     public float range = 120f;
@@ -16,6 +17,7 @@ public class FPSWeapon : MonoBehaviour
     [SerializeField] private float reloadDuration = 1.45f;
     [SerializeField] private float hipSpread = 0.22f;
     [SerializeField] private float aimSpread = 0.045f;
+    [SerializeField] private float movingSpread = 0.18f;
     [SerializeField] private float recoilPitch = 1.15f;
     [SerializeField] private float recoilYaw = 0.28f;
 
@@ -36,25 +38,39 @@ public class FPSWeapon : MonoBehaviour
     public bool IsReloading => reloading;
     public float ReloadRemaining => reloading ? Mathf.Max(0f, reloadUntil - Time.time) : 0f;
 
-    private void Awake()
-    {
-        if (aimCamera == null)
-            aimCamera = GetComponentInParent<Camera>();
-        if (aimCamera == null)
-            aimCamera = Camera.main;
+private void Awake()
+{
+    if (aimCamera == null)
+        aimCamera = GetComponentInParent<Camera>();
+    if (aimCamera == null)
+        aimCamera = Camera.main;
 
-        playerController = aimCamera != null
-            ? aimCamera.GetComponentInParent<FPSPlayerController>()
-            : FindObjectOfType<FPSPlayerController>();
+    ResolvePlayerController();
 
-        restLocalPosition = transform.localPosition;
-        magazineSize = Mathf.Max(1, magazineSize);
-        ammo = Mathf.Clamp(ammo, 0, magazineSize);
-        CreateVisualEffects();
-    }
+    restLocalPosition = transform.localPosition;
+    magazineSize = Mathf.Max(1, magazineSize);
+    ammo = Mathf.Clamp(ammo, 0, magazineSize);
+    CreateVisualEffects();
+}
 
+private void ResolvePlayerController()
+{
+    if (playerController != null)
+        return;
+
+    if (aimCamera != null)
+        playerController = aimCamera.GetComponentInParent<FPSPlayerController>();
+    if (playerController == null)
+        playerController = GetComponentInParent<FPSPlayerController>();
+    if (playerController == null)
+        playerController = FindObjectOfType<FPSPlayerController>();
+}
+
+
+    
     private void Update()
     {
+        ResolvePlayerController();
         Keyboard keyboard = Keyboard.current;
         Mouse mouse = Mouse.current;
         Gamepad pad = Gamepad.current;
@@ -68,7 +84,10 @@ public class FPSWeapon : MonoBehaviour
 
         if (reloading && Time.time >= reloadUntil)
         {
-            ammo = magazineSize;
+            int needed = magazineSize - ammo;
+            int loaded = Mathf.Min(needed, reserveAmmo);
+            ammo += loaded;
+            reserveAmmo -= loaded;
             reloading = false;
             NexusStandoffHUD.ShowBanner("RECARGADO", 0.55f);
         }
@@ -94,7 +113,7 @@ public class FPSWeapon : MonoBehaviour
 
     public void BeginReload()
     {
-        if (reloading || ammo >= magazineSize)
+        if (reloading || ammo >= magazineSize || reserveAmmo <= 0)
             return;
 
         reloading = true;
@@ -103,8 +122,10 @@ public class FPSWeapon : MonoBehaviour
         NexusStandoffHUD.ShowBanner("RECARREGANDO", reloadDuration);
     }
 
+    
     private void FireShot()
     {
+        ResolvePlayerController();
         if (aimCamera == null)
             return;
 
@@ -115,6 +136,13 @@ public class FPSWeapon : MonoBehaviour
 
         bool aiming = playerController != null && playerController.IsAiming;
         float spread = aiming ? aimSpread : hipSpread;
+        if (playerController != null && playerController.IsMoving)
+        {
+            float movementMultiplier = playerController.IsCrouching ? 0.35f :
+                (playerController.IsSilentWalking ? 0.6f :
+                (playerController.IsSprinting ? 1.5f : 1f));
+            spread += movingSpread * movementMultiplier;
+        }
         Quaternion spreadRotation = Quaternion.Euler(
             Random.Range(-spread, spread), Random.Range(-spread, spread), 0f);
         Vector3 direction = spreadRotation * aimCamera.transform.forward;
@@ -148,7 +176,19 @@ public class FPSWeapon : MonoBehaviour
                         NexusStandoffHUD.AddKillMarker(headshot);
 
                         if (healthBefore > 0 && target.health <= 0 && targetTeam != ownerTeam)
-                            NexusDeathmatchManager.ReportPlayerKill(displayName, headshot);
+                        {
+                            NexusDeathmatchManager manager = NexusDeathmatchManager.Instance;
+                            NexusSquadMatchController squad = FindObjectOfType<NexusSquadMatchController>();
+                            if (manager != null && manager.IsRunning)
+                                NexusDeathmatchManager.ReportPlayerKill(displayName, headshot);
+                            else if (squad != null && squad.IsActive)
+                            {
+                                NexusMatchEconomy.Instance?.RewardKill();
+                                NexusAccountProgression.AddXP(50);
+                                NexusStandoffHUD.AddKill("VOCE", "INIMIGO", displayName, headshot);
+                                NexusStandoffHUD.AddKillMarker(headshot);
+                            }
+                        }
                     }
                 }
             }

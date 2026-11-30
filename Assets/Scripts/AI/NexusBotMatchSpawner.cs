@@ -7,7 +7,7 @@ public class NexusBotMatchSpawner : MonoBehaviour
     [Header("Match Setup")]
     public GameObject botPrefab;
     public Transform[] spawnPoints;
-    [Min(1)] public int botCount = 4;
+    [Min(1)] public int botCount = 5;
     public bool spawnOnStart = false;
     public bool matchActive;
 
@@ -28,6 +28,32 @@ public class NexusBotMatchSpawner : MonoBehaviour
 
     public GameObject BotPrefab => botPrefab;
     public IReadOnlyList<GameObject> SpawnedBots => spawnedBots;
+    public bool EnemyRespawnEnabled => respawnEnemyBots;
+    public float RespawnDelay => respawnDelay;
+    public int PendingRespawnCount
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < enemySlots.Count; i++)
+            {
+                EnemySlot slot = enemySlots[i];
+                if ((slot.instance == null || !slot.instance.activeInHierarchy) && slot.respawnAt > 0f)
+                    count++;
+            }
+            return count;
+        }
+    }
+
+    public void SetEnemyRespawnEnabled(bool enabled)
+    {
+        respawnEnemyBots = enabled;
+        if (!enabled)
+        {
+            for (int i = 0; i < enemySlots.Count; i++)
+                enemySlots[i].respawnAt = 0f;
+        }
+    }
 
     public int ActiveEnemyCount
     {

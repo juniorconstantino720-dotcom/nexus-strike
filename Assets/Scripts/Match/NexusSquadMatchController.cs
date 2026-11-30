@@ -6,7 +6,7 @@ public sealed class NexusSquadMatchController : MonoBehaviour
 {
     [Header("Squad Setup")]
     [SerializeField] private NexusBotMatchSpawner botSpawner;
-    [SerializeField, Min(1)] private int allyCount = 3;
+    [SerializeField, Min(1)] private int allyCount = 4;
     [SerializeField] private string allySpawnPrefix = "Round1_Alpha_Spawn_";
 
     public bool IsActive { get; private set; }
@@ -62,9 +62,14 @@ public sealed class NexusSquadMatchController : MonoBehaviour
         EnsurePlayerTeam(player.gameObject);
 
         // Enemy team uses ID 1; player and allied AI use ID 0.
+        // Tactical squad rounds do not respawn eliminated enemies.
+        botSpawner.SetEnemyRespawnEnabled(false);
         botSpawner.StartMatch();
         if (!botSpawner.matchActive)
+        {
+            botSpawner.SetEnemyRespawnEnabled(true);
             return;
+        }
 
         Transform[] allySpawns = FindAllySpawns();
         botSpawner.SpawnAdditionalBots(0, allyCount, allySpawns, "NEXUS_Ally");
@@ -75,6 +80,7 @@ public sealed class NexusSquadMatchController : MonoBehaviour
         }
 
         resultShown = false;
+        NexusMatchEconomy.Instance?.ResetForMatch();
         IsActive = true;
         UpdateAliveCounts();
 
@@ -136,7 +142,10 @@ public sealed class NexusSquadMatchController : MonoBehaviour
     public void EndMatch()
     {
         if (botSpawner != null)
+        {
             botSpawner.EndMatch();
+            botSpawner.SetEnemyRespawnEnabled(true);
+        }
 
         if (temporarySpawnRoot != null)
         {
@@ -159,7 +168,10 @@ public sealed class NexusSquadMatchController : MonoBehaviour
         resultShown = true;
         IsActive = false;
         if (botSpawner != null)
+        {
             botSpawner.EndMatch();
+            botSpawner.SetEnemyRespawnEnabled(true);
+        }
 
         if (temporarySpawnRoot != null)
         {
@@ -170,6 +182,8 @@ public sealed class NexusSquadMatchController : MonoBehaviour
         AliveAllies = 0;
         AliveEnemies = 0;
 
+        NexusMatchEconomy.Instance?.AwardMatchResult(won);
+        NexusAccountProgression.AddXP(won ? 150 : 75);
         string result = won ? "VITÓRIA DO SQUAD" : "SQUAD ELIMINADO";
         NexusStandoffHUD.ShowBanner(result, 3.5f);
         Debug.Log("[NEXUS STRIKE] Squad match finished: " + result + ".", this);

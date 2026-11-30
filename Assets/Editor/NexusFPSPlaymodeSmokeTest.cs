@@ -5,8 +5,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Controlled Play Mode test for the FPS loop. It validates enemy spawning,
-/// damage/score, timed respawn, squad setup, HUD layout and cleanup.
+/// Controlled Play Mode test for the FPS loop. It validates enemy spawning and extended combat systems,
+/// damage/score, timed respawn, squad setup, HUD layout, grenade effects, respawn diagnostics and cleanup.
 /// </summary>
 [InitializeOnLoad]
 public static class NexusFPSPlaymodeSmokeTest
@@ -102,7 +102,7 @@ public static class NexusFPSPlaymodeSmokeTest
                 return;
             }
 
-            if (phase == 3 && elapsed >= 5.6d)
+            if (phase == 3 && elapsed >= 8.0d)
             {
                 ValidateRespawnAndSquad();
                 phase = 4;
@@ -157,6 +157,153 @@ public static class NexusFPSPlaymodeSmokeTest
         deathmatch.enabled = true;
         squad.enabled = true;
         Time.timeScale = 1f;
+        ValidateWeaponLoadout();
+        ValidateArmorAndGrenades();
+    }
+
+    private static void ValidateArmorAndGrenades()
+    {
+        NexusPlayerHealth playerHealth = UnityEngine.Object.FindAnyObjectByType<NexusPlayerHealth>();
+        NexusGrenadeSystem grenades = UnityEngine.Object.FindAnyObjectByType<NexusGrenadeSystem>();
+        Require(playerHealth != null, "Player health/armor system is missing.");
+        Require(grenades != null, "Mobile grenade system is missing.");
+        Require(playerHealth.AddArmor(100), "Could not equip armor for the test.");
+        playerHealth.TakeDamage(20);
+        Require(playerHealth.CurrentArmor == 87 && playerHealth.CurrentHealth == 93,
+            "Armor did not absorb the expected portion of incoming damage.");
+
+        string[] types = { "FRAG", "FLASH", "SMOKE" };
+        for (int i = 0; i < types.Length; i++)
+        {
+            Require(grenades.SelectedLabel == types[i], "Grenade cycle expected " + types[i] + ".");
+            Require(grenades.SelectedCount == 1, types[i] + " grenade inventory is incorrect.");
+            grenades.CycleType();
+        }
+        Require(grenades.SelectedType == NexusGrenadeType.Frag, "Grenade cycle did not return to FRAG.");
+
+        NexusMatchEconomy economy = UnityEngine.Object.FindAnyObjectByType<NexusMatchEconomy>();
+        Require(economy != null, "Match economy system is missing.");
+        economy.ResetForMatch();
+        Require(economy.PurchaseArmor() && playerHealth.CurrentArmor == playerHealth.MaxArmor,
+            "Armor purchase did not equip the player.");
+        economy.AddCredits(200);
+        Require(economy.PurchaseGrenade(NexusGrenadeType.Flash) &&
+            grenades.GetCount(NexusGrenadeType.Flash) == 2,
+            "Flash grenade purchase did not update inventory.");
+        ValidateGrenadeEffects(grenades);
+        Debug.Log("[NEXUS SMOKE] Armor mitigation, grenade inventory, purchases and effects passed.");
+    }
+
+    private static void ValidateGrenadeEffects(NexusGrenadeSystem grenades)
+    {
+        int fragBefore = grenades.GetCount(NexusGrenadeType.Frag);
+        Require(grenades.ThrowSelected(), "Frag grenade could not be thrown from the player camera.");
+        Require(grenades.GetCount(NexusGrenadeType.Frag) == fragBefore - 1,
+            "Throwing a frag grenade did not consume inventory.");
+        NexusThrownGrenade thrown = UnityEngine.Object.FindAnyObjectByType<NexusThrownGrenade>();
+        Require(thrown != null, "Thrown grenade object was not created.");
+        UnityEngine.Object.DestroyImmediate(thrown.gameObject);
+        grenades.AddGrenade(NexusGrenadeType.Frag, 1);
+
+        GameObject fragTarget = new GameObject("NEXUS_SMOKE_FragTarget");
+        fragTarget.transform.position = Vector3.zero;
+        fragTarget.AddComponent<SphereCollider>();
+        FPSDamageable damageable = fragTarget.AddComponent<FPSDamageable>();
+        damageable.health = 100;
+        fragTarget.AddComponent<NexusTeamMember>().SetTeam(1);
+        GameObject fragObject = new GameObject("NEXUS_SMOKE_Frag");
+        fragObject.transform.position = Vector3.zero;
+        NexusThrownGrenade frag = fragObject.AddComponent<NexusThrownGrenade>();
+        frag.Configure(NexusGrenadeType.Frag, 0);
+        System.Reflection.MethodInfo detonate = typeof(NexusThrownGrenade).GetMethod(
+            "Detonate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Require(detonate != null, "Grenade detonation method is missing.");
+        detonate.Invoke(frag, null);
+        Require(damageable.health == 0, "Frag grenade did not damage an enemy inside its blast radius.");
+        UnityEngine.Object.DestroyImmediate(fragObject);
+        UnityEngine.Object.DestroyImmediate(fragTarget);
+
+        GameObject flashTarget = new GameObject("NEXUS_SMOKE_FlashTarget");
+        flashTarget.transform.position = Vector3.zero;
+        flashTarget.AddComponent<SphereCollider>();
+        flashTarget.AddComponent<NexusTeamMember>().SetTeam(1);
+        NexusBotAI bot = flashTarget.AddComponent<NexusBotAI>();
+        GameObject flashObject = new GameObject("NEXUS_SMOKE_Flash");
+        flashObject.transform.position = Vector3.zero;
+        NexusThrownGrenade flash = flashObject.AddComponent<NexusThrownGrenade>();
+        flash.Configure(NexusGrenadeType.Flash, 0);
+        detonate.Invoke(flash, null);
+        Require(bot.IsFlashed, "Flash grenade did not blind an enemy bot.");
+        UnityEngine.Object.DestroyImmediate(flashObject);
+        UnityEngine.Object.DestroyImmediate(flashTarget);
+
+        GameObject smokeObject = new GameObject("NEXUS_SMOKE_Smoke");
+        smokeObject.transform.position = Vector3.zero;
+        NexusThrownGrenade smoke = smokeObject.AddComponent<NexusThrownGrenade>();
+        smoke.Configure(NexusGrenadeType.Smoke, 0);
+        detonate.Invoke(smoke, null);
+        GameObject cloud = GameObject.Find("NEXUS_Smoke_Cloud");
+        Require(cloud != null && cloud.GetComponent<Collider>() != null &&
+            cloud.GetComponent<Collider>().isTrigger, "Smoke grenade did not create its visual cloud.");
+        if (cloud != null) UnityEngine.Object.DestroyImmediate(cloud);
+        UnityEngine.Object.DestroyImmediate(smokeObject);
+
+        foreach (GameObject burst in GameObject.FindGameObjectsWithTag("Untagged"))
+        {
+            if (burst != null && burst.name == "NEXUS_Grenade_Burst")
+                UnityEngine.Object.DestroyImmediate(burst);
+        }
+    }
+
+    private static void ValidateWeaponLoadout()
+    {
+        NexusWeaponSystem system = UnityEngine.Object.FindFirstObjectByType<NexusWeaponSystem>();
+        FPSWeapon weapon = UnityEngine.Object.FindFirstObjectByType<FPSWeapon>();
+        NexusMeleeWeapon melee = UnityEngine.Object.FindFirstObjectByType<NexusMeleeWeapon>();
+        Require(system != null && weapon != null && melee != null, "Weapon loadout components are incomplete.");
+
+        System.Reflection.FieldInfo cooldown = typeof(NexusWeaponSystem).GetField(
+            "nextSwitch", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Require(cooldown != null, "Weapon switch cooldown field is missing.");
+
+        string[] names = { "AKM", "PISTOL", "AWP", "FACA" };
+        int[] damage = { 34, 40, 100, 55 };
+        int[] magazine = { 30, 15, 5, 1 };
+        int[] reserve = { 90, 45, 15, 0 };
+
+        for (int slot = 0; slot < names.Length; slot++)
+        {
+            cooldown.SetValue(system, 0f);
+            system.SelectWeapon(slot);
+            Require(system.CurrentName == names[slot], "Weapon slot " + slot + " did not select " + names[slot] + ".");
+            if (slot == 3)
+            {
+                Require(!weapon.enabled && melee.enabled && melee.damage == damage[slot],
+                    "Knife slot did not enable the melee weapon correctly.");
+            }
+            else
+            {
+                Require(weapon.enabled && !melee.enabled, names[slot] + " weapon state is incorrect.");
+                Require(weapon.damage == damage[slot] && weapon.magazineSize == magazine[slot] &&
+                    weapon.reserveAmmo == reserve[slot], names[slot] + " weapon stats are incorrect.");
+            }
+        }
+
+        cooldown.SetValue(system, 0f);
+        system.SelectWeapon(0);
+        weapon.ammo = 10;
+        weapon.reserveAmmo = 90;
+        weapon.BeginReload();
+        System.Reflection.FieldInfo reloadUntil = typeof(FPSWeapon).GetField(
+            "reloadUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        System.Reflection.MethodInfo updateWeapon = typeof(FPSWeapon).GetMethod(
+            "Update", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Require(reloadUntil != null && updateWeapon != null, "Weapon reload test hooks are missing.");
+        reloadUntil.SetValue(weapon, Time.time - 1f);
+        updateWeapon.Invoke(weapon, null);
+        Require(weapon.ammo == 30 && weapon.reserveAmmo == 70,
+            "Reload did not transfer ammunition from reserve into the magazine.");
+        Debug.Log("[NEXUS SMOKE] AKM, pistol, AWP, knife and per-weapon ammo/reload profiles passed.");
     }
 
     private static void ValidateDeathmatch()
@@ -164,8 +311,8 @@ public static class NexusFPSPlaymodeSmokeTest
         deathmatch.Restart();
         Require(deathmatch.IsRunning, "Deathmatch did not enter running state.");
         Require(spawner.matchActive, "Bot spawner did not mark the match active.");
-        Require(spawner.ActiveEnemyCount == 4,
-            "Expected 4 active enemy bots; got " + spawner.ActiveEnemyCount + ".");
+        Require(spawner.ActiveEnemyCount == 5,
+            "Expected 5 active enemy bots; got " + spawner.ActiveEnemyCount + ".");
 
         foreach (GameObject bot in spawner.SpawnedBots)
         {
@@ -185,12 +332,12 @@ public static class NexusFPSPlaymodeSmokeTest
             "Saved HUD layout contains an invalid rectangle.");
 
         ScreenCapture.CaptureScreenshot(Path.Combine(Directory.GetCurrentDirectory(), CapturePath));
-        Debug.Log("[NEXUS SMOKE] Deathmatch started: four enemy bots active; HUD layout loaded.");
+        Debug.Log("[NEXUS SMOKE] Deathmatch started: five enemy bots active; HUD layout loaded.");
     }
 
     private static void ValidateDamageAndScore()
     {
-        Require(spawner.ActiveEnemyCount == 4, "Enemy bots disappeared before the damage test.");
+        Require(spawner.ActiveEnemyCount == 5, "Enemy bots disappeared before the damage test.");
 
         GameObject first = null;
         foreach (GameObject bot in spawner.SpawnedBots)
@@ -212,24 +359,29 @@ public static class NexusFPSPlaymodeSmokeTest
             "Lethal damage did not disable the bot.");
         Require(deathmatch.PlayerScore == 1,
             "Player score did not increment after a bot elimination.");
-        Require(spawner.ActiveEnemyCount == 3,
+        Require(spawner.ActiveEnemyCount == 4,
             "Bot count did not decrease after an elimination.");
         Debug.Log("[NEXUS SMOKE] Lethal damage and kill score registered; waiting for enemy respawn.");
     }
 
     private static void ValidateRespawnAndSquad()
     {
-        Require(spawner.ActiveEnemyCount == 4,
-            "Enemy respawn did not restore the four-bot team; active=" + spawner.ActiveEnemyCount + ".");
+        Debug.Log("[NEXUS SMOKE] Respawn diagnostic: enabled=" + spawner.EnemyRespawnEnabled +
+            " pending=" + spawner.PendingRespawnCount + " delay=" + spawner.RespawnDelay +
+            " timeScale=" + Time.timeScale + " active=" + spawner.ActiveEnemyCount);
+        Require(spawner.ActiveEnemyCount == 5,
+            "Enemy respawn did not restore the five-bot team; active=" + spawner.ActiveEnemyCount + ".");
 
         deathmatch.StopMatchToLobby();
         squad.StartMatch();
         Require(squad.IsActive, "Squad mode failed to start.");
-        Require(squad.AliveEnemies == 4,
-            "Squad mode expected four active enemies; got " + squad.AliveEnemies + ".");
-        Require(squad.AliveAllies == 3,
-            "Squad mode expected three allies; got " + squad.AliveAllies + ".");
-        Debug.Log("[NEXUS SMOKE] Squad mode started with three allies and four enemies.");
+        Require(squad.AliveEnemies == 5,
+            "Squad mode expected five active enemies; got " + squad.AliveEnemies + ".");
+        Require(squad.AliveAllies == 4,
+            "Squad mode expected four allies; got " + squad.AliveAllies + ".");
+        Require(!spawner.EnemyRespawnEnabled,
+            "Squad mode should not respawn eliminated enemies.");
+        Debug.Log("[NEXUS SMOKE] Squad mode started with four allies and five enemies.");
     }
 
     private static void ValidateCleanup()
@@ -239,6 +391,8 @@ public static class NexusFPSPlaymodeSmokeTest
         Require(!squad.IsActive, "Squad remained active after cleanup.");
         Require(!spawner.matchActive && spawner.ActiveEnemyCount == 0,
             "Bot spawner did not clear all spawned actors.");
+        Require(spawner.EnemyRespawnEnabled,
+            "Enemy respawn setting was not restored after squad cleanup.");
     }
 
     private static void CaptureGameView()

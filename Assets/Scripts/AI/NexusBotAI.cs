@@ -20,6 +20,8 @@ public class NexusBotAI : MonoBehaviour
     private CharacterController controller;
     private FPSDamageable target;
     private float nextShot;
+    private float flashUntil;
+    public bool IsFlashed => Time.time < flashUntil;
     private float verticalVelocity;
     private float retargetAt;
     private Vector3 wanderDirection;
@@ -93,6 +95,14 @@ private float wanderUntil;
         }
     }
 
+    public void ApplyFlash(float duration)
+    {
+        flashUntil = Mathf.Max(flashUntil, Time.time + Mathf.Max(0.1f, duration));
+        target = null;
+        hasHeardNoise = false;
+        retargetAt = flashUntil;
+    }
+
     private float SpeedMultiplier()
     {
         switch (difficulty)
@@ -106,6 +116,14 @@ private float wanderUntil;
 private void Update()
     {
         EnsureComponents();
+        if (Time.time < flashUntil)
+        {
+            if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+            verticalVelocity += gravity * Time.deltaTime;
+            controller.Move(Vector3.up * verticalVelocity * Time.deltaTime);
+            return;
+        }
+
         if (Time.time >= retargetAt || target == null || !target.gameObject.activeInHierarchy)
         {
             AcquireTarget();

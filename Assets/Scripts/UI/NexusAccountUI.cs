@@ -129,50 +129,51 @@ public sealed class NexusAccountUI : MonoBehaviour
         if (errorTexture == null) errorTexture = MakeTexture(new Color(0.22f, 0.055f, 0.055f));
 
         int h = Screen.height;
-        int baseFont = Mathf.Clamp(h / 34, 12, 20);
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
+        int baseFont = mobile ? Mathf.Clamp(h / 22, 18, 24) : Mathf.Clamp(h / 34, 12, 20);
         Color white = new Color(0.92f, 0.97f, 0.98f);
         Color muted = new Color(0.57f, 0.68f, 0.72f);
         Color cyan = new Color(0.25f, 0.91f, 0.85f);
 
         brandStyle = new GUIStyle(GUI.skin.label);
-        brandStyle.fontSize = Mathf.Clamp(h / 22, 22, 34);
+        brandStyle.fontSize = mobile ? Mathf.Clamp(h / 18, 26, 38) : Mathf.Clamp(h / 22, 22, 34);
         brandStyle.fontStyle = FontStyle.Bold;
         brandStyle.alignment = TextAnchor.MiddleCenter;
         brandStyle.normal.textColor = white;
 
         taglineStyle = new GUIStyle(GUI.skin.label);
-        taglineStyle.fontSize = Mathf.Clamp(h / 68, 10, 13);
+        taglineStyle.fontSize = mobile ? Mathf.Clamp(h / 55, 12, 15) : Mathf.Clamp(h / 68, 10, 13);
         taglineStyle.fontStyle = FontStyle.Bold;
         taglineStyle.alignment = TextAnchor.MiddleCenter;
         taglineStyle.normal.textColor = cyan;
 
         headingStyle = new GUIStyle(GUI.skin.label);
-        headingStyle.fontSize = Mathf.Clamp(h / 42, 15, 21);
+        headingStyle.fontSize = mobile ? Mathf.Clamp(h / 30, 18, 24) : Mathf.Clamp(h / 42, 15, 21);
         headingStyle.fontStyle = FontStyle.Bold;
         headingStyle.alignment = TextAnchor.MiddleCenter;
         headingStyle.normal.textColor = white;
 
         bodyStyle = new GUIStyle(GUI.skin.label);
-        bodyStyle.fontSize = Mathf.Clamp(h / 70, 10, 13);
+        bodyStyle.fontSize = mobile ? Mathf.Clamp(h / 55, 13, 16) : Mathf.Clamp(h / 70, 10, 13);
         bodyStyle.alignment = TextAnchor.MiddleCenter;
         bodyStyle.wordWrap = true;
         bodyStyle.normal.textColor = muted;
 
         labelStyle = new GUIStyle(GUI.skin.label);
-        labelStyle.fontSize = Mathf.Clamp(h / 76, 10, 12);
+        labelStyle.fontSize = mobile ? Mathf.Clamp(h / 30, 14, 17) : Mathf.Clamp(h / 76, 10, 12);
         labelStyle.fontStyle = FontStyle.Bold;
         labelStyle.normal.textColor = new Color(0.55f, 0.82f, 0.83f);
 
         fieldStyle = new GUIStyle(GUI.skin.textField);
         fieldStyle.fontSize = baseFont;
-        fieldStyle.padding = new RectOffset(14, 14, 7, 7);
+        fieldStyle.padding = mobile ? new RectOffset(18, 18, 12, 12) : new RectOffset(14, 14, 7, 7);
         fieldStyle.border = new RectOffset(10, 10, 10, 10);
         fieldStyle.normal.background = fieldTexture;
         fieldStyle.focused.background = fieldFocusTexture;
         fieldStyle.normal.textColor = white;
         fieldStyle.focused.textColor = Color.white;
         buttonStyle = new GUIStyle(GUI.skin.button);
-        buttonStyle.fontSize = Mathf.Clamp(h / 48, 12, 16);
+        buttonStyle.fontSize = mobile ? Mathf.Clamp(h / 34, 15, 19) : Mathf.Clamp(h / 48, 12, 16);
         buttonStyle.fontStyle = FontStyle.Bold;
         buttonStyle.alignment = TextAnchor.MiddleCenter;
         buttonStyle.padding = new RectOffset(12, 12, 8, 8);
@@ -184,7 +185,7 @@ public sealed class NexusAccountUI : MonoBehaviour
         buttonStyle.active.textColor = Color.white;
 
         googleButtonStyle = new GUIStyle(buttonStyle);
-        googleButtonStyle.fontSize = Mathf.Clamp(h / 50, 12, 16);
+        googleButtonStyle.fontSize = mobile ? Mathf.Clamp(h / 36, 15, 19) : Mathf.Clamp(h / 50, 12, 16);
         googleButtonStyle.normal.background = googleButtonTexture;
         googleButtonStyle.hover.background = googleButtonHoverTexture;
         googleButtonStyle.active.background = googleButtonTexture;
@@ -201,14 +202,14 @@ public sealed class NexusAccountUI : MonoBehaviour
         tabStyle.normal.textColor = muted;
 
         errorStyle = new GUIStyle(GUI.skin.label);
-        errorStyle.fontSize = Mathf.Clamp(h / 70, 10, 13);
+        errorStyle.fontSize = mobile ? Mathf.Clamp(h / 55, 13, 16) : Mathf.Clamp(h / 70, 10, 13);
         errorStyle.wordWrap = true;
         errorStyle.padding = new RectOffset(10, 10, 7, 7);
         errorStyle.normal.background = errorTexture;
         errorStyle.normal.textColor = new Color(1f, 0.78f, 0.74f);
 
         footerStyle = new GUIStyle(GUI.skin.label);
-        footerStyle.fontSize = Mathf.Clamp(h / 82, 9, 11);
+        footerStyle.fontSize = mobile ? Mathf.Clamp(h / 65, 11, 13) : Mathf.Clamp(h / 82, 9, 11);
         footerStyle.alignment = TextAnchor.MiddleCenter;
         footerStyle.normal.textColor = new Color(0.38f, 0.52f, 0.56f);
 
@@ -231,26 +232,27 @@ public sealed class NexusAccountUI : MonoBehaviour
         GUI.color = Color.white;
 
         // Compact, responsive card: keep the authentication choices close together on phones.
-        float width = Mathf.Min(470f, Screen.width - 24f);
-        float height = Mathf.Min(560f, Screen.height - 32f);
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
+        float width = Mathf.Min(mobile ? 600f : 470f, Screen.width - (mobile ? 20f : 24f));
+        float height = Mathf.Min(mobile ? 720f : 560f, Screen.height - (mobile ? 20f : 32f));
         width = Mathf.Max(280f, width);
-        height = Mathf.Max(250f, height);
+        height = Mathf.Max(mobile ? 300f : 250f, height);
         Rect card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
         GUI.Box(card, GUIContent.none, panelStyle);
         GUI.DrawTexture(new Rect(card.x + 22f, card.y, card.width - 44f, 3f), accentTexture);
 
-        float pad = Mathf.Clamp(width * 0.075f, 18f, 30f);
+        float pad = mobile ? Mathf.Clamp(width * 0.07f, 20f, 36f) : Mathf.Clamp(width * 0.075f, 18f, 30f);
         Rect content = new Rect(card.x + pad, card.y + 13f, card.width - pad * 2f, card.height - 25f);
         GUILayout.BeginArea(content);
         GUILayout.BeginVertical();
 
         GUILayout.Space(2f);
-        GUILayout.Label("NEXUS  STRIKE", brandStyle, GUILayout.Height(Mathf.Clamp(Screen.height * 0.075f, 28f, 42f)));
+        GUILayout.Label("NEXUS  STRIKE", brandStyle, GUILayout.Height(mobile ? Mathf.Clamp(Screen.height * 0.09f, 40f, 56f) : Mathf.Clamp(Screen.height * 0.075f, 28f, 42f)));
         GUILayout.Label("OPERACOES TATICAS  /  IDENTIFICACAO", taglineStyle, GUILayout.Height(18f));
         GUILayout.Space(5f);
 
-        float scrollHeight = Mathf.Max(120f, content.height - 88f);
+        float scrollHeight = Mathf.Max(120f, content.height - (mobile ? 72f : 88f));
         scrollPosition = GUILayout.BeginScrollView(scrollPosition, false, true, GUILayout.Height(scrollHeight));
         GUILayout.BeginVertical();
 
@@ -271,7 +273,7 @@ public sealed class NexusAccountUI : MonoBehaviour
             GUILayout.Label("FALHA AO CARREGAR O PERFIL", headingStyle);
             GUILayout.Label(account.ProfileError, bodyStyle);
             GUILayout.Space(12f);
-            if (GUILayout.Button("TENTAR NOVAMENTE", buttonStyle, GUILayout.Height(44f)))
+            if (GUILayout.Button("TENTAR NOVAMENTE", buttonStyle, GUILayout.Height(mobile ? 56f : 44f)))
                 RetryProfile();
         }
         else if (account.IsAuthenticated && !account.HasUsername)
@@ -294,18 +296,19 @@ public sealed class NexusAccountUI : MonoBehaviour
 
     private void DrawAccountScreen()
     {
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
         GUILayout.Label(createMode ? "CRIE SUA CONTA" : "BEM-VINDO DE VOLTA", headingStyle, GUILayout.Height(24f));
         GUILayout.Label(createMode ? "Cadastre-se para entrar na operacao." : "Entre para continuar sua operacao.", bodyStyle, GUILayout.Height(17f));
         GUILayout.Space(6f);
 
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("ENTRAR", createMode ? tabStyle : selectedTabStyle, GUILayout.Height(34f)))
+        if (GUILayout.Button("ENTRAR", createMode ? tabStyle : selectedTabStyle, GUILayout.Height(mobile ? 46f : 34f)))
         {
             createMode = false;
             errorMessage = "";
         }
         GUILayout.Space(7f);
-        if (GUILayout.Button("CRIAR CONTA", createMode ? selectedTabStyle : tabStyle, GUILayout.Height(34f)))
+        if (GUILayout.Button("CRIAR CONTA", createMode ? selectedTabStyle : tabStyle, GUILayout.Height(mobile ? 46f : 34f)))
         {
             createMode = true;
             errorMessage = "";
@@ -314,24 +317,24 @@ public sealed class NexusAccountUI : MonoBehaviour
         GUILayout.Space(7f);
 
         GUI.enabled = !working;
-        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(44f)))
+        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(mobile ? 56f : 44f)))
             SubmitGoogle();
         GUILayout.Space(5f);
         GUILayout.Label("OU ENTRE COM E-MAIL E SENHA", bodyStyle, GUILayout.Height(17f));
         GUILayout.Space(2f);
 
         GUILayout.Label("E-MAIL", labelStyle);
-        email = GUILayout.TextField(email, fieldStyle, GUILayout.Height(40f));
+        email = GUILayout.TextField(email, fieldStyle, GUILayout.Height(mobile ? 58f : 40f));
         GUILayout.Space(5f);
 
         GUILayout.Label("SENHA", labelStyle);
-        password = GUILayout.PasswordField(password, '*', fieldStyle, GUILayout.Height(40f));
+        password = GUILayout.PasswordField(password, '*', fieldStyle, GUILayout.Height(mobile ? 58f : 40f));
 
         if (createMode)
         {
             GUILayout.Space(8f);
             GUILayout.Label("CONFIRMAR SENHA", labelStyle);
-            confirmPassword = GUILayout.PasswordField(confirmPassword, '*', fieldStyle, GUILayout.Height(40f));
+            confirmPassword = GUILayout.PasswordField(confirmPassword, '*', fieldStyle, GUILayout.Height(mobile ? 58f : 40f));
         }
 
         GUILayout.Space(8f);
@@ -342,7 +345,7 @@ public sealed class NexusAccountUI : MonoBehaviour
         }
 
         GUI.enabled = !working;
-        if (GUILayout.Button(working ? "AUTENTICANDO..." : (createMode ? "CRIAR MINHA CONTA" : "ENTRAR NA CONTA"), buttonStyle, GUILayout.Height(44f)))
+        if (GUILayout.Button(working ? "AUTENTICANDO..." : (createMode ? "CRIAR MINHA CONTA" : "ENTRAR NA CONTA"), buttonStyle, GUILayout.Height(mobile ? 58f : 44f)))
             SubmitAccount();
         GUI.enabled = true;
 
@@ -422,11 +425,12 @@ public sealed class NexusAccountUI : MonoBehaviour
 
     private void DrawUsernameSetup()
     {
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
         GUILayout.Label("IDENTIDADE DE COMBATE", headingStyle, GUILayout.Height(28f));
         GUILayout.Label("Escolha como voce sera identificado nas partidas.", bodyStyle);
         GUILayout.Space(12f);
         GUILayout.Label("NOME DE JOGADOR", labelStyle);
-        proposedName = GUILayout.TextField(proposedName, fieldStyle, GUILayout.Height(36f));
+        proposedName = GUILayout.TextField(proposedName, fieldStyle, GUILayout.Height(mobile ? 56f : 36f));
         GUILayout.Space(7f);
         GUILayout.Label("3 a 16 caracteres: letras, numeros ou _", bodyStyle);
         GUILayout.Space(5f);
@@ -440,7 +444,7 @@ public sealed class NexusAccountUI : MonoBehaviour
         }
 
         GUI.enabled = !working;
-        if (GUILayout.Button(working ? "VERIFICANDO..." : "CONFIRMAR IDENTIDADE", buttonStyle, GUILayout.Height(44f)))
+        if (GUILayout.Button(working ? "VERIFICANDO..." : "CONFIRMAR IDENTIDADE", buttonStyle, GUILayout.Height(mobile ? 58f : 44f)))
             SubmitUsername();
         GUI.enabled = true;
     }

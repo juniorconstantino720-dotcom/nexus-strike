@@ -4785,16 +4785,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FPSPlayerController
   walkSpeed: 5
   sprintSpeed: 8
+  crouchSpeed: 2.2
   jumpHeight: 1.2
   gravity: -20
+  acceleration: 18
   playerCamera: {fileID: 176094235}
   mouseSensitivity: 2
   gamepadLookSensitivity: 140
   maxLookAngle: 85
-  crouchSpeed: 2.2
-  walkNoiseRadius: 10
-  sprintNoiseRadius: 24
-  crouchNoiseRadius: 3
+  aimFieldOfView: 60
+  aimTransitionSpeed: 14
+  crouchHeightMultiplier: 0.62
+  crouchCameraDrop: 0.38
 --- !u!143 &139693547
 CharacterController:
   m_ObjectHideFlags: 0
@@ -4893,8 +4895,6 @@ MonoBehaviour:
   walkInterval: 0.48
   sprintInterval: 0.3
   crouchInterval: 0.72
-  crouchSpeed: 2.2
-  crouchHeightMultiplier: 0.62
 --- !u!114 &139693553
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6053,6 +6053,11 @@ MonoBehaviour:
   fireRate: 0.12
   range: 100
   displayName: RIFLE
+  reloadDuration: 1.45
+  hipSpread: 0.22
+  aimSpread: 0.045
+  recoilPitch: 1.15
+  recoilYaw: 0.28
 --- !u!1 &166068773
 GameObject:
   m_ObjectHideFlags: 0
@@ -16182,15 +16187,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 81287161ca7ca9c46b804467575c0a3d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NexusBotMatchSpawner
-  botPrefab: {fileID: 5574485282345270242, guid: bf277c7b0a9440847962404b18a35487, type: 3}
+  botPrefab: {fileID: 7624632934868604800, guid: 5cda770935858a44aa9cd8182d3c2c18, type: 3}
   spawnPoints:
   - {fileID: 1308564836}
   - {fileID: 1631888083}
   - {fileID: 1628705761}
   - {fileID: 2077614820}
-  botCount: 4
+  botCount: 5
   spawnOnStart: 0
   matchActive: 0
+  respawnEnemyBots: 1
+  respawnDelay: 4.5
 --- !u!4 &452385839
 Transform:
   m_ObjectHideFlags: 0
@@ -16289,7 +16296,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NexusSquadMatchController
   botSpawner: {fileID: 452385838}
-  allyCount: 3
+  allyCount: 4
   allySpawnPrefix: Round1_Alpha_Spawn_
 --- !u!1 &454342118
 GameObject:

@@ -98,6 +98,7 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
             return;
         }
 
+        NexusMatchEconomy.Instance?.ResetForMatch();
         playerScore = 0;
         enemyScore = 0;
         timeLeft = matchDuration;
@@ -123,6 +124,8 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
             return;
 
         Instance.playerScore++;
+        NexusMatchEconomy.Instance?.RewardKill();
+        NexusAccountProgression.AddXP(50);
         NexusStandoffHUD.AddKill("VOCE", "INIMIGO", weapon, headshot);
         NexusStandoffHUD.AddKillMarker(headshot);
         if (Instance.playerScore >= Instance.scoreLimit)
@@ -135,6 +138,7 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
             return;
 
         enemyScore++;
+        NexusStandoffHUD.ResetKillStreak();
         NexusStandoffHUD.AddKill("INIMIGO", "VOCE", "", false);
         if (enemyScore >= scoreLimit)
             Finish();
@@ -147,6 +151,8 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
 
         running = false;
         winner = playerScore == enemyScore ? "EMPATE" : (playerScore > enemyScore ? "VITORIA" : "DERROTA");
+        NexusMatchEconomy.Instance?.AwardMatchResult(playerScore > enemyScore);
+        NexusAccountProgression.AddXP(playerScore > enemyScore ? 150 : 75);
         if (botSpawner != null)
             botSpawner.EndMatch();
 
