@@ -29,7 +29,7 @@ public static class NexusHUDLayout
         public List<Item> items = new List<Item>();
     }
 
-    private const string SaveKey = "NEXUS_STRIKE_HUD_LAYOUT_V1";
+    private const string SaveKey = "NEXUS_STRIKE_HUD_LAYOUT_V2";
     private static LayoutData data;
     private static string selectedId = "";
     private static bool dragging;
@@ -38,12 +38,12 @@ public static class NexusHUDLayout
 
     private static readonly Item[] Defaults =
     {
-        new Item("score", "PLACAR / TEMPO", new Rect(0.405f, 0.018f, 0.19f, 0.095f)),
-        new Item("killfeed", "FEED DE ELIMINACOES", new Rect(0.72f, 0.135f, 0.26f, 0.19f)),
-        new Item("health", "VIDA", new Rect(0.025f, 0.835f, 0.27f, 0.12f)),
-        new Item("ammo", "ARMA / MUNICAO", new Rect(0.71f, 0.835f, 0.265f, 0.12f)),
+        new Item("score", "PLACAR / TEMPO", new Rect(0.40f, 0.015f, 0.20f, 0.09f)),
+        new Item("killfeed", "FEED DE ELIMINACOES", new Rect(0.70f, 0.24f, 0.28f, 0.18f)),
+        new Item("health", "VIDA", new Rect(0.28f, 0.90f, 0.40f, 0.085f)),
+        new Item("ammo", "ARMA / MUNICAO", new Rect(0.60f, 0.875f, 0.37f, 0.10f)),
         new Item("crosshair", "MIRA", new Rect(0.46f, 0.465f, 0.08f, 0.07f)),
-        new Item("minimap", "MINIMAPA", new Rect(0.025f, 0.025f, 0.19f, 0.22f))
+        new Item("minimap", "MINIMAPA", new Rect(0.80f, 0.02f, 0.18f, 0.20f))
     };
 
     private static LayoutData Data

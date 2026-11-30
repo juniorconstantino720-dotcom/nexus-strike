@@ -147,8 +147,9 @@ public static class NexusMobileControls
     private static void DrawAction(Vector2 center, float diameter, string symbol, string caption, bool primary)
     {
         DrawDisc(center, diameter, primary
-            ? new Color(0.12f, 0.78f, 0.72f, 0.42f)
-            : new Color(0.035f, 0.075f, 0.09f, 0.48f));
+            ? new Color(1f, 0.82f, 0.08f, 0.40f)
+            : new Color(0.02f, 0.02f, 0.02f, 0.52f));
+        DrawRing(center, diameter * 0.98f, new Color(1f, 0.82f, 0.08f, 0.30f));
 
         GUIStyle symbolStyle = new GUIStyle(GUI.skin.label)
         {
@@ -171,6 +172,14 @@ public static class NexusMobileControls
         GUI.Label(new Rect(rect.x - d * 0.12f, rect.yMax - 1f, rect.width * 1.24f, 18f), caption, captionStyle);
     }
 
+    private static void DrawRing(Vector2 center, float diameter, Color color)
+    {
+        Color previous = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(BottomLeftRect(center, diameter), GetControlDisc());
+        GUI.color = previous;
+    }
+
     public static void DrawControls()
     {
         if (!Application.isMobilePlatform && Screen.width >= 900)
@@ -178,9 +187,9 @@ public static class NexusMobileControls
 
         Touchscreen screen = Touchscreen.current;
         float unit = Mathf.Min(Screen.width, Screen.height);
-        Vector2 stickCenter = new Vector2(0.18f, 0.20f);
+        Vector2 stickCenter = new Vector2(0.15f, 0.70f);
         Vector2 stickKnob = stickCenter;
-        float stickDiameter = 0.30f;
+        float stickDiameter = 0.34f;
 
         if (screen != null)
         {
@@ -201,18 +210,25 @@ public static class NexusMobileControls
             }
         }
 
-        DrawDisc(stickCenter, stickDiameter, new Color(0.025f, 0.055f, 0.07f, 0.40f));
-        DrawDisc(stickCenter, stickDiameter * 0.82f, new Color(0.28f, 0.48f, 0.50f, 0.20f));
-        DrawDisc(stickKnob, stickDiameter * 0.43f, new Color(0.20f, 0.88f, 0.81f, 0.82f));
+        // Joystick with a dark disc, yellow ring and lighter knob.
+        DrawRing(stickCenter, stickDiameter, new Color(0.02f, 0.02f, 0.02f, 0.48f));
+        DrawRing(stickCenter, stickDiameter * 0.96f, new Color(1f, 0.82f, 0.08f, 0.38f));
+        DrawRing(stickCenter, stickDiameter * 0.90f, new Color(0.02f, 0.02f, 0.02f, 0.44f));
+        DrawRing(stickKnob, stickDiameter * 0.40f, new Color(1f, 0.82f, 0.08f, 0.88f));
 
-        DrawAction(new Vector2(0.885f, 0.45f), 0.145f, "●", "ATIRAR", true);
-        DrawAction(new Vector2(0.895f, 0.125f), 0.085f, "↑", "PULAR", false);
-        DrawAction(new Vector2(0.715f, 0.125f), 0.085f, "↓", "AGACHAR", false);
-        DrawAction(new Vector2(0.895f, 0.875f), 0.080f, "↻", "RECARREGAR", false);
-        DrawAction(new Vector2(0.700f, 0.875f), 0.080f, "◎", "MIRAR", false);
-        DrawAction(new Vector2(0.500f, 0.875f), 0.080f, "⇄", "ARMA", false);
-        DrawAction(new Vector2(0.120f, 0.665f), 0.105f, "G", "TIPO", false);
-        DrawAction(new Vector2(0.280f, 0.665f), 0.105f, "↗", "GRANADA", true);
-        DrawAction(new Vector2(0.615f, 0.665f), 0.090f, "»", "SLIDE", false);
+        // Left action cluster.
+        DrawAction(new Vector2(0.07f, 0.42f), 0.090f, "◆", "GRANADA", false);
+        DrawAction(new Vector2(0.19f, 0.42f), 0.100f, "↑", "PULO", false);
+        DrawAction(new Vector2(0.30f, 0.52f), 0.085f, "↻", "RECARGA", false);
+
+        // Right action cluster: big fire disc plus surrounding controls.
+        DrawRing(new Vector2(0.87f, 0.66f), 0.215f, new Color(0.02f, 0.02f, 0.02f, 0.50f));
+        DrawRing(new Vector2(0.87f, 0.66f), 0.205f, new Color(1f, 0.82f, 0.08f, 0.42f));
+        DrawAction(new Vector2(0.87f, 0.66f), 0.180f, "●", "ATIRAR", true);
+        DrawAction(new Vector2(0.70f, 0.80f), 0.085f, "◎", "MIRAR", false);
+        DrawAction(new Vector2(0.97f, 0.82f), 0.080f, "↓", "AGACHAR", false);
+        DrawAction(new Vector2(0.97f, 0.55f), 0.080f, "⇄", "ARMA", false);
+        DrawAction(new Vector2(0.69f, 0.58f), 0.080f, "»", "SLIDE", false);
+        DrawAction(new Vector2(0.53f, 0.70f), 0.075f, "G", "TIPO", false);
     }
 }
