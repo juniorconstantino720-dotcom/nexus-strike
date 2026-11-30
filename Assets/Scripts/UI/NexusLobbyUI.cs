@@ -14,6 +14,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
     public static NexusLobbyUI Instance { get; private set; }
 
     private NexusAccountService account;
+    private NexusLobbyCharacter character;
     private Behaviour[] pausedBehaviours = new Behaviour[0];
     private Tab tab = Tab.Play;
     private MorePage morePage = MorePage.Menu;
@@ -27,11 +28,13 @@ public sealed class NexusLobbyUI : MonoBehaviour
     private GUIStyle muted;
     private GUIStyle button;
     private GUIStyle selectedButton;
+    private GUIStyle playButton;
     private GUIStyle tiny;
     private static Texture2D panelTexture;
     private static Texture2D backgroundTexture;
     private static Texture2D accentTexture;
     private static Texture2D cardTexture;
+    private static Texture2D playTexture;
     private string notice = "";
     private string serverAddress = "woody-breach.tun.ply.gg";
     private int serverPort = 26482;
@@ -53,6 +56,13 @@ public sealed class NexusLobbyUI : MonoBehaviour
     public void Initialize(Behaviour[] behaviours)
     {
         pausedBehaviours = behaviours ?? new Behaviour[0];
+        character = FindObjectOfType<NexusLobbyCharacter>();
+        if (character == null)
+        {
+            GameObject characterObject = new GameObject("NEXUS_Lobby_Character");
+            character = characterObject.AddComponent<NexusLobbyCharacter>();
+        }
+        character.Show();
         visible = true;
         tab = Tab.Play;
         morePage = MorePage.Menu;
@@ -63,6 +73,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (character != null)
+            character.Hide();
         if (Instance == this)
             Instance = null;
     }
@@ -81,10 +93,11 @@ public sealed class NexusLobbyUI : MonoBehaviour
         if (title != null)
             return;
 
-        if (backgroundTexture == null) backgroundTexture = Texture(new Color(0.012f, 0.024f, 0.032f, 0.96f));
-        if (panelTexture == null) panelTexture = Texture(new Color(0.025f, 0.045f, 0.056f, 0.98f));
+        if (backgroundTexture == null) backgroundTexture = Texture(new Color(0.012f, 0.024f, 0.032f, 0.42f));
+        if (panelTexture == null) panelTexture = Texture(new Color(0.02f, 0.035f, 0.045f, 0.52f));
         if (cardTexture == null) cardTexture = Texture(new Color(0.045f, 0.072f, 0.083f, 0.98f));
         if (accentTexture == null) accentTexture = Texture(NexusVisualTheme.Yellow);
+        if (playTexture == null) playTexture = Texture(new Color(0.16f, 0.74f, 0.34f, 1f));
 
         bool mobile = Application.isMobilePlatform || Screen.width < 900;
         title = new GUIStyle(GUI.skin.label)
@@ -129,6 +142,12 @@ public sealed class NexusLobbyUI : MonoBehaviour
         selectedButton.normal.background = accentTexture;
         selectedButton.hover.background = accentTexture;
         selectedButton.normal.textColor = new Color(0.012f, 0.04f, 0.045f);
+
+        playButton = new GUIStyle(button);
+        playButton.normal.background = playTexture;
+        playButton.hover.background = playTexture;
+        playButton.normal.textColor = Color.white;
+        playButton.hover.textColor = Color.white;
 
         tiny = new GUIStyle(muted)
         {
@@ -202,13 +221,18 @@ public sealed class NexusLobbyUI : MonoBehaviour
         float bodyY = tabsY + tabH + (compactMobile ? 8f : 15f);
         float footerH = compactMobile ? 42f : Mathf.Clamp(h * 0.075f, 52f, 82f);
         Rect body = new Rect(contentX, bodyY, contentW, shell.yMax - footerH - bodyY - 10f);
+        float side = (mobileLayout || compactMobile) ? 0f : Mathf.Clamp(w * 0.15f, 120f, 210f);
+        Rect main = new Rect(body.x + side, body.y, Mathf.Max(240f, body.width - side * 2f), body.height);
+
+        if (side > 0f)
+            DrawLobbySidePanels(body, side);
 
         switch (tab)
         {
-            case Tab.Play: DrawPlay(body); break;
-            case Tab.Arsenal: DrawArsenal(body); break;
-            case Tab.Career: DrawCareer(body); break;
-            case Tab.More: DrawMore(body); break;
+            case Tab.Play: DrawPlay(main); break;
+            case Tab.Arsenal: DrawArsenal(main); break;
+            case Tab.Career: DrawCareer(main); break;
+            case Tab.More: DrawMore(main); break;
         }
 
         if (!string.IsNullOrEmpty(notice))
@@ -225,6 +249,54 @@ public sealed class NexusLobbyUI : MonoBehaviour
     {
         if (GUI.Button(rect, label, tab == target ? selectedButton : button))
             tab = target;
+    }
+
+    private void DrawLobbySidePanels(Rect body, float side)
+    {
+        Color previous = GUI.color;
+
+        Rect rail = new Rect(body.x, body.y, 42f, body.height);
+        GUI.color = new Color(0.02f, 0.03f, 0.04f, 0.68f);
+        GUI.DrawTexture(rail, Texture2D.whiteTexture);
+        GUI.color = previous;
+        string[] icons = { "◈", "◆", "◎", "▣", "♥", "⚙", "▤" };
+        for (int i = 0; i < icons.Length; i++)
+        {
+            Rect icon = new Rect(rail.x + 4f, rail.y + 12f + i * Mathf.Min(52f, rail.height / 9f),
+                rail.width - 8f, Mathf.Min(42f, rail.height / 10f));
+            GUI.Label(icon, icons[i], NexusVisualTheme.Label(16,
+                i == 0 ? NexusVisualTheme.Yellow : NexusVisualTheme.Muted, TextAnchor.MiddleCenter));
+        }
+
+        Rect friends = new Rect(rail.xMax + 6f, body.y + 12f, Mathf.Max(90f, side - 54f),
+            Mathf.Min(190f, body.height * 0.36f));
+        NexusVisualTheme.DrawAngularPanel(friends, NexusVisualTheme.Panel, NexusVisualTheme.PanelLight, 8f);
+        GUI.Label(new Rect(friends.x + 8f, friends.y + 4f, friends.width - 16f, 20f),
+            "AMIGOS  2/12", NexusVisualTheme.Label(12, NexusVisualTheme.Yellow));
+        GUI.Label(new Rect(friends.x + 8f, friends.y + 28f, friends.width - 16f, 20f),
+            "Frost_x7   ONLINE", NexusVisualTheme.Label(11, NexusVisualTheme.Text, TextAnchor.MiddleLeft, false));
+        GUI.Label(new Rect(friends.x + 8f, friends.y + 50f, friends.width - 16f, 20f),
+            "NadiaBR   ONLINE", NexusVisualTheme.Label(11, NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false));
+
+        Rect right = new Rect(body.xMax - side, body.y + 12f, side - 6f, body.height - 12f);
+        Rect eventCard = new Rect(right.x, right.y, right.width, Mathf.Min(94f, right.height * 0.26f));
+        NexusVisualTheme.DrawAngularPanel(eventCard, NexusVisualTheme.Panel, NexusVisualTheme.Yellow, 8f);
+        GUI.Label(new Rect(eventCard.x + 8f, eventCard.y + 6f, eventCard.width - 16f, 22f),
+            "META-EVENT", NexusVisualTheme.Label(12, NexusVisualTheme.Yellow));
+        GUI.Label(new Rect(eventCard.x + 8f, eventCard.y + 28f, eventCard.width - 16f, 18f),
+            "Operacao em andamento", NexusVisualTheme.Label(10, NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false));
+
+        Rect passCard = new Rect(right.x, eventCard.yMax + 8f, right.width,
+            Mathf.Min(120f, right.height * 0.30f));
+        NexusVisualTheme.DrawAngularPanel(passCard, NexusVisualTheme.Panel, NexusVisualTheme.DeepYellow, 8f);
+        GUI.Label(new Rect(passCard.x + 8f, passCard.y + 6f, passCard.width - 16f, 22f),
+            "BATTLE PASS", NexusVisualTheme.Label(12, NexusVisualTheme.Yellow));
+        GUI.Label(new Rect(passCard.x + 8f, passCard.y + 28f, passCard.width - 16f, 36f),
+            "TEMPORADA 01", NexusVisualTheme.Label(18, NexusVisualTheme.Text));
+
+        Rect play = new Rect(right.x + 8f, right.yMax - 64f, right.width - 16f, 52f);
+        if (GUI.Button(play, "PLAY", playButton))
+            StartMatch();
     }
 
     private void DrawPlay(Rect body)
@@ -635,6 +707,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
     private void StartMatch()
     {
         Time.timeScale = 1f;
+        if (character != null)
+            character.Hide();
 
         // Release only gameplay systems that the account gate paused. Development-only
         // test overlays and the old round harness remain disabled.
@@ -761,6 +835,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
         if (spawner != null)
             spawner.EndMatch();
 
+        if (character != null)
+            character.Show();
         PauseGameplay();
         tab = Tab.Play;
         notice = "Voce voltou ao lobby.";
