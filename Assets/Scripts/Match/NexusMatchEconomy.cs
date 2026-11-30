@@ -1,0 +1,100 @@
+using System;
+using UnityEngine;
+
+[DisallowMultipleComponent]
+public sealed class NexusMatchEconomy : MonoBehaviour
+{
+    public static NexusMatchEconomy Instance { get; private set; }
+
+    [SerializeField] private int startingCredits = 800;
+    [SerializeField] private int creditsPerKill = 300;
+    [SerializeField] private int armorCost = 650;
+    [SerializeField] private int ammoCost = 250;
+    [SerializeField] private int fragCost = 300;
+    [SerializeField] private int flashCost = 200;
+    [SerializeField] private int smokeCost = 300;
+
+    private int credits;
+
+    public int Credits => credits;
+    public event Action<int> CreditsChanged;
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(this);
+            return;
+        }
+
+        Instance = this;
+        credits = startingCredits;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    public void ResetForMatch()
+    {
+        credits = startingCredits;
+        CreditsChanged?.Invoke(credits);
+    }
+
+    public void AddCredits(int amount)
+    {
+        if (amount <= 0) return;
+        credits = Mathf.Min(99999, credits + amount);
+        CreditsChanged?.Invoke(credits);
+    }
+
+    public bool TrySpend(int amount)
+    {
+        if (amount <= 0 || credits < amount) return false;
+        credits -= amount;
+        CreditsChanged?.Invoke(credits);
+        return true;
+    }
+
+    public void RewardKill()
+    {
+        AddCredits(creditsPerKill);
+    }
+
+    public void AwardMatchResult(bool won)
+    {
+        AddCredits(won ? 3250 : 1400);
+    }
+
+    public bool PurchaseArmor()
+    {
+        NexusPlayerHealth health = FindAnyObjectByType<NexusPlayerHealth>();
+        if (health == null || health.CurrentArmor >= health.MaxArmor || !TrySpend(armorCost))
+            return false;
+
+        health.AddArmor(health.MaxArmor);
+        return true;
+    }
+
+    public bool PurchaseAmmo()
+    {
+        FPSWeapon weapon = FindAnyObjectByType<FPSWeapon>();
+        if (weapon == null || !weapon.enabled || weapon.reserveAmmo >= 180 || !TrySpend(ammoCost))
+            return false;
+
+        weapon.reserveAmmo = Mathf.Min(180, weapon.reserveAmmo + weapon.magazineSize * 2);
+        return true;
+    }
+
+    public bool PurchaseGrenade(NexusGrenadeType type)
+    {
+        NexusGrenadeSystem grenades = FindAnyObjectByType<NexusGrenadeSystem>();
+        if (grenades == null) return false;
+
+        int cost = type == NexusGrenadeType.Frag ? fragCost :
+            type == NexusGrenadeType.Flash ? flashCost : smokeCost;
+        if (!TrySpend(cost)) return false;
+        return grenades.AddGrenade(type, 1);
+    }
+}

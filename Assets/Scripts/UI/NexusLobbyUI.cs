@@ -33,8 +33,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
     private static Texture2D accentTexture;
     private static Texture2D cardTexture;
     private string notice = "";
-    private string serverAddress = "127.0.0.1";
-    private int serverPort = 7777;
+    private string serverAddress = "woody-breach.tun.ply.gg";
+    private int serverPort = 26482;
 
     public bool IsVisible => visible;
 
@@ -45,8 +45,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
         NexusAccountProgression.Bind(account != null ? account.UserID : null);
         desktopSensitivity = PlayerPrefs.GetFloat("NEXUS_MOUSE_SENS", 0.08f);
         touchSensitivity = PlayerPrefs.GetFloat("NEXUS_TOUCH_SENS", 0.11f);
-        serverAddress = PlayerPrefs.GetString("NEXUS_SERVER_ADDR", "127.0.0.1");
-        serverPort = PlayerPrefs.GetInt("NEXUS_SERVER_PORT", 7777);
+        serverAddress = PlayerPrefs.GetString("NEXUS_SERVER_ADDR", "woody-breach.tun.ply.gg");
+        serverPort = PlayerPrefs.GetInt("NEXUS_SERVER_PORT", 26482);
         NexusMobileControls.SetLookSensitivity(touchSensitivity);
     }
 

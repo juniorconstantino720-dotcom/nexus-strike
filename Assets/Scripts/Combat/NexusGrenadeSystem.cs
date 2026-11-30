@@ -1,0 +1,296 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+[DisallowMultipleComponent]
+public sealed class NexusGrenadeSystem : MonoBehaviour
+{
+    public static NexusGrenadeSystem Instance { get; private set; }
+
+    [SerializeField] private Camera aimCamera;
+    [SerializeField] private int fragCount = 1;
+    [SerializeField] private int flashCount = 1;
+    [SerializeField] private int smokeCount = 1;
+    [SerializeField] private float throwForce = 7.5f;
+
+    private NexusGrenadeType selectedType = NexusGrenadeType.Frag;
+
+    public NexusGrenadeType SelectedType => selectedType;
+    public int SelectedCount => GetCount(selectedType);
+    public string SelectedLabel => selectedType.ToString().ToUpperInvariant();
+
+    private void Awake()
+    {
+        Instance = this;
+        if (aimCamera == null)
+        {
+            FPSWeapon weapon = GetComponentInChildren<FPSWeapon>();
+            if (weapon != null) aimCamera = weapon.aimCamera;
+        }
+        if (aimCamera == null) aimCamera = GetComponentInChildren<Camera>();
+        if (aimCamera == null) aimCamera = Camera.main;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    private void Update()
+    {
+        NexusDeathmatchManager deathmatch = NexusDeathmatchManager.Instance;
+        NexusSquadMatchController squad = FindAnyObjectByType<NexusSquadMatchController>();
+        if ((deathmatch == null || !deathmatch.IsRunning) && (squad == null || !squad.IsActive))
+            return;
+
+        Keyboard keyboard = Keyboard.current;
+        Touchscreen screen = Touchscreen.current;
+        if (keyboard != null && keyboard.hKey.wasPressedThisFrame)
+            CycleType();
+        if (keyboard != null && keyboard.gKey.wasPressedThisFrame)
+            ThrowSelected();
+        if (NexusMobileControls.CycleGrenadePressed(screen))
+            CycleType();
+        if (NexusMobileControls.ThrowGrenadePressed(screen))
+            ThrowSelected();
+    }
+
+    public int GetCount(NexusGrenadeType type)
+    {
+        switch (type)
+        {
+            case NexusGrenadeType.Frag: return fragCount;
+            case NexusGrenadeType.Flash: return flashCount;
+            default: return smokeCount;
+        }
+    }
+
+    public bool AddGrenade(NexusGrenadeType type, int amount = 1)
+    {
+        if (amount <= 0) return false;
+        switch (type)
+        {
+            case NexusGrenadeType.Frag: fragCount += amount; break;
+            case NexusGrenadeType.Flash: flashCount += amount; break;
+            case NexusGrenadeType.Smoke: smokeCount += amount; break;
+        }
+        return true;
+    }
+
+    public void CycleType()
+    {
+        selectedType = (NexusGrenadeType)(((int)selectedType + 1) % 3);
+        NexusStandoffHUD.ShowBanner(SelectedLabel + "  x" + SelectedCount, 0.7f);
+    }
+
+    public bool ThrowSelected()
+    {
+        if (aimCamera == null || SelectedCount <= 0)
+        {
+            NexusStandoffHUD.ShowBanner("SEM " + SelectedLabel, 0.6f);
+            return false;
+        }
+
+        switch (selectedType)
+        {
+            case NexusGrenadeType.Frag: fragCount--; break;
+            case NexusGrenadeType.Flash: flashCount--; break;
+            case NexusGrenadeType.Smoke: smokeCount--; break;
+        }
+
+        GameObject grenade = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        grenade.name = "NEXUS_" + SelectedLabel + "_Grenade";
+        grenade.transform.position = aimCamera.transform.position + aimCamera.transform.forward * 0.55f;
+        grenade.transform.localScale = Vector3.one * 0.18f;
+
+        Renderer renderer = grenade.GetComponent<Renderer>();
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        if (renderer != null && shader != null)
+        {
+            Material material = new Material(shader);
+            material.color = selectedType == NexusGrenadeType.Frag
+                ? new Color(0.18f, 0.22f, 0.17f)
+                : selectedType == NexusGrenadeType.Flash
+                    ? new Color(0.72f, 0.78f, 0.78f)
+                    : new Color(0.34f, 0.39f, 0.42f);
+            renderer.material = material;
+        }
+
+        Rigidbody body = grenade.AddComponent<Rigidbody>();
+        body.mass = 0.35f;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        body.AddForce(aimCamera.transform.forward * throwForce + Vector3.up * 2.2f, ForceMode.VelocityChange);
+
+        NexusThrownGrenade thrown = grenade.AddComponent<NexusThrownGrenade>();
+        thrown.Configure(selectedType, NexusTeamMember.ResolveTeam(gameObject));
+        NexusNoiseSystem.Emit(transform.position, 8f, transform, "grenade_throw");
+        NexusStandoffHUD.ShowBanner(SelectedLabel + " ARREMESSADA", 0.7f);
+        return true;
+    }
+}
+
+public enum NexusGrenadeType
+{
+    Frag,
+    Flash,
+    Smoke
+}
+
+public sealed class NexusThrownGrenade : MonoBehaviour
+{
+    private NexusGrenadeType type;
+    private int ownerTeam;
+    private bool detonated;
+
+    public void Configure(NexusGrenadeType grenadeType, int team)
+    {
+        type = grenadeType;
+        ownerTeam = team;
+        StartCoroutine(DetonateAfter(type == NexusGrenadeType.Frag ? 2.5f : 1.65f));
+    }
+
+    private IEnumerator DetonateAfter(float fuse)
+    {
+        yield return new WaitForSeconds(fuse);
+        Detonate();
+    }
+
+    private void Detonate()
+    {
+        if (detonated) return;
+        detonated = true;
+
+        Vector3 position = transform.position;
+        switch (type)
+        {
+            case NexusGrenadeType.Frag:
+                Explode(position);
+                NexusStandoffHUD.ShowBanner("FRAG DETONADA", 0.65f);
+                break;
+            case NexusGrenadeType.Flash:
+                Flash(position);
+                NexusStandoffHUD.ShowBanner("FLASH!", 0.65f);
+                break;
+            case NexusGrenadeType.Smoke:
+                CreateSmoke(position);
+                NexusStandoffHUD.ShowBanner("SMOKE ATIVA", 0.65f);
+                break;
+        }
+
+        Destroy(gameObject);
+    }
+
+    private void Explode(Vector3 position)
+    {
+        const float radius = 5.5f;
+        const int maximumDamage = 100;
+        Collider[] hits = Physics.OverlapSphere(position, radius, Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+        HashSet<FPSDamageable> damaged = new HashSet<FPSDamageable>();
+
+        foreach (Collider hit in hits)
+        {
+            FPSDamageable target = hit.GetComponentInParent<FPSDamageable>();
+            if (target == null || target.health <= 0 || !damaged.Add(target))
+                continue;
+
+            int targetTeam = NexusTeamMember.ResolveTeam(target.gameObject);
+            if (ownerTeam >= 0 && targetTeam == ownerTeam)
+                continue;
+
+            float distance = Vector3.Distance(position, target.transform.position);
+            float factor = Mathf.Clamp01(1f - distance / radius);
+            int amount = Mathf.Max(1, Mathf.RoundToInt(maximumDamage * factor));
+            int healthBefore = target.health;
+            target.TakeDamage(amount);
+            if (healthBefore > 0 && target.health <= 0 && ownerTeam == 0)
+            {
+                NexusDeathmatchManager manager = NexusDeathmatchManager.Instance;
+                NexusSquadMatchController squad = FindAnyObjectByType<NexusSquadMatchController>();
+                if (manager != null && manager.IsRunning)
+                    NexusDeathmatchManager.ReportPlayerKill("FRAG", false);
+                else if (squad != null && squad.IsActive)
+                {
+                    NexusMatchEconomy.Instance?.RewardKill();
+                    NexusAccountProgression.AddXP(50);
+                    NexusStandoffHUD.AddKill("VOCE", "INIMIGO", "FRAG", false);
+                }
+            }
+        }
+
+        CreateBurst(position, radius, new Color(1f, 0.43f, 0.12f, 0.75f), 0.28f);
+    }
+
+    private void Flash(Vector3 position)
+    {
+        const float radius = 10f;
+        Collider[] hits = Physics.OverlapSphere(position, radius, Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+
+        foreach (Collider hit in hits)
+        {
+            NexusBotAI bot = hit.GetComponentInParent<NexusBotAI>();
+            if (bot == null) continue;
+
+            int targetTeam = NexusTeamMember.ResolveTeam(bot.gameObject);
+            if (ownerTeam >= 0 && targetTeam == ownerTeam) continue;
+
+            float distance = Vector3.Distance(position, bot.transform.position);
+            float duration = Mathf.Lerp(3.5f, 1.2f, Mathf.Clamp01(distance / radius));
+            bot.ApplyFlash(duration);
+        }
+
+        CreateBurst(position, 3.5f, new Color(0.92f, 0.98f, 1f, 0.9f), 0.18f);
+    }
+
+    private void CreateSmoke(Vector3 position)
+    {
+        GameObject cloud = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        cloud.name = "NEXUS_Smoke_Cloud";
+        cloud.transform.position = position + Vector3.up * 1.6f;
+        cloud.transform.localScale = new Vector3(9f, 4.5f, 9f);
+
+        SphereCollider collider = cloud.GetComponent<SphereCollider>();
+        if (collider != null) collider.isTrigger = true;
+
+        Renderer renderer = cloud.GetComponent<Renderer>();
+        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        if (renderer != null && shader != null)
+        {
+            Material material = new Material(shader);
+            Color tint = new Color(0.56f, 0.63f, 0.66f, 0.30f);
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tint);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", tint);
+            if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
+            if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+            material.renderQueue = 3000;
+            renderer.material = material;
+        }
+
+        Destroy(cloud, 9f);
+    }
+
+    private static void CreateBurst(Vector3 position, float radius, Color color, float lifetime)
+    {
+        GameObject burst = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        burst.name = "NEXUS_Grenade_Burst";
+        burst.transform.position = position;
+        burst.transform.localScale = Vector3.one * 0.25f;
+        Collider collider = burst.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+        Renderer renderer = burst.GetComponent<Renderer>();
+        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null) shader = Shader.Find("Unlit/Color");
+        if (renderer != null && shader != null)
+        {
+            Material material = new Material(shader);
+            material.color = color;
+            renderer.material = material;
+        }
+        burst.transform.localScale = Vector3.one * Mathf.Max(0.25f, radius * 0.45f);
+        Destroy(burst, lifetime);
+    }
+}

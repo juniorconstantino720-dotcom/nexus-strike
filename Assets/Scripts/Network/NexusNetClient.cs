@@ -35,8 +35,8 @@ public sealed class NexusNetClient : MonoBehaviour
     }
 
     [Header("Server")]
-    [SerializeField] private string host = "127.0.0.1";
-    [SerializeField] private int port = 7777;
+    [SerializeField] private string host = "woody-breach.tun.ply.gg";
+    [SerializeField] private int port = 26482;
     [SerializeField] private float sendRate = 0.05f;
     [SerializeField] private float avatarHeight = 1.8f;
 
