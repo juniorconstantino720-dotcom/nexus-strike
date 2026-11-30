@@ -49,6 +49,10 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private NexusBotAI[] cachedBots = new NexusBotAI[0];
     private float botCacheAt;
 
+    private GUIStyle themeTitle;
+    private GUIStyle themeSmall;
+    private GUIStyle themeTiny;
+
     private GUIStyle label;
     private GUIStyle small;
     private GUIStyle bold;
@@ -145,6 +149,13 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         if (label != null)
             return;
 
+        themeTitle = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 42, 14, 24),
+            NexusVisualTheme.Yellow, TextAnchor.MiddleCenter);
+        themeSmall = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 68, 10, 14),
+            NexusVisualTheme.Text, TextAnchor.MiddleLeft, false);
+        themeTiny = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 84, 9, 12),
+            NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false);
+
         label = new GUIStyle(GUI.skin.label)
         {
             fontSize = Mathf.Clamp(Screen.height / 48, 13, 21),
@@ -170,7 +181,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         {
             fontSize = Mathf.Clamp(Screen.height / 22, 25, 44)
         };
-        banner.normal.textColor = new Color(0.32f, 0.96f, 0.85f);
+        banner.normal.textColor = NexusVisualTheme.Yellow;
 
         panelText = new GUIStyle(bold)
         {
@@ -230,14 +241,16 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private void DrawEconomyStatus()
     {
         if (economy == null) return;
-        GUI.Label(new Rect(14f, 55f, 150f, 22f), "CREDITOS  $" + economy.Credits, small);
+        GUI.Label(new Rect(14f, 55f, 170f, 22f), "$ " + economy.Credits, themeSmall);
     }
 
     private void DrawGrenadeStatus()
     {
         if (grenades == null) return;
-        Rect status = new Rect(8f, Screen.height * 0.52f, 150f, 22f);
-        GUI.Label(status, grenades.SelectedLabel + "  x" + grenades.SelectedCount, small);
+        Rect status = new Rect(8f, Screen.height * 0.52f, 170f, 24f);
+        NexusVisualTheme.DrawAngularPanel(status, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 6f);
+        GUI.Label(new Rect(status.x + 6f, status.y, status.width - 12f, status.height),
+            grenades.SelectedLabel + "  x" + grenades.SelectedCount, themeSmall);
     }
 
     private void DrawScoreboard()
@@ -255,25 +268,24 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         rect.height = Mathf.Max(rect.height, Screen.height * 0.11f);
 
         NexusNetClient net = NexusNetClient.Instance;
+        NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 14f);
         if (net != null && net.IsConnected)
         {
             int netSeconds = Mathf.CeilToInt(net.TimeLeft);
             string netTime = (netSeconds / 60).ToString("00") + ":" + (netSeconds % 60).ToString("00");
-            GUI.Box(rect, GUIContent.none);
             GUI.Label(new Rect(rect.x, rect.y, rect.width, rect.height * 0.40f),
-                "ONLINE  " + netTime, bold);
+                "ONLINE  " + netTime, themeTitle);
             GUI.Label(new Rect(rect.x, rect.y + rect.height * 0.38f, rect.width, rect.height * 0.58f),
-                net.Kills + " : " + net.Deaths + "   " + net.RemoteCount + " JOGADORES   " + net.Ping + "ms", small);
+                net.Kills + " : " + net.Deaths + "   " + net.RemoteCount + " JOGADORES   " + net.Ping + "ms", themeSmall);
             return;
         }
 
         if (squadMode != null && squadMode.IsActive)
         {
-            GUI.Box(rect, GUIContent.none);
             GUI.Label(new Rect(rect.x, rect.y + 1f, rect.width, rect.height * 0.42f),
-                "SQUAD VS BOTS", bold);
+                "SQUAD VS BOTS", themeTitle);
             GUI.Label(new Rect(rect.x, rect.y + rect.height * 0.43f, rect.width, rect.height * 0.52f),
-                (squadMode.AliveAllies + 1) + " ALIADOS  /  " + squadMode.AliveEnemies + " INIMIGOS", small);
+                (squadMode.AliveAllies + 1) + " ALIADOS  /  " + squadMode.AliveEnemies + " INIMIGOS", themeSmall);
             return;
         }
 
@@ -282,10 +294,9 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
         int seconds = Mathf.CeilToInt(match.TimeLeft);
         string time = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
-        GUI.Box(rect, GUIContent.none);
-        GUI.Label(new Rect(rect.x, rect.y, rect.width, rect.height * 0.48f), time, bold);
+        GUI.Label(new Rect(rect.x, rect.y, rect.width, rect.height * 0.48f), time, themeTitle);
         GUI.Label(new Rect(rect.x, rect.y + rect.height * 0.47f, rect.width, rect.height * 0.5f),
-            match.PlayerScore + "  :  " + match.EnemyScore, bold);
+            match.PlayerScore + "  :  " + match.EnemyScore, themeTitle);
     }
 
     private void DrawHealth()
@@ -294,9 +305,9 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             return;
 
         Rect rect = NexusHUDLayout.GetRect("health");
-        GUI.Box(rect, GUIContent.none);
-        GUI.Label(new Rect(rect.x + 6f, rect.y + 1f, rect.width - 12f, rect.height * 0.30f),
-            "VIDA  " + health.CurrentHealth + " / " + health.MaxHealth, small);
+        NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 10f);
+        GUI.Label(new Rect(rect.x + 8f, rect.y + 1f, rect.width - 16f, rect.height * 0.30f),
+            "VIDA  " + health.CurrentHealth + " / " + health.MaxHealth, themeSmall);
 
         Rect healthBar = new Rect(rect.x + 7f, rect.y + rect.height * 0.34f,
             Mathf.Max(1f, rect.width - 14f), Mathf.Max(6f, rect.height * 0.18f));
@@ -309,8 +320,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         GUI.DrawTexture(new Rect(healthBar.x, healthBar.y, healthBar.width * healthRatio, healthBar.height), Texture2D.whiteTexture);
 
         GUI.color = Color.white;
-        GUI.Label(new Rect(rect.x + 6f, rect.y + rect.height * 0.54f, rect.width - 12f, rect.height * 0.22f),
-            "COLETE  " + health.CurrentArmor + " / " + health.MaxArmor, small);
+        GUI.Label(new Rect(rect.x + 8f, rect.y + rect.height * 0.54f, rect.width - 16f, rect.height * 0.22f),
+            "COLETE  " + health.CurrentArmor + " / " + health.MaxArmor, themeSmall);
         Rect armorBar = new Rect(rect.x + 7f, rect.y + rect.height * 0.79f,
             Mathf.Max(1f, rect.width - 14f), Mathf.Max(4f, rect.height * 0.13f));
         GUI.DrawTexture(armorBar, Texture2D.blackTexture);
@@ -326,22 +337,22 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             return;
 
         Rect rect = NexusHUDLayout.GetRect("ammo");
-        GUI.Box(rect, GUIContent.none);
+        NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 10f);
         if (weaponSystem != null && weaponSystem.IsMelee)
         {
-            GUI.Label(new Rect(rect.x + 6f, rect.y + 1f, rect.width - 12f, rect.height * 0.40f), "FACA", small);
+            GUI.Label(new Rect(rect.x + 8f, rect.y + 1f, rect.width - 16f, rect.height * 0.40f), "FACA", themeSmall);
             GUI.Label(new Rect(rect.x + 6f, rect.y + rect.height * 0.36f,
                 rect.width - 12f, rect.height * 0.55f), "ATAQUE CORPO A CORPO", label);
             return;
         }
         string name = weaponSystem != null ? weaponSystem.CurrentName : weapon.displayName;
-        GUI.Label(new Rect(rect.x + 6f, rect.y + 1f, rect.width - 12f, rect.height * 0.40f),
-            name, small);
+        GUI.Label(new Rect(rect.x + 8f, rect.y + 1f, rect.width - 16f, rect.height * 0.40f),
+            name, themeSmall);
         string ammoText = weapon.ammo + "  /  " + weapon.reserveAmmo;
         if (weapon.IsReloading)
             ammoText += "   RECARREGANDO";
-        GUI.Label(new Rect(rect.x + 6f, rect.y + rect.height * 0.36f,
-            rect.width - 12f, rect.height * 0.55f), ammoText, label);
+        GUI.Label(new Rect(rect.x + 8f, rect.y + rect.height * 0.36f,
+            rect.width - 16f, rect.height * 0.55f), ammoText, themeTitle);
     }
 
     private void DrawCrosshair()
@@ -413,10 +424,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             return;
 
         Color old = GUI.color;
-        GUI.color = new Color(0.02f, 0.06f, 0.08f, 0.72f);
-        GUI.DrawTexture(rect, Texture2D.whiteTexture);
-        GUI.color = new Color(0.25f, 0.95f, 0.82f, 0.55f);
-        GUI.Box(rect, GUIContent.none);
+        NexusVisualTheme.DrawAngularPanel(rect, new Color(0.02f, 0.06f, 0.08f, 0.80f),
+            NexusVisualTheme.Yellow, 8f);
 
         float radius = 38f;
         Vector2 center = rect.center;

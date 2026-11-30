@@ -84,7 +84,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
         if (backgroundTexture == null) backgroundTexture = Texture(new Color(0.012f, 0.024f, 0.032f, 0.96f));
         if (panelTexture == null) panelTexture = Texture(new Color(0.025f, 0.045f, 0.056f, 0.98f));
         if (cardTexture == null) cardTexture = Texture(new Color(0.045f, 0.072f, 0.083f, 0.98f));
-        if (accentTexture == null) accentTexture = Texture(new Color(0.08f, 0.72f, 0.68f, 1f));
+        if (accentTexture == null) accentTexture = Texture(NexusVisualTheme.Yellow);
 
         bool mobile = Application.isMobilePlatform || Screen.width < 900;
         title = new GUIStyle(GUI.skin.label)
@@ -176,11 +176,28 @@ public sealed class NexusLobbyUI : MonoBehaviour
         float tabsY = shell.y + headerH + (compactMobile ? 2f : 8f);
         float tabH = compactMobile ? 34f : (mobileLayout ? Mathf.Clamp(h * 0.052f, 40f, 50f) : Mathf.Clamp(h * 0.052f, 38f, 58f));
         float tabGap = 6f;
-        float tabW = (contentW - tabGap * 3f) / 4f;
+        float tabW = (contentW - tabGap * 5f) / 6f;
         DrawTab(new Rect(contentX, tabsY, tabW, tabH), "JOGAR", Tab.Play);
-        DrawTab(new Rect(contentX + (tabW + tabGap), tabsY, tabW, tabH), "ARSENAL", Tab.Arsenal);
-        DrawTab(new Rect(contentX + (tabW + tabGap) * 2f, tabsY, tabW, tabH), "CARREIRA", Tab.Career);
-        DrawTab(new Rect(contentX + (tabW + tabGap) * 3f, tabsY, tabW, tabH), "MAIS", Tab.More);
+        if (GUI.Button(new Rect(contentX + (tabW + tabGap), tabsY, tabW, tabH),
+            "AGENTES", button))
+        {
+            tab = Tab.More;
+            morePage = MorePage.Profile;
+        }
+        DrawTab(new Rect(contentX + (tabW + tabGap) * 2f, tabsY, tabW, tabH), "ARMAS", Tab.Arsenal);
+        DrawTab(new Rect(contentX + (tabW + tabGap) * 3f, tabsY, tabW, tabH), "CARREIRA", Tab.Career);
+        if (GUI.Button(new Rect(contentX + (tabW + tabGap) * 4f, tabsY, tabW, tabH),
+            "LOJA", button))
+        {
+            tab = Tab.More;
+            morePage = MorePage.Store;
+        }
+        if (GUI.Button(new Rect(contentX + (tabW + tabGap) * 5f, tabsY, tabW, tabH),
+            "PASSE", button))
+        {
+            tab = Tab.More;
+            morePage = MorePage.Pass;
+        }
 
         float bodyY = tabsY + tabH + (compactMobile ? 8f : 15f);
         float footerH = compactMobile ? 42f : Mathf.Clamp(h * 0.075f, 52f, 82f);
@@ -245,13 +262,20 @@ public sealed class NexusLobbyUI : MonoBehaviour
             GUI.Label(new Rect(body.x, infoY + (compact ? 30f : 40f), body.width, 20f),
                 "IP DO SERVIDOR  /  PORTA   (iPhone e PC no mesmo Wi-Fi)", muted);
         }
-        else if (!compact)
+        float startH = compact ? 42f : Mathf.Clamp(body.height * 0.105f, 54f, 78f);
+        float opY = cardY + cardH + (compact ? 4f : 8f);
+        float opH = Mathf.Max(30f, Mathf.Min(compact ? 54f : 96f,
+            body.yMax - startH - 10f - opY));
+        if (opH > 28f)
+            DrawOperatorStrip(new Rect(body.x, opY, body.width, opH), compact);
+
+        if (!compact && mode != MatchMode.Online)
         {
-            GUI.Label(new Rect(body.x, infoY, body.width, 44f),
-                "JOGADOR  " + account.Username + "     /     " + playerIdText(), text);
+            GUI.Label(new Rect(body.x, opY + opH + 1f, body.width, 20f),
+                "JOGADOR  " + account.Username + "   /   " + playerIdText() +
+                "      AMIGOS  2/12 ONLINE", muted);
         }
 
-        float startH = compact ? 42f : Mathf.Clamp(body.height * 0.105f, 54f, 78f);
         Rect start = new Rect(body.x, body.yMax - startH - (compact ? 2f : 12f), body.width, startH);
         if (GUI.Button(start, "INICIAR PARTIDA", selectedButton))
             StartMatch();
@@ -259,10 +283,9 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
     private void DrawModeCard(Rect rect, string heading, string description, bool selected, MatchMode selectedMode, bool compact)
     {
-        Color old = GUI.color;
-        GUI.color = selected ? new Color(0.06f, 0.32f, 0.32f, 1f) : Color.white;
-        GUI.DrawTexture(rect, cardTexture);
-        GUI.color = old;
+        NexusVisualTheme.DrawAngularPanel(rect,
+            selected ? new Color(0.14f, 0.12f, 0.05f, 0.96f) : NexusVisualTheme.Panel,
+            selected ? NexusVisualTheme.Yellow : NexusVisualTheme.PanelLight, 10f);
 
         float buttonH = compact ? 28f : 34f;
         float buttonY = rect.yMax - buttonH - (compact ? 6f : 11f);
@@ -276,6 +299,24 @@ public sealed class NexusLobbyUI : MonoBehaviour
         if (GUI.Button(new Rect(rect.x + 10f, buttonY, rect.width - 20f, buttonH),
             selected ? "SELECIONADO" : "SELECIONAR", selected ? selectedButton : button))
             mode = selectedMode;
+    }
+
+    private void DrawOperatorStrip(Rect rect, bool compact)
+    {
+        string[] names = { "NEXUS-01", "NEXUS-02", "NEXUS-03" };
+        string[] roles = { "RECRUTA", "SOLCADO", "ELITE" };
+        Color[] accents = { NexusVisualTheme.Yellow, new Color(0.35f, 0.85f, 0.75f, 1f), NexusVisualTheme.Red };
+        float gap = 6f;
+        float cardW = (rect.width - gap * 2f) / 3f;
+        for (int i = 0; i < 3; i++)
+        {
+            Rect card = new Rect(rect.x + i * (cardW + gap), rect.y, cardW, rect.height);
+            NexusVisualTheme.DrawAngularPanel(card, NexusVisualTheme.PanelLight, accents[i], 8f);
+            GUI.Label(new Rect(card.x + 6f, card.y + 2f, card.width - 12f, card.height * 0.42f),
+                names[i], NexusVisualTheme.Label(compact ? 11 : 15, NexusVisualTheme.Yellow, TextAnchor.MiddleCenter));
+            GUI.Label(new Rect(card.x + 6f, card.y + card.height * 0.42f, card.width - 12f, card.height * 0.40f),
+                roles[i], NexusVisualTheme.Label(compact ? 9 : 12, NexusVisualTheme.Muted, TextAnchor.MiddleCenter, false));
+        }
     }
 
     private static int EditorIntField(Rect rect, int value)

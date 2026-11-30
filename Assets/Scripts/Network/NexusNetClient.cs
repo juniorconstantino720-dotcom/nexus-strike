@@ -392,7 +392,7 @@ public sealed class NexusNetClient : MonoBehaviour
                 if (shader != null)
                 {
                     Material material = new Material(shader);
-                    material.color = new Color(0.15f, 0.55f, 0.62f);
+                    material.color = NexusVisualTheme.Yellow;
                     renderer.material = material;
                 }
             }
