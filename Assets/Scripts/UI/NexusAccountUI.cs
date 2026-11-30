@@ -230,14 +230,27 @@ public sealed class NexusAccountUI : MonoBehaviour
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Mathf.Max(4f, Screen.height * 0.012f)), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(0f, Screen.height - Mathf.Max(4f, Screen.height * 0.012f),
             Screen.width, Mathf.Max(4f, Screen.height * 0.012f)), Texture2D.whiteTexture);
+        GUI.color = new Color(1f, 1f, 1f, 0.07f);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width * 0.24f, Screen.height), NexusVisualTheme.Stripe);
         GUI.color = Color.white;
 
+        GUIStyle watermark = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = Mathf.RoundToInt(Screen.height * 0.30f),
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleRight
+        };
+        watermark.normal.textColor = new Color(0f, 0f, 0f, 0.16f);
+        GUI.Label(new Rect(0f, Screen.height * 0.22f, Screen.width * 0.94f, Screen.height * 0.40f),
+            "NEXUS", watermark);
+
         bool mobile = Application.isMobilePlatform || Screen.width < 900;
-        float pad = mobile ? 12f : 26f;
-        Rect card = new Rect(pad, pad + 6f, Screen.width - pad * 2f, Screen.height - pad * 2f - 12f);
+        float cardW = Mathf.Min(mobile ? Screen.width * 0.86f : Screen.width * 0.48f, 560f);
+        float cardH = Mathf.Min(Screen.height * (mobile ? 0.86f : 0.82f), 600f);
+        Rect card = new Rect((Screen.width - cardW) * 0.5f, (Screen.height - cardH) * 0.5f, cardW, cardH);
         NexusVisualTheme.DrawAngularPanel(card, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 18f);
 
-        float inset = mobile ? Mathf.Clamp(card.width * 0.045f, 14f, 30f) : 36f;
+        float inset = mobile ? Mathf.Clamp(card.width * 0.06f, 14f, 30f) : 30f;
         Rect content = new Rect(card.x + inset, card.y + 10f, card.width - inset * 2f, card.height - 24f);
         GUILayout.BeginArea(content);
         GUILayout.BeginVertical();
@@ -246,6 +259,7 @@ public sealed class NexusAccountUI : MonoBehaviour
             GUILayout.Height(mobile ? Mathf.Clamp(Screen.height * 0.10f, 34f, 52f) : Mathf.Clamp(Screen.height * 0.08f, 28f, 40f)));
         GUILayout.Label("OPERACOES TATICAS  /  IDENTIFICACAO", taglineStyle, GUILayout.Height(18f));
         GUILayout.Space(4f);
+        GUILayout.FlexibleSpace();
 
         if (account.IsCheckingSession)
         {
