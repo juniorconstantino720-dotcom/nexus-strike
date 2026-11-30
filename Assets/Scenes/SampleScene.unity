@@ -4785,6 +4785,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FPSPlayerController
   walkSpeed: 5
   sprintSpeed: 8
+  silentWalkSpeed: 3.6
   crouchSpeed: 2.2
   jumpHeight: 1.2
   gravity: -20
@@ -4797,6 +4798,13 @@ MonoBehaviour:
   aimTransitionSpeed: 14
   crouchHeightMultiplier: 0.62
   crouchCameraDrop: 0.38
+  bunnyHop: 1
+  airControl: 0.55
+  coyoteTime: 0.12
+  jumpBufferTime: 0.12
+  slideSpeed: 10.5
+  slideDuration: 0.55
+  slideCooldown: 1.1
 --- !u!143 &139693547
 CharacterController:
   m_ObjectHideFlags: 0
@@ -4891,9 +4899,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NexusPlayerNoiseEmitter
   walkRadius: 10
   sprintRadius: 24
+  silentWalkRadius: 4.5
   crouchRadius: 3
   walkInterval: 0.48
   sprintInterval: 0.3
+  silentWalkInterval: 0.62
   crouchInterval: 0.72
 --- !u!114 &139693553
 MonoBehaviour:
@@ -4921,6 +4931,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NexusPlayerHealth
   maxHealth: 100
+  maxArmor: 100
+  armorAbsorption: 0.65
   respawnDelay: 4
   spawnProtectionDuration: 2
 --- !u!136 &139693555
@@ -6049,6 +6061,7 @@ MonoBehaviour:
   aimCamera: {fileID: 176094238}
   magazineSize: 30
   ammo: 30
+  reserveAmmo: 90
   damage: 34
   fireRate: 0.12
   range: 100
@@ -6056,6 +6069,7 @@ MonoBehaviour:
   reloadDuration: 1.45
   hipSpread: 0.22
   aimSpread: 0.045
+  movingSpread: 0.18
   recoilPitch: 1.15
   recoilYaw: 0.28
 --- !u!1 &166068773

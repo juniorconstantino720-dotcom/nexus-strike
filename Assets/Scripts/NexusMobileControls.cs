@@ -144,12 +144,12 @@ public static class NexusMobileControls
         GUI.color = previous;
     }
 
-    private static void DrawAction(Vector2 center, float diameter, string symbol, string caption, bool primary)
+    private static void DrawAction(Vector2 center, float diameter, string symbol, string caption, bool primary, bool pressed = false)
     {
         DrawDisc(center, diameter, primary
-            ? new Color(1f, 0.82f, 0.08f, 0.40f)
-            : new Color(0.02f, 0.02f, 0.02f, 0.52f));
-        DrawRing(center, diameter * 0.98f, new Color(1f, 0.82f, 0.08f, 0.30f));
+            ? new Color(1f, 0.82f, 0.08f, pressed ? 0.82f : 0.40f)
+            : new Color(0.02f, 0.02f, 0.02f, pressed ? 0.70f : 0.52f));
+        DrawRing(center, diameter * 0.98f, new Color(1f, 0.82f, 0.08f, pressed ? 0.62f : 0.30f));
 
         GUIStyle symbolStyle = new GUIStyle(GUI.skin.label)
         {
@@ -217,18 +217,18 @@ public static class NexusMobileControls
         DrawRing(stickKnob, stickDiameter * 0.40f, new Color(1f, 0.82f, 0.08f, 0.88f));
 
         // Left action cluster.
-        DrawAction(new Vector2(0.07f, 0.42f), 0.090f, "◆", "GRANADA", false);
-        DrawAction(new Vector2(0.19f, 0.42f), 0.100f, "↑", "PULO", false);
-        DrawAction(new Vector2(0.30f, 0.52f), 0.085f, "↻", "RECARGA", false);
+        DrawAction(new Vector2(0.07f, 0.42f), 0.090f, "◆", "GRANADA", false, CycleGrenadePressed(screen));
+        DrawAction(new Vector2(0.19f, 0.42f), 0.100f, "↑", "PULO", false, JumpPressed(screen));
+        DrawAction(new Vector2(0.30f, 0.52f), 0.085f, "↻", "RECARGA", false, ReloadPressed(screen));
 
         // Right action cluster: big fire disc plus surrounding controls.
         DrawRing(new Vector2(0.87f, 0.66f), 0.215f, new Color(0.02f, 0.02f, 0.02f, 0.50f));
         DrawRing(new Vector2(0.87f, 0.66f), 0.205f, new Color(1f, 0.82f, 0.08f, 0.42f));
-        DrawAction(new Vector2(0.87f, 0.66f), 0.180f, "●", "ATIRAR", true);
-        DrawAction(new Vector2(0.70f, 0.80f), 0.085f, "◎", "MIRAR", false);
-        DrawAction(new Vector2(0.97f, 0.82f), 0.080f, "↓", "AGACHAR", false);
-        DrawAction(new Vector2(0.97f, 0.55f), 0.080f, "⇄", "ARMA", false);
-        DrawAction(new Vector2(0.69f, 0.58f), 0.080f, "»", "SLIDE", false);
-        DrawAction(new Vector2(0.53f, 0.70f), 0.075f, "G", "TIPO", false);
+        DrawAction(new Vector2(0.87f, 0.66f), 0.180f, "●", "ATIRAR", true, FireHeld(screen));
+        DrawAction(new Vector2(0.70f, 0.80f), 0.085f, "◎", "MIRAR", false, AimHeld(screen));
+        DrawAction(new Vector2(0.97f, 0.82f), 0.080f, "↓", "AGACHAR", false, CrouchPressed(screen));
+        DrawAction(new Vector2(0.97f, 0.55f), 0.080f, "⇄", "ARMA", false, SwitchWeaponPressed(screen));
+        DrawAction(new Vector2(0.69f, 0.58f), 0.080f, "»", "SLIDE", false, SlidePressed(screen));
+        DrawAction(new Vector2(0.53f, 0.70f), 0.075f, "G", "TIPO", false, CycleGrenadePressed(screen));
     }
 }
