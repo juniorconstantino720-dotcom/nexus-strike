@@ -7,6 +7,7 @@ public class FPSPlayerController : MonoBehaviour
     [Header("Movement")]
     public float walkSpeed = 5f;
     public float sprintSpeed = 8f;
+    public float silentWalkSpeed = 3.6f;
     public float crouchSpeed = 2.2f;
     public float jumpHeight = 1.2f;
     public float gravity = -20f;
@@ -24,6 +25,15 @@ public class FPSPlayerController : MonoBehaviour
     [SerializeField] private float crouchHeightMultiplier = 0.62f;
     [SerializeField] private float crouchCameraDrop = 0.38f;
 
+    [Header("Advanced Movement")]
+    [SerializeField] private bool bunnyHop = true;
+    [SerializeField] private float airControl = 0.55f;
+    [SerializeField] private float coyoteTime = 0.12f;
+    [SerializeField] private float jumpBufferTime = 0.12f;
+    [SerializeField] private float slideSpeed = 10.5f;
+    [SerializeField] private float slideDuration = 0.55f;
+    [SerializeField] private float slideCooldown = 1.1f;
+
     private CharacterController controller;
     private Camera viewCamera;
     private float verticalVelocity;
@@ -38,10 +48,19 @@ public class FPSPlayerController : MonoBehaviour
     private bool crouching;
     private bool aiming;
     private bool sprinting;
+    private bool silentWalking;
+    private bool sliding;
+    private float lastGroundedAt;
+    private float lastJumpPressedAt;
+    private float slideUntil;
+    private float nextSlideAt;
+    private Vector3 slideDirection;
 
-    public bool IsCrouching => crouching;
+    public bool IsCrouching => crouching || sliding;
     public bool IsAiming => aiming;
-    public bool IsSprinting => sprinting;
+    public bool IsSprinting => sprinting || sliding;
+    public bool IsSilentWalking => silentWalking && !sliding;
+    public bool IsSliding => sliding;
     public bool IsMoving => planarVelocity.sqrMagnitude > 0.04f;
 
     private void Awake()
@@ -91,8 +110,9 @@ public class FPSPlayerController : MonoBehaviour
             Cursor.visible = false;
         }
 
-        if ((keyboard != null && (keyboard.leftCtrlKey.wasPressedThisFrame || keyboard.cKey.wasPressedThisFrame)) ||
-            NexusMobileControls.CrouchPressed(screen))
+        bool crouchToggle = (keyboard != null && (keyboard.leftCtrlKey.wasPressedThisFrame || keyboard.cKey.wasPressedThisFrame)) ||
+                            NexusMobileControls.CrouchPressed(screen);
+        if (crouchToggle && !sliding)
             crouching = !crouching;
 
         aiming = (mouse != null && mouse.rightButton.isPressed) ||
@@ -112,7 +132,7 @@ public class FPSPlayerController : MonoBehaviour
         {
             playerCamera.localRotation = Quaternion.Euler(pitch - recoilPitch, 0f, 0f);
             Vector3 cameraPosition = cameraStartLocalPosition;
-            if (crouching)
+            if (crouching || sliding)
                 cameraPosition.y -= crouchCameraDrop;
             playerCamera.localPosition = Vector3.Lerp(
                 playerCamera.localPosition, cameraPosition, 14f * Time.deltaTime);
@@ -138,24 +158,59 @@ public class FPSPlayerController : MonoBehaviour
             moveInput += NexusMobileControls.ReadMove(screen);
         moveInput = Vector2.ClampMagnitude(moveInput, 1f);
 
-        sprinting = !crouching && moveInput.y > 0.15f &&
-                    ((keyboard != null && keyboard.leftShiftKey.isPressed) ||
-                     (pad != null && pad.leftStickButton.isPressed));
+        // Keyboard Shift stays the quiet-walk modifier; slide uses Alt / gamepad stick.
+        silentWalking = !crouching && !sliding && moveInput.sqrMagnitude > 0.01f &&
+                        keyboard != null && keyboard.leftShiftKey.isPressed;
+        sprinting = !crouching && !sliding && moveInput.y > 0.15f &&
+                    pad != null && pad.leftStickButton.isPressed;
 
-        float speed = crouching ? crouchSpeed : (sprinting ? sprintSpeed : walkSpeed);
-        Vector3 desiredVelocity = (transform.right * moveInput.x + transform.forward * moveInput.y) * speed;
-        planarVelocity = Vector3.MoveTowards(planarVelocity, desiredVelocity, acceleration * Time.deltaTime);
-        if (moveInput.sqrMagnitude < 0.001f)
+        bool slidePressed = (keyboard != null && keyboard.leftAltKey.wasPressedThisFrame) ||
+                            (pad != null && pad.rightStickButton.wasPressedThisFrame);
+        if (slidePressed && !sliding && controller.isGrounded && Time.time >= nextSlideAt &&
+            planarVelocity.sqrMagnitude > 1f)
+        {
+            sliding = true;
+            slideUntil = Time.time + slideDuration;
+            nextSlideAt = Time.time + slideCooldown;
+            slideDirection = planarVelocity.normalized;
+            if (slideDirection.sqrMagnitude < 0.01f)
+                slideDirection = transform.forward;
+        }
+        if (sliding && (Time.time >= slideUntil || !controller.isGrounded))
+            sliding = false;
+
+        float speed = sliding ? slideSpeed : crouching ? crouchSpeed :
+            (silentWalking ? silentWalkSpeed : (sprinting ? sprintSpeed : walkSpeed));
+        Vector3 desiredVelocity = sliding
+            ? slideDirection * speed
+            : (transform.right * moveInput.x + transform.forward * moveInput.y) * speed;
+        float control = controller.isGrounded ? acceleration : acceleration * airControl;
+        planarVelocity = Vector3.MoveTowards(planarVelocity, desiredVelocity, control * Time.deltaTime);
+        if (sliding)
+            planarVelocity = Vector3.MoveTowards(planarVelocity, slideDirection * speed, 5f * Time.deltaTime);
+        else if (moveInput.sqrMagnitude < 0.001f)
             planarVelocity = Vector3.MoveTowards(planarVelocity, Vector3.zero, acceleration * 1.35f * Time.deltaTime);
 
-        bool jump = (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) ||
-                    (pad != null && pad.buttonSouth.wasPressedThisFrame) ||
-                    NexusMobileControls.JumpPressed(screen);
+        bool jumpPressed = (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) ||
+                           (pad != null && pad.buttonSouth.wasPressedThisFrame) ||
+                           NexusMobileControls.JumpPressed(screen);
+        bool jumpHeld = (keyboard != null && keyboard.spaceKey.isPressed) ||
+                        (pad != null && pad.buttonSouth.isPressed);
+        if (jumpPressed)
+            lastJumpPressedAt = Time.time;
+        if (controller.isGrounded)
+            lastGroundedAt = Time.time;
 
         if (controller.isGrounded && verticalVelocity < 0f)
             verticalVelocity = -2f;
-        if (controller.isGrounded && jump && !crouching)
+        bool bufferedJump = Time.time - lastJumpPressedAt <= jumpBufferTime;
+        bool canJump = Time.time - lastGroundedAt <= coyoteTime && !sliding && !crouching;
+        if (canJump && bufferedJump && (bunnyHop ? jumpHeld : jumpPressed))
+        {
             verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            lastJumpPressedAt = -100f;
+            lastGroundedAt = -100f;
+        }
 
         verticalVelocity += gravity * Time.deltaTime;
         controller.Move((planarVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);

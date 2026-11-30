@@ -42,7 +42,8 @@ public static class NexusHUDLayout
         new Item("killfeed", "FEED DE ELIMINACOES", new Rect(0.72f, 0.135f, 0.26f, 0.19f)),
         new Item("health", "VIDA", new Rect(0.025f, 0.835f, 0.27f, 0.12f)),
         new Item("ammo", "ARMA / MUNICAO", new Rect(0.71f, 0.835f, 0.265f, 0.12f)),
-        new Item("crosshair", "MIRA", new Rect(0.46f, 0.465f, 0.08f, 0.07f))
+        new Item("crosshair", "MIRA", new Rect(0.46f, 0.465f, 0.08f, 0.07f)),
+        new Item("minimap", "MINIMAPA", new Rect(0.025f, 0.025f, 0.19f, 0.22f))
     };
 
     private static LayoutData Data

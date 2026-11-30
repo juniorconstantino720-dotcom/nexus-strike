@@ -7,14 +7,16 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class NexusLobbyUI : MonoBehaviour
 {
-    private enum Tab { Play, Profile, Hud, Settings }
-    private enum MatchMode { Deathmatch, Squad }
+    private enum Tab { Play, Arsenal, Career, More }
+    private enum MorePage { Menu, Profile, Hud, Settings, Store, Pass }
+    private enum MatchMode { Deathmatch, Squad, Online }
 
     public static NexusLobbyUI Instance { get; private set; }
 
     private NexusAccountService account;
     private Behaviour[] pausedBehaviours = new Behaviour[0];
     private Tab tab = Tab.Play;
+    private MorePage morePage = MorePage.Menu;
     private MatchMode mode = MatchMode.Deathmatch;
     private bool visible = true;
     private float desktopSensitivity = 0.08f;
@@ -31,6 +33,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
     private static Texture2D accentTexture;
     private static Texture2D cardTexture;
     private string notice = "";
+    private string serverAddress = "127.0.0.1";
+    private int serverPort = 7777;
 
     public bool IsVisible => visible;
 
@@ -38,8 +42,11 @@ public sealed class NexusLobbyUI : MonoBehaviour
     {
         Instance = this;
         account = NexusAccountService.Instance;
+        NexusAccountProgression.Bind(account != null ? account.UserID : null);
         desktopSensitivity = PlayerPrefs.GetFloat("NEXUS_MOUSE_SENS", 0.08f);
         touchSensitivity = PlayerPrefs.GetFloat("NEXUS_TOUCH_SENS", 0.11f);
+        serverAddress = PlayerPrefs.GetString("NEXUS_SERVER_ADDR", "127.0.0.1");
+        serverPort = PlayerPrefs.GetInt("NEXUS_SERVER_PORT", 7777);
         NexusMobileControls.SetLookSensitivity(touchSensitivity);
     }
 
@@ -48,6 +55,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
         pausedBehaviours = behaviours ?? new Behaviour[0];
         visible = true;
         tab = Tab.Play;
+        morePage = MorePage.Menu;
         Time.timeScale = 1f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -78,9 +86,10 @@ public sealed class NexusLobbyUI : MonoBehaviour
         if (cardTexture == null) cardTexture = Texture(new Color(0.045f, 0.072f, 0.083f, 0.98f));
         if (accentTexture == null) accentTexture = Texture(new Color(0.08f, 0.72f, 0.68f, 1f));
 
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
         title = new GUIStyle(GUI.skin.label)
         {
-            fontSize = Mathf.Clamp(Screen.height / 28, 22, 38),
+            fontSize = mobile ? Mathf.Clamp(Screen.height / 24, 24, 36) : Mathf.Clamp(Screen.height / 28, 22, 38),
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft
         };
@@ -88,7 +97,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
         section = new GUIStyle(GUI.skin.label)
         {
-            fontSize = Mathf.Clamp(Screen.height / 42, 16, 23),
+            fontSize = mobile ? Mathf.Clamp(Screen.height / 36, 16, 22) : Mathf.Clamp(Screen.height / 42, 16, 23),
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft
         };
@@ -96,19 +105,19 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
         text = new GUIStyle(GUI.skin.label)
         {
-            fontSize = Mathf.Clamp(Screen.height / 66, 12, 17),
+            fontSize = mobile ? Mathf.Clamp(Screen.height / 54, 13, 16) : Mathf.Clamp(Screen.height / 66, 12, 17),
             wordWrap = true,
             alignment = TextAnchor.MiddleLeft
         };
         text.normal.textColor = new Color(0.82f, 0.89f, 0.90f);
 
         muted = new GUIStyle(text);
-        muted.fontSize = Mathf.Clamp(Screen.height / 78, 10, 14);
+        muted.fontSize = mobile ? Mathf.Clamp(Screen.height / 66, 11, 14) : Mathf.Clamp(Screen.height / 78, 10, 14);
         muted.normal.textColor = new Color(0.53f, 0.67f, 0.70f);
 
         button = new GUIStyle(GUI.skin.button)
         {
-            fontSize = Mathf.Clamp(Screen.height / 62, 12, 18),
+            fontSize = mobile ? Mathf.Clamp(Screen.height / 52, 14, 18) : Mathf.Clamp(Screen.height / 62, 12, 18),
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter,
             wordWrap = true
@@ -136,6 +145,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
         EnsureStyles();
         float w = Screen.width;
         float h = Screen.height;
+        bool mobileLayout = Application.isMobilePlatform || w < 900f;
+        bool compactMobile = mobileLayout && w > h;
 
         GUI.DrawTexture(new Rect(0f, 0f, w, h), backgroundTexture);
         Color previous = GUI.color;
@@ -152,7 +163,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
         float pad = Mathf.Clamp(w * 0.045f, 16f, 34f);
         float contentX = shell.x + pad;
         float contentW = shell.width - pad * 2f;
-        float headerH = Mathf.Max(72f, h * 0.095f);
+        float headerH = compactMobile ? 52f : Mathf.Max(72f, h * 0.095f);
 
         GUI.Label(new Rect(contentX, shell.y + 8f, contentW * 0.72f, headerH * 0.58f), "NEXUS STRIKE", title);
         GUI.Label(new Rect(contentX, shell.y + headerH * 0.59f, contentW * 0.75f, 22f),
@@ -162,25 +173,25 @@ public sealed class NexusLobbyUI : MonoBehaviour
         GUI.Label(new Rect(contentX + contentW * 0.68f, shell.y + 12f, contentW * 0.32f, 34f),
             playerId, tiny);
 
-        float tabsY = shell.y + headerH + 8f;
-        float tabH = Mathf.Clamp(h * 0.052f, 38f, 58f);
+        float tabsY = shell.y + headerH + (compactMobile ? 2f : 8f);
+        float tabH = compactMobile ? 34f : (mobileLayout ? Mathf.Clamp(h * 0.052f, 40f, 50f) : Mathf.Clamp(h * 0.052f, 38f, 58f));
         float tabGap = 6f;
         float tabW = (contentW - tabGap * 3f) / 4f;
         DrawTab(new Rect(contentX, tabsY, tabW, tabH), "JOGAR", Tab.Play);
-        DrawTab(new Rect(contentX + (tabW + tabGap), tabsY, tabW, tabH), "PERFIL", Tab.Profile);
-        DrawTab(new Rect(contentX + (tabW + tabGap) * 2f, tabsY, tabW, tabH), "HUD", Tab.Hud);
-        DrawTab(new Rect(contentX + (tabW + tabGap) * 3f, tabsY, tabW, tabH), "AJUSTES", Tab.Settings);
+        DrawTab(new Rect(contentX + (tabW + tabGap), tabsY, tabW, tabH), "ARSENAL", Tab.Arsenal);
+        DrawTab(new Rect(contentX + (tabW + tabGap) * 2f, tabsY, tabW, tabH), "CARREIRA", Tab.Career);
+        DrawTab(new Rect(contentX + (tabW + tabGap) * 3f, tabsY, tabW, tabH), "MAIS", Tab.More);
 
-        float bodyY = tabsY + tabH + 15f;
-        float footerH = Mathf.Clamp(h * 0.075f, 52f, 82f);
+        float bodyY = tabsY + tabH + (compactMobile ? 8f : 15f);
+        float footerH = compactMobile ? 42f : Mathf.Clamp(h * 0.075f, 52f, 82f);
         Rect body = new Rect(contentX, bodyY, contentW, shell.yMax - footerH - bodyY - 10f);
 
         switch (tab)
         {
             case Tab.Play: DrawPlay(body); break;
-            case Tab.Profile: DrawProfile(body); break;
-            case Tab.Hud: DrawHud(body); break;
-            case Tab.Settings: DrawSettings(body); break;
+            case Tab.Arsenal: DrawArsenal(body); break;
+            case Tab.Career: DrawCareer(body); break;
+            case Tab.More: DrawMore(body); break;
         }
 
         if (!string.IsNullOrEmpty(notice))
@@ -201,43 +212,77 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
     private void DrawPlay(Rect body)
     {
-        GUI.Label(new Rect(body.x, body.y, body.width, 42f), "ESCOLHA SUA PARTIDA", section);
-        GUI.Label(new Rect(body.x, body.y + 42f, body.width, 42f),
-            "Selecione um modo e entre no campo de batalha.", muted);
+        bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
+        GUI.Label(new Rect(body.x, body.y, body.width, compact ? 28f : 42f), "ESCOLHA SUA PARTIDA", section);
+        GUI.Label(new Rect(body.x, body.y + (compact ? 28f : 42f), body.width, compact ? 22f : 42f),
+            compact
+                ? "Deathmatch local, contra IA ou online com amigos."
+                : "Selecione um modo e entre no campo de batalha. Online usa o servidor NEXUS.",
+            muted);
 
-        float gap = 12f;
-        float cardY = body.y + Mathf.Max(105f, body.height * 0.19f);
-        float cardH = Mathf.Clamp(body.height * 0.28f, 170f, 280f);
-        float cardW = (body.width - gap) * 0.5f;
+        float gap = compact ? 6f : 10f;
+        float cardY = body.y + (compact ? 50f : Mathf.Max(105f, body.height * 0.19f));
+        float cardH = compact ? Mathf.Clamp(body.height * 0.46f, 96f, 118f)
+            : Mathf.Clamp(body.height * 0.24f, 145f, 230f);
+        float cardW = (body.width - gap * 2f) / 3f;
         DrawModeCard(new Rect(body.x, cardY, cardW, cardH), "DEATHMATCH",
-            "Cada eliminacao vale um ponto. Vence quem atingir o limite ou liderar quando o tempo acabar.",
-            mode == MatchMode.Deathmatch, MatchMode.Deathmatch);
+            "Eliminacoes valem pontos contra bots.",
+            mode == MatchMode.Deathmatch, MatchMode.Deathmatch, compact);
         DrawModeCard(new Rect(body.x + cardW + gap, cardY, cardW, cardH), "SQUAD VS BOTS",
-            "Entre com aliados controlados por IA contra a equipe inimiga.",
-            mode == MatchMode.Squad, MatchMode.Squad);
+            "Voce e aliados contra inimigos de IA.",
+            mode == MatchMode.Squad, MatchMode.Squad, compact);
+        DrawModeCard(new Rect(body.x + (cardW + gap) * 2f, cardY, cardW, cardH), "ONLINE",
+            "Mata-mata com jogadores reais.",
+            mode == MatchMode.Online, MatchMode.Online, compact);
 
-        float infoY = cardY + cardH + 22f;
-        GUI.Label(new Rect(body.x, infoY, body.width, 60f),
-            "JOGADOR  " + account.Username + "     /     " + playerIdText(), text);
+        float infoY = cardY + cardH + (compact ? 6f : 16f);
+        if (mode == MatchMode.Online)
+        {
+            float fieldW = body.width * 0.66f;
+            serverAddress = GUI.TextField(new Rect(body.x, infoY, fieldW, compact ? 28f : 36f), serverAddress, 48);
+            serverPort = EditorIntField(new Rect(body.x + fieldW + 6f, infoY, body.width - fieldW - 6f,
+                compact ? 28f : 36f), serverPort);
+            GUI.Label(new Rect(body.x, infoY + (compact ? 30f : 40f), body.width, 20f),
+                "IP DO SERVIDOR  /  PORTA   (iPhone e PC no mesmo Wi-Fi)", muted);
+        }
+        else if (!compact)
+        {
+            GUI.Label(new Rect(body.x, infoY, body.width, 44f),
+                "JOGADOR  " + account.Username + "     /     " + playerIdText(), text);
+        }
 
-        float startH = Mathf.Clamp(body.height * 0.105f, 54f, 78f);
-        Rect start = new Rect(body.x, body.yMax - startH - 12f, body.width, startH);
+        float startH = compact ? 42f : Mathf.Clamp(body.height * 0.105f, 54f, 78f);
+        Rect start = new Rect(body.x, body.yMax - startH - (compact ? 2f : 12f), body.width, startH);
         if (GUI.Button(start, "INICIAR PARTIDA", selectedButton))
             StartMatch();
     }
 
-    private void DrawModeCard(Rect rect, string heading, string description, bool selected, MatchMode selectedMode)
+    private void DrawModeCard(Rect rect, string heading, string description, bool selected, MatchMode selectedMode, bool compact)
     {
         Color old = GUI.color;
         GUI.color = selected ? new Color(0.06f, 0.32f, 0.32f, 1f) : Color.white;
         GUI.DrawTexture(rect, cardTexture);
         GUI.color = old;
 
-        GUI.Label(new Rect(rect.x + 14f, rect.y + 12f, rect.width - 28f, 34f), heading, section);
-        GUI.Label(new Rect(rect.x + 14f, rect.y + 58f, rect.width - 28f, rect.height - 103f), description, text);
-        if (GUI.Button(new Rect(rect.x + 12f, rect.yMax - 45f, rect.width - 24f, 34f),
+        float buttonH = compact ? 28f : 34f;
+        float buttonY = rect.yMax - buttonH - (compact ? 6f : 11f);
+        float headingY = rect.y + (compact ? 7f : 12f);
+        float headingH = compact ? 24f : 34f;
+        float descriptionY = rect.y + (compact ? 34f : 58f);
+        float descriptionH = Mathf.Max(18f, buttonY - descriptionY - 4f);
+
+        GUI.Label(new Rect(rect.x + 10f, headingY, rect.width - 20f, headingH), heading, section);
+        GUI.Label(new Rect(rect.x + 10f, descriptionY, rect.width - 20f, descriptionH), description, compact ? muted : text);
+        if (GUI.Button(new Rect(rect.x + 10f, buttonY, rect.width - 20f, buttonH),
             selected ? "SELECIONADO" : "SELECIONAR", selected ? selectedButton : button))
             mode = selectedMode;
+    }
+
+    private static int EditorIntField(Rect rect, int value)
+    {
+        string text = GUI.TextField(rect, value.ToString(), 6);
+        int parsed;
+        return int.TryParse(text, out parsed) ? Mathf.Clamp(parsed, 1, 65535) : value;
     }
 
     private string playerIdText()
@@ -245,8 +290,161 @@ public sealed class NexusLobbyUI : MonoBehaviour
         return string.IsNullOrEmpty(account.ShortPlayerID) ? "ID PENDENTE" : account.ShortPlayerID;
     }
 
+    private void DrawArsenal(Rect body)
+    {
+        bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
+        GUI.Label(new Rect(body.x, body.y, body.width, compact ? 28f : 38f), "ARSENAL DE COMBATE", section);
+        string[] names = { "AKM / RIFLE", "PISTOLA", "AWP / SNIPER", "FACA" };
+        string[] stats =
+        {
+            "34 dano   |   30 / 90   |   medio alcance",
+            "40 dano   |   15 / 45   |   curta distancia",
+            "100 dano   |   5 / 15   |   longo alcance",
+            "55 dano   |   corpo a corpo"
+        };
+        float rowH = compact ? 32f : 52f;
+        float gap = compact ? 5f : 8f;
+        float y = body.y + (compact ? 31f : 48f);
+        for (int i = 0; i < names.Length; i++)
+        {
+            Rect row = new Rect(body.x, y, body.width, rowH);
+            GUI.DrawTexture(row, cardTexture);
+            GUI.Label(new Rect(row.x + 10f, row.y + 2f, row.width * 0.31f, row.height - 4f), names[i], section);
+            GUI.Label(new Rect(row.x + row.width * 0.33f, row.y + 2f, row.width * 0.65f, row.height - 4f), stats[i], compact ? muted : text);
+            y += rowH + gap;
+        }
+
+        NexusGrenadeSystem grenades = NexusGrenadeSystem.Instance;
+        string grenadeInfo = grenades != null
+            ? "FRAG x" + grenades.GetCount(NexusGrenadeType.Frag) + "    FLASH x" +
+              grenades.GetCount(NexusGrenadeType.Flash) + "    SMOKE x" + grenades.GetCount(NexusGrenadeType.Smoke)
+            : "FRAG / FLASH / SMOKE";
+        GUI.Label(new Rect(body.x, y + 2f, body.width, 24f), "GRANADAS   " + grenadeInfo, muted);
+    }
+
+    private void DrawCareer(Rect body)
+    {
+        bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
+        GUI.Label(new Rect(body.x, body.y, body.width, compact ? 28f : 34f), "CARREIRA / PATENTE DE CONTA", section);
+        float cardY = body.y + (compact ? 34f : 42f);
+        float cardH = compact ? 88f : Mathf.Min(112f, body.height * 0.48f);
+        Rect card = new Rect(body.x, cardY, body.width, cardH);
+        GUI.DrawTexture(card, cardTexture);
+
+        GUI.Label(new Rect(card.x + 14f, card.y + 8f, card.width * 0.45f, 34f),
+            "NIVEL  " + NexusAccountProgression.Level, title);
+        GUI.Label(new Rect(card.x + card.width * 0.48f, card.y + 10f, card.width * 0.48f, 30f),
+            NexusAccountProgression.RankName, section);
+
+        Rect bar = new Rect(card.x + 14f, card.y + card.height - 30f, card.width - 28f, 10f);
+        GUI.DrawTexture(bar, Texture2D.blackTexture);
+        Color previous = GUI.color;
+        GUI.color = new Color(0.12f, 0.82f, 0.75f, 1f);
+        GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * NexusAccountProgression.LevelProgress, bar.height),
+            Texture2D.whiteTexture);
+        GUI.color = previous;
+
+        GUI.Label(new Rect(body.x, card.yMax + (compact ? 5f : 10f), body.width, compact ? 20f : 26f),
+            NexusAccountProgression.XPIntoLevel + " / " + NexusAccountProgression.XPForNextLevel +
+            " XP para o proximo nivel    |    TOTAL " + NexusAccountProgression.TotalXP + " XP", compact ? muted : text);
+        GUI.Label(new Rect(body.x, card.yMax + (compact ? 28f : 42f), body.width, compact ? 34f : 52f),
+            "Patente permanente neste dispositivo, separada do ranking competitivo.", muted);
+    }
+
+    private void DrawMore(Rect body)
+    {
+        bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
+        if (morePage == MorePage.Menu)
+        {
+            GUI.Label(new Rect(body.x, body.y, body.width, 32f), "OUTRAS AREAS", section);
+            string[] labels = { "PERFIL", "HUD", "AJUSTES", "LOJA", "PASSE DE BATALHA" };
+            MorePage[] pages = { MorePage.Profile, MorePage.Hud, MorePage.Settings, MorePage.Store, MorePage.Pass };
+            float gap = compact ? 6f : 10f;
+            float cardH = compact ? 44f : 68f;
+            float cardW = (body.width - gap) * 0.5f;
+            float y = body.y + 40f;
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int row = i / 2;
+                int col = i % 2;
+                Rect tile = new Rect(body.x + col * (cardW + gap), y + row * (cardH + gap), cardW, cardH);
+                if (GUI.Button(tile, labels[i], button))
+                    morePage = pages[i];
+            }
+            return;
+        }
+
+        if (GUI.Button(new Rect(body.xMax - 108f, body.y, 108f, 32f), "VOLTAR", button))
+        {
+            morePage = MorePage.Menu;
+            return;
+        }
+
+        Rect content = new Rect(body.x, body.y + 38f, body.width, body.height - 38f);
+        switch (morePage)
+        {
+            case MorePage.Profile: DrawProfile(content); break;
+            case MorePage.Hud: DrawHud(content); break;
+            case MorePage.Settings: DrawSettings(content); break;
+            case MorePage.Store: DrawStore(content); break;
+            case MorePage.Pass: DrawPass(content); break;
+        }
+    }
+
+    private void DrawStore(Rect body)
+    {
+        bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
+        GUI.Label(new Rect(body.x, body.y, body.width, 34f), "LOJA DE OPERACAO", section);
+        Rect card = new Rect(body.x, body.y + (compact ? 36f : 46f),
+            body.width, compact ? Mathf.Max(96f, body.height - 64f) : Mathf.Min(150f, body.height - 50f));
+        GUI.DrawTexture(card, cardTexture);
+        GUI.Label(new Rect(card.x + 18f, card.y + 16f, card.width - 36f, 36f),
+            "VISUAIS / PERSONALIZACAO", section);
+        GUI.Label(new Rect(card.x + 18f, card.y + 58f, card.width - 36f, card.height - 68f),
+            "Skins de armas, uniformes e itens cosmeticos serao disponibilizados em uma atualizacao futura. Nenhuma compra real esta habilitada nesta versao.",
+            text);
+        if (!compact)
+            GUI.Label(new Rect(body.x, card.yMax + 8f, body.width, 28f), "LOJA  /  EM BREVE", tiny);
+    }
+
+    private void DrawPass(Rect body)
+    {
+        bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
+        GUI.Label(new Rect(body.x, body.y, body.width, 34f), "PASSE DE BATALHA", section);
+        Rect card = new Rect(body.x, body.y + (compact ? 36f : 46f),
+            body.width, compact ? Mathf.Max(96f, body.height - 64f) : Mathf.Min(150f, body.height - 50f));
+        GUI.DrawTexture(card, cardTexture);
+        GUI.Label(new Rect(card.x + 18f, card.y + 16f, card.width - 36f, 36f),
+            "TEMPORADAS E RECOMPENSAS", section);
+        GUI.Label(new Rect(card.x + 18f, card.y + 58f, card.width - 36f, card.height - 68f),
+            "O passe de batalha esta planejado para uma atualizacao futura. Seu nivel de conta continua evoluindo independentemente do passe.",
+            text);
+        if (!compact)
+            GUI.Label(new Rect(body.x, card.yMax + 8f, body.width, 28f), "PASSE  /  PLANEJADO", tiny);
+    }
+
     private void DrawProfile(Rect body)
     {
+        bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
+        if (compact)
+        {
+            GUI.Label(new Rect(body.x, body.y, body.width, 28f), "PERFIL DO JOGADOR", section);
+            Rect avatarSmall = new Rect(body.x, body.y + 36f, 58f, 58f);
+            GUI.DrawTexture(avatarSmall, accentTexture);
+            string shortName = account.Username.Length > 2
+                ? account.Username.Substring(0, 2).ToUpperInvariant()
+                : account.Username.ToUpperInvariant();
+            GUI.Label(avatarSmall, shortName, new GUIStyle(section) { alignment = TextAnchor.MiddleCenter, fontSize = 22 });
+            GUI.Label(new Rect(body.x + 70f, body.y + 38f, body.width - 74f, 26f), account.Username, section);
+            GUI.Label(new Rect(body.x + 70f, body.y + 66f, body.width - 74f, 24f),
+                "ID  " + playerIdText(), muted);
+            GUI.Label(new Rect(body.x, body.y + 105f, body.width, 22f),
+                "E-MAIL  " + (string.IsNullOrEmpty(account.Email) ? "Nao informado" : account.Email), text);
+            GUI.Label(new Rect(body.x, body.y + 132f, body.width, 22f),
+                "CONTA  " + (account.IsAuthenticated ? "CONECTADA" : "DESCONECTADA"), text);
+            return;
+        }
+
         float avatar = Mathf.Clamp(body.width * 0.25f, 92f, 150f);
         Rect avatarRect = new Rect(body.center.x - avatar * 0.5f, body.y + 16f, avatar, avatar);
         Color old = GUI.color;
@@ -318,6 +516,29 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
     private void DrawSettings(Rect body)
     {
+        bool compact = (Application.isMobilePlatform || Screen.width < 900) && Screen.width > Screen.height;
+        if (compact)
+        {
+            GUI.Label(new Rect(body.x, body.y, body.width, 32f), "SENSIBILIDADE DE TOQUE", section);
+            GUI.Label(new Rect(body.x, body.y + 42f, body.width, 24f), "Mira no iPhone", text);
+            touchSensitivity = GUI.HorizontalSlider(
+                new Rect(body.x, body.y + 72f, body.width, 28f), touchSensitivity, 0.03f, 0.30f);
+            GUI.Label(new Rect(body.x, body.y + 100f, body.width, 22f),
+                touchSensitivity.ToString("0.00"), muted);
+            GUI.Label(new Rect(body.x, body.y + 112f, body.width, 24f),
+                "Movimento a esquerda; camera e disparo pelos controles na tela.", muted);
+            Rect saveMobile = new Rect(body.x, body.yMax - 42f, body.width, 38f);
+            if (GUI.Button(saveMobile, "SALVAR CONFIGURACOES", selectedButton))
+            {
+                PlayerPrefs.SetFloat("NEXUS_MOUSE_SENS", desktopSensitivity);
+                PlayerPrefs.SetFloat("NEXUS_TOUCH_SENS", touchSensitivity);
+                PlayerPrefs.Save();
+                NexusMobileControls.SetLookSensitivity(touchSensitivity);
+                notice = "Configuracoes salvas.";
+            }
+            return;
+        }
+
         GUI.Label(new Rect(body.x, body.y, body.width, 36f), "CONTROLES E SENSIBILIDADE", section);
 
         float y = body.y + 58f;
@@ -369,6 +590,41 @@ public sealed class NexusLobbyUI : MonoBehaviour
         NexusDeathmatchManager deathmatch = FindObjectOfType<NexusDeathmatchManager>();
         NexusBotMatchSpawner spawner = FindObjectOfType<NexusBotMatchSpawner>();
 
+        if (mode == MatchMode.Online)
+        {
+            if (squad != null)
+                squad.EndMatch();
+            if (deathmatch != null)
+                deathmatch.StopMatchToLobby();
+            if (spawner != null)
+                spawner.EndMatch();
+
+            NexusNetClient net = FindObjectOfType<NexusNetClient>();
+            if (net == null)
+            {
+                GameObject netObject = new GameObject("NexusNetClient");
+                net = netObject.AddComponent<NexusNetClient>();
+            }
+
+            PlayerPrefs.SetString("NEXUS_SERVER_ADDR", serverAddress);
+            PlayerPrefs.SetInt("NEXUS_SERVER_PORT", serverPort);
+            PlayerPrefs.Save();
+
+            if (!net.Connect(serverAddress, account.Username, serverPort))
+            {
+                notice = "Falha ao conectar: " + net.Error;
+                PauseGameplay();
+                return;
+            }
+
+            visible = false;
+            notice = "";
+            Cursor.lockState = Application.isMobilePlatform ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = Application.isMobilePlatform;
+            NexusStandoffHUD.ShowBanner("CONECTANDO AO SERVER...", 2f);
+            return;
+        }
+
         if (mode == MatchMode.Deathmatch)
         {
             if (squad != null)
@@ -418,6 +674,10 @@ public sealed class NexusLobbyUI : MonoBehaviour
     public void ReturnToLobby()
     {
         Time.timeScale = 1f;
+
+        NexusNetClient net = FindObjectOfType<NexusNetClient>();
+        if (net != null && (net.IsConnected || net.IsConnecting))
+            net.Disconnect();
 
         NexusDeathmatchManager manager = FindObjectOfType<NexusDeathmatchManager>();
         if (manager != null)

@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Three weapon slots with distinct damage, cadence, range, magazine size and first-person
-/// models. Supports keyboard, gamepad and the mobile weapon-switch touch control.
+/// Four-slot tactical loadout: rifle, pistol, sniper and knife.
+/// Keyboard 1-4, mouse wheel, gamepad d-pad and mobile switch control are supported.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class NexusWeaponSystem : MonoBehaviour
@@ -19,22 +19,42 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         public float noise;
     }
 
-    [SerializeField] private Profile[] profiles = new Profile[3]
+    [SerializeField] private Profile[] profiles = new Profile[4]
     {
         new Profile { name = "AKM", damage = 34, magazine = 30, fireRate = 0.11f, range = 120f, noise = 58f },
-        new Profile { name = "AKM AUTO", damage = 22, magazine = 40, fireRate = 0.075f, range = 70f, noise = 42f },
-        new Profile { name = "PISTOL 2", damage = 40, magazine = 15, fireRate = 0.22f, range = 60f, noise = 36f }
+        new Profile { name = "PISTOL", damage = 40, magazine = 15, fireRate = 0.22f, range = 60f, noise = 36f },
+        new Profile { name = "AWP", damage = 100, magazine = 5, fireRate = 1.15f, range = 250f, noise = 72f },
+        new Profile { name = "FACA", damage = 55, magazine = 1, fireRate = 0.55f, range = 2.2f, noise = 2f }
     };
 
     private FPSWeapon weapon;
+    private NexusMeleeWeapon melee;
     private GameObject akmVisual;
     private GameObject pistolVisual;
+    private GameObject sniperVisual;
+    private GameObject knifeVisual;
+    private static readonly string[] SkinNames = { "PADRAO", "VERDE", "DOURADO", "VERMELHO", "AZUL" };
+    private static readonly Color[] SkinColors =
+    {
+        new Color(0.20f, 0.23f, 0.24f),
+        new Color(0.16f, 0.45f, 0.30f),
+        new Color(0.62f, 0.48f, 0.16f),
+        new Color(0.55f, 0.15f, 0.15f),
+        new Color(0.14f, 0.30f, 0.60f)
+    };
+
+    private static int skinIndex;
     private int index;
     private float nextSwitch;
+    private readonly int[] loadedBySlot = { 30, 15, 5, 0 };
+    private readonly int[] reserveBySlot = { 90, 45, 15, 0 };
 
     public string CurrentName => profiles != null && profiles.Length > 0
         ? profiles[Mathf.Clamp(index, 0, profiles.Length - 1)].name
         : "RIFLE";
+    public bool IsMelee => index == 3;
+    public int CurrentIndex => index;
+    public static string CurrentSkinName => SkinNames[skinIndex];
 
     private void Awake()
     {
@@ -42,34 +62,87 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         if (weapon == null)
             weapon = FindObjectOfType<FPSWeapon>();
 
+        melee = GetComponent<NexusMeleeWeapon>();
+        if (melee == null)
+            melee = gameObject.AddComponent<NexusMeleeWeapon>();
+
         akmVisual = FindChild(transform, "NEXUS_Weapon_AKM");
         pistolVisual = FindChild(transform, "NEXUS_Weapon_Pistol");
+        sniperVisual = FindChild(transform, "NEXUS_Weapon_Sniper");
+        knifeVisual = FindChild(transform, "NEXUS_Weapon_Knife");
+        if (sniperVisual == null) sniperVisual = CreateSniperVisual();
+        if (knifeVisual == null) knifeVisual = CreateKnifeVisual();
+        skinIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_WEAPON_SKIN", 0), 0, SkinNames.Length - 1);
         Apply(0);
+        ApplySkin();
     }
 
     private static GameObject FindChild(Transform root, string targetName)
     {
-        if (root == null)
-            return null;
-
+        if (root == null) return null;
         foreach (Transform child in root)
         {
-            if (child.name == targetName)
-                return child.gameObject;
-
+            if (child.name == targetName) return child.gameObject;
             GameObject nested = FindChild(child, targetName);
-            if (nested != null)
-                return nested;
+            if (nested != null) return nested;
         }
-
         return null;
+    }
+
+    private GameObject CreateSniperVisual()
+    {
+        GameObject root = new GameObject("NEXUS_Weapon_Sniper");
+        root.transform.SetParent(transform, false);
+        MakePart(root.transform, "Stock", new Vector3(0f, -0.015f, -0.10f),
+            new Vector3(0.10f, 0.095f, 0.36f), new Color(0.12f, 0.14f, 0.15f));
+        MakePart(root.transform, "Receiver", new Vector3(0f, 0f, 0.16f),
+            new Vector3(0.105f, 0.105f, 0.34f), new Color(0.20f, 0.23f, 0.24f));
+        MakePart(root.transform, "LongBarrel", new Vector3(0f, 0.005f, 0.57f),
+            new Vector3(0.045f, 0.045f, 0.68f), new Color(0.10f, 0.12f, 0.13f));
+        MakePart(root.transform, "Scope", new Vector3(0f, 0.115f, 0.16f),
+            new Vector3(0.075f, 0.075f, 0.30f), new Color(0.045f, 0.055f, 0.06f));
+        MakePart(root.transform, "ScopeLens", new Vector3(0f, 0.115f, 0.32f),
+            new Vector3(0.082f, 0.082f, 0.025f), new Color(0.05f, 0.30f, 0.34f));
+        return root;
+    }
+
+    private GameObject CreateKnifeVisual()
+    {
+        GameObject root = new GameObject("NEXUS_Weapon_Knife");
+        root.transform.SetParent(transform, false);
+        MakePart(root.transform, "KnifeHandle", new Vector3(0f, -0.005f, 0.08f),
+            new Vector3(0.055f, 0.055f, 0.22f), new Color(0.08f, 0.10f, 0.11f));
+        MakePart(root.transform, "KnifeGuard", new Vector3(0f, 0f, 0.20f),
+            new Vector3(0.14f, 0.035f, 0.045f), new Color(0.22f, 0.25f, 0.26f));
+        MakePart(root.transform, "KnifeBlade", new Vector3(0f, 0.005f, 0.39f),
+            new Vector3(0.045f, 0.025f, 0.34f), new Color(0.70f, 0.76f, 0.78f));
+        return root;
+    }
+
+    private static void MakePart(Transform parent, string partName, Vector3 position,
+        Vector3 scale, Color color)
+    {
+        GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        part.name = partName;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = position;
+        part.transform.localScale = scale;
+        Collider collider = part.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+        Renderer renderer = part.GetComponent<Renderer>();
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        if (renderer != null && shader != null)
+        {
+            Material material = new Material(shader);
+            material.color = color;
+            renderer.material = material;
+        }
     }
 
     private void Update()
     {
-        if (profiles == null || profiles.Length == 0)
-            return;
-
+        if (profiles == null || profiles.Length == 0) return;
         Keyboard kb = Keyboard.current;
         Mouse mouse = Mouse.current;
         Gamepad pad = Gamepad.current;
@@ -81,21 +154,21 @@ public sealed class NexusWeaponSystem : MonoBehaviour
             if (kb.digit1Key.wasPressedThisFrame) wanted = 0;
             if (kb.digit2Key.wasPressedThisFrame) wanted = 1;
             if (kb.digit3Key.wasPressedThisFrame) wanted = 2;
+            if (kb.digit4Key.wasPressedThisFrame) wanted = 3;
         }
-
         if (mouse != null && !Application.isMobilePlatform)
         {
             float scroll = mouse.scroll.ReadValue().y;
             if (scroll > 0.1f) wanted = (index + profiles.Length - 1) % profiles.Length;
             if (scroll < -0.1f) wanted = (index + 1) % profiles.Length;
         }
-
         if (pad != null)
         {
             if (pad.dpad.right.wasPressedThisFrame) wanted = (index + 1) % profiles.Length;
             if (pad.dpad.left.wasPressedThisFrame) wanted = (index + profiles.Length - 1) % profiles.Length;
         }
-
+        if (kb != null && kb.vKey.wasPressedThisFrame)
+            CycleSkin();
         if (NexusMobileControls.SwitchWeaponPressed(screen))
             wanted = (index + 1) % profiles.Length;
 
@@ -109,25 +182,82 @@ public sealed class NexusWeaponSystem : MonoBehaviour
             Apply((index + 1) % profiles.Length);
     }
 
+    public void SelectWeapon(int slot)
+    {
+        if (profiles != null && slot >= 0 && slot < profiles.Length && Time.time >= nextSwitch)
+            Apply(slot);
+    }
+
     private void Apply(int i)
     {
-        if (profiles == null || profiles.Length == 0 || weapon == null)
-            return;
+        if (profiles == null || profiles.Length == 0) return;
+        if (weapon != null && index >= 0 && index < 3)
+        {
+            loadedBySlot[index] = weapon.ammo;
+            reserveBySlot[index] = weapon.reserveAmmo;
+        }
 
         index = Mathf.Clamp(i, 0, profiles.Length - 1);
-        if (akmVisual != null)
-            akmVisual.SetActive(index != 2);
-        if (pistolVisual != null)
-            pistolVisual.SetActive(index == 2);
 
-        Profile profile = profiles[index];
-        weapon.displayName = profile.name;
-        weapon.damage = profile.damage;
-        weapon.magazineSize = Mathf.Max(1, profile.magazine);
-        weapon.ammo = Mathf.Clamp(weapon.ammo, 0, weapon.magazineSize);
-        weapon.fireRate = profile.fireRate;
-        weapon.range = profile.range;
+        if (akmVisual != null) akmVisual.SetActive(index == 0);
+        if (pistolVisual != null) pistolVisual.SetActive(index == 1);
+        if (sniperVisual != null) sniperVisual.SetActive(index == 2);
+        if (knifeVisual != null) knifeVisual.SetActive(index == 3);
+
+        bool meleeSelected = index == 3;
+        if (weapon != null)
+        {
+            weapon.enabled = !meleeSelected;
+            if (!meleeSelected)
+            {
+                Profile profile = profiles[index];
+                weapon.displayName = profile.name;
+                weapon.damage = profile.damage;
+                weapon.magazineSize = Mathf.Max(1, profile.magazine);
+                weapon.ammo = Mathf.Clamp(loadedBySlot[index], 0, weapon.magazineSize);
+                weapon.reserveAmmo = Mathf.Max(0, reserveBySlot[index]);
+                weapon.fireRate = profile.fireRate;
+                weapon.range = profile.range;
+            }
+        }
+        if (melee != null)
+        {
+            melee.damage = profiles[index].damage;
+            melee.range = profiles[index].range;
+            melee.enabled = meleeSelected;
+        }
+
         nextSwitch = Time.time + 0.25f;
-        NexusStandoffHUD.ShowBanner(profile.name, 0.7f);
+        NexusStandoffHUD.ShowBanner(profiles[index].name, 0.7f);
+        ApplySkin();
+    }
+
+    public static void CycleSkin()
+    {
+        skinIndex = (skinIndex + 1) % SkinNames.Length;
+        PlayerPrefs.SetInt("NEXUS_WEAPON_SKIN", skinIndex);
+        PlayerPrefs.Save();
+        NexusWeaponSystem[] systems = FindObjectsOfType<NexusWeaponSystem>();
+        for (int i = 0; i < systems.Length; i++)
+            systems[i].ApplySkin();
+        NexusStandoffHUD.ShowBanner("SKIN: " + SkinNames[skinIndex], 1.2f);
+    }
+
+    private void ApplySkin()
+    {
+        GameObject[] visuals = { akmVisual, pistolVisual, sniperVisual, knifeVisual };
+        for (int v = 0; v < visuals.Length; v++)
+        {
+            if (visuals[v] == null)
+                continue;
+            Renderer[] renderers = visuals[v].GetComponentsInChildren<Renderer>(true);
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                Material material = renderers[r].material;
+                if (material == null)
+                    continue;
+                material.color = SkinColors[skinIndex];
+            }
+        }
     }
 }
