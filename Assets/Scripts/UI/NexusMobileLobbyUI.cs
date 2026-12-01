@@ -136,25 +136,19 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         }
         else if (tab == Tab.Operators)
         {
-            DrawInfoCard(contentTop, contentBottom, w, "OPERADORES",
-                "NEXUS-01  RECRUTA", "NEXUS-02  SOLCADO", "NEXUS-03  ELITE");
+            DrawOperators(contentTop, contentBottom, w);
         }
         else if (tab == Tab.Weapons)
         {
-            DrawInfoCard(contentTop, contentBottom, w, "ARSENAL",
-                "AKM  /  RIFLE", "AWP  /  SNIPER", "FACA  /  CORPO A CORPO");
+            DrawWeapons(contentTop, contentBottom, w);
         }
         else if (tab == Tab.Store)
         {
-            DrawInfoCard(contentTop, contentBottom, w, "LOJA",
-                "SKINS E COSMETICOS", "EM BREVE", "NENHUMA COMPRA REAL HABILITADA");
+            DrawStore(contentTop, contentBottom, w);
         }
         else
         {
-            DrawInfoCard(contentTop, contentBottom, w, "PERFIL",
-                "ID  " + (account != null ? account.ShortPlayerID : "--"),
-                "NIVEL  " + NexusAccountProgression.Level,
-                NexusAccountProgression.RankName);
+            DrawProfile(contentTop, contentBottom, w);
         }
 
         if (!string.IsNullOrEmpty(notice))
@@ -223,25 +217,90 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             StartMatch();
     }
 
-    private void DrawInfoCard(float top, float bottom, float w, string heading, string a, string b, string c)
+    /// <summary>Large card with icon, title, description and an optional action button.</summary>
+    private void DrawBigCard(Rect rect, string icon, string heading, string body, string action, System.Action onClick)
+    {
+        NexusVisualTheme.DrawAngularPanel(rect,
+            new Color(0.02f, 0.04f, 0.05f, 0.88f), NexusVisualTheme.Yellow, 12f);
+
+        float iconSize = Mathf.Min(rect.height * 0.52f, 62f);
+        Rect iconRect = new Rect(rect.x + 14f, rect.y + (rect.height - iconSize) * 0.5f, iconSize, iconSize);
+        Color old = GUI.color;
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(iconRect, Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Ink;
+        GUI.Label(iconRect, icon, NexusVisualTheme.Label(Mathf.Clamp(iconSize * 0.45f, 16, 28),
+            NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
+        GUI.color = old;
+
+        float textX = iconRect.xMax + 14f;
+        float textW = rect.width - (textX - rect.x) - 14f;
+        GUI.Label(new Rect(textX, rect.y + 10f, textW, 30f), heading, cardTitle);
+        GUI.Label(new Rect(textX, rect.y + 40f, textW, rect.height - 50f), body, cardBody);
+
+        if (!string.IsNullOrEmpty(action))
+        {
+            Rect actionRect = new Rect(rect.xMax - 130f, rect.yMax - 44f, 118f, 34f);
+            if (GUI.Button(actionRect, action, navSelected) && onClick != null)
+                onClick();
+        }
+    }
+
+    private void DrawOperators(float top, float bottom, float w)
     {
         float h = bottom - top;
-        Rect card = new Rect(16f, top + 12f, Mathf.Min(w - 32f, 520f), Mathf.Clamp(h * 0.46f, 150f, 260f));
-        NexusVisualTheme.DrawAngularPanel(card,
-            new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 10f);
-        GUI.Label(new Rect(card.x + 16f, card.y + 10f, card.width - 32f, 34f), heading, cardTitle);
+        float gap = 10f;
+        float cardH = (h - gap * 2f) / 3f;
+        float x = 16f;
+        float cardW = Mathf.Min(w - 32f, 560f);
 
-        string[] rows = { a, b, c };
-        float rowH = (card.height - 50f) / 3f;
-        for (int i = 0; i < rows.Length; i++)
-        {
-            Rect row = new Rect(card.x + 12f, card.y + 44f + i * rowH, card.width - 24f, rowH - 4f);
-            Color old = GUI.color;
-            GUI.color = i == 0 ? new Color(1f, 0.82f, 0.08f, 0.16f) : new Color(1f, 1f, 1f, 0.06f);
-            GUI.DrawTexture(row, Texture2D.whiteTexture);
-            GUI.color = old;
-            GUI.Label(new Rect(row.x + 10f, row.y, row.width - 20f, row.height), rows[i], cardBody);
-        }
+        DrawBigCard(new Rect(x, top + 8f, cardW, cardH), "01", "NEXUS-01  RECRUTA",
+            "Agente de entrada  /  equilibrado", "");
+        DrawBigCard(new Rect(x, top + 8f + cardH + gap, cardW, cardH), "02", "NEXUS-02  SOLCADO",
+            "Combate proximo  /  agressivo", "");
+        DrawBigCard(new Rect(x, top + 8f + (cardH + gap) * 2f, cardW, cardH), "03", "NEXUS-03  ELITE",
+            "Precisao e tatica  /  elite", "");
+    }
+
+    private void DrawWeapons(float top, float bottom, float w)
+    {
+        float h = bottom - top;
+        float gap = 8f;
+        float cardH = (h - gap * 3f) / 4f;
+        float x = 16f;
+        float cardW = Mathf.Min(w - 32f, 560f);
+
+        DrawBigCard(new Rect(x, top + 6f, cardW, cardH), "AK", "AKM  /  RIFLE",
+            "34 dano  /  30 tiros  /  medio alcance", "");
+        DrawBigCard(new Rect(x, top + 6f + (cardH + gap), cardW, cardH), "PS", "PISTOLA",
+            "40 dano  /  15 tiros  /  curta distancia", "");
+        DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 2f, cardW, cardH), "AW", "AWP  /  SNIPER",
+            "100 dano  /  5 tiros  /  longo alcance", "");
+        DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 3f, cardW, cardH), "FK", "FACA",
+            "55 dano  /  corpo a corpo", "");
+    }
+
+    private void DrawStore(float top, float bottom, float w)
+    {
+        float h = bottom - top;
+        float x = 16f;
+        float cardW = Mathf.Min(w - 32f, 560f);
+        DrawBigCard(new Rect(x, top + 8f, cardW, h * 0.42f), "$", "LOJA DE OPERACAO",
+            "Skins de armas, uniformes e itens cosmeticos em atualizacao futura.", "");
+        DrawBigCard(new Rect(x, top + 16f + h * 0.42f, cardW, h * 0.42f), "!!", "PASSE DE BATALHA",
+            "Temporadas e recompensas planejadas. Seu nivel evolui independente.", "");
+    }
+
+    private void DrawProfile(float top, float bottom, float w)
+    {
+        float h = bottom - top;
+        float x = 16f;
+        float cardW = Mathf.Min(w - 32f, 560f);
+        string id = account != null ? account.ShortPlayerID : "--";
+        DrawBigCard(new Rect(x, top + 8f, cardW, h * 0.42f), "@", "PERFIL DO OPERADOR",
+            "ID  " + id + "   /   " + (account != null ? account.Username : "OPERADOR"), "");
+        DrawBigCard(new Rect(x, top + 16f + h * 0.42f, cardW, h * 0.42f), "LV", "CARREIRA",
+            "NIVEL  " + NexusAccountProgression.Level + "   /   " + NexusAccountProgression.RankName, "");
     }
 
     private void StartMatch()
