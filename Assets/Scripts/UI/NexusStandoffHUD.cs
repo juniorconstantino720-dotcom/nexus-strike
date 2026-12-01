@@ -47,6 +47,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private NexusDeathmatchManager match;
     private NexusSquadMatchController squadMode;
     private NexusBotAI[] cachedBots = new NexusBotAI[0];
+    private NexusSquadMatchController cachedSquadMode;
     private float botCacheAt;
 
     private GUIStyle themeTitle;
@@ -124,6 +125,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         economy = NexusMatchEconomy.Instance;
         match = NexusDeathmatchManager.Instance;
         squadMode = FindObjectOfType<NexusSquadMatchController>();
+        cachedSquadMode = squadMode;
         if (weapon != null)
             weapon.HitConfirmed += OnHitConfirmed;
 
@@ -298,7 +300,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
         // Compact score/timer chip at the very top centre.
         NexusDeathmatchManager dm = NexusDeathmatchManager.Instance;
-        NexusSquadMatchController squad = FindObjectOfType<NexusSquadMatchController>();
+        NexusSquadMatchController squad = cachedSquadMode;
         string top = "";
         if (dm != null && dm.IsRunning)
         {

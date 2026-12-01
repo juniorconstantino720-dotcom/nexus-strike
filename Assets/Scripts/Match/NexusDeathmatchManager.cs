@@ -152,6 +152,7 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
         running = false;
         winner = playerScore == enemyScore ? "EMPATE" : (playerScore > enemyScore ? "VITORIA" : "DERROTA");
         NexusMatchEconomy.Instance?.AwardMatchResult(playerScore > enemyScore);
+        NexusMatchEconomy.Instance?.ApplyRoundResult(playerScore > enemyScore);
         NexusAccountProgression.AddXP(playerScore > enemyScore ? 150 : 75);
         if (botSpawner != null)
             botSpawner.EndMatch();
@@ -159,5 +160,17 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
         NexusStandoffHUD.ShowBanner(winner + "  |  " + playerScore + " : " + enemyScore, 4f);
         MatchEnded?.Invoke();
         Debug.Log("[NEXUS STRIKE] Deathmatch finished: " + winner + ".");
+
+        // Gameplay loop closure: automatically return to the lobby so the
+        // player can pick another mode instead of being stuck in a dead match.
+        StartCoroutine(ReturnToLobbyAfter(4.5f));
+    }
+
+    private System.Collections.IEnumerator ReturnToLobbyAfter(float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        NexusLobbyUI lobby = NexusLobbyUI.Instance;
+        if (lobby != null && !lobby.IsVisible)
+            lobby.ReturnToLobby();
     }
 }

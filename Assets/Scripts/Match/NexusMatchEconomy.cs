@@ -15,8 +15,11 @@ public sealed class NexusMatchEconomy : MonoBehaviour
     [SerializeField] private int fragCost = 300;
     [SerializeField] private int flashCost = 200;
     [SerializeField] private int smokeCost = 300;
+    [SerializeField] private int lossBonus = 500;
+    [SerializeField] private int winBonus = 800;
 
     private int credits;
+    private int lastResultBonus;
 
     public int Credits => credits;
     public event Action<int> CreditsChanged;
@@ -43,6 +46,15 @@ public sealed class NexusMatchEconomy : MonoBehaviour
         credits = startingCredits;
         CreditsChanged?.Invoke(credits);
     }
+
+    /// <summary>Grants a loss bonus so the next round stays playable (CS-style anti-snowball).</summary>
+    public void ApplyRoundResult(bool won)
+    {
+        lastResultBonus = won ? winBonus : lossBonus;
+        AddCredits(lastResultBonus);
+    }
+
+    public int LastResultBonus => lastResultBonus;
 
     public void AddCredits(int amount)
     {
