@@ -10,6 +10,32 @@ public static class NexusMobileControls
         LookSensitivity = Mathf.Clamp(value, 0.03f, 0.30f);
     }
 
+    // Live-adjustable HUD/button size. Persisted so the player sets it once.
+    public static float ControlScale { get; private set; } = 1f;
+    public static float HudScale { get; private set; } = 1f;
+    private const string ControlScaleKey = "NEXUS_CONTROL_SCALE";
+    private const string HudScaleKey = "NEXUS_HUD_SCALE";
+
+    static NexusMobileControls()
+    {
+        ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 1f), 0.70f, 1.30f);
+        HudScale = Mathf.Clamp(PlayerPrefs.GetFloat(HudScaleKey, 1f), 0.75f, 1.35f);
+    }
+
+    public static void AdjustControlScale(float delta)
+    {
+        ControlScale = Mathf.Clamp(ControlScale + delta, 0.70f, 1.30f);
+        PlayerPrefs.SetFloat(ControlScaleKey, ControlScale);
+        PlayerPrefs.Save();
+    }
+
+    public static void AdjustHudScale(float delta)
+    {
+        HudScale = Mathf.Clamp(HudScale + delta, 0.75f, 1.35f);
+        PlayerPrefs.SetFloat(HudScaleKey, HudScale);
+        PlayerPrefs.Save();
+    }
+
     private static readonly Rect MoveZone = new Rect(0.02f, 0.02f, 0.40f, 0.52f);
     // Look uses the whole right side; button zones are subtracted so a drag that
     // starts on the camera never turns into fire/aim/etc.
@@ -35,6 +61,17 @@ public static class NexusMobileControls
         return area.Contains(Normalize(point));
     }
 
+    private static bool ContainsButton(Rect zone, Vector2 point)
+    {
+        Vector2 n = Normalize(point);
+        Vector2 c = zone.center;
+        float scale = ControlScale;
+        Rect scaled = new Rect(c.x - zone.width * scale * 0.5f,
+            c.y - zone.height * scale * 0.5f,
+            zone.width * scale, zone.height * scale);
+        return scaled.Contains(n);
+    }
+
     public static Vector2 ReadMove(Touchscreen screen)
     {
         if (screen == null)
@@ -54,13 +91,13 @@ public static class NexusMobileControls
         return Vector2.zero;
     }
 
-    private static bool IsButtonZone(Rect area, Vector2 point)
+    private static bool IsButtonZone(Vector2 point)
     {
-        return Contains(FireZone, point) || Contains(JumpZone, point) ||
-               Contains(CrouchZone, point) || Contains(ReloadZone, point) ||
-               Contains(AimZone, point) || Contains(SwitchZone, point) ||
-               Contains(CycleGrenadeZone, point) || Contains(ThrowGrenadeZone, point) ||
-               Contains(SlideZone, point) || Contains(MoveZone, point);
+        return ContainsButton(FireZone, point) || ContainsButton(JumpZone, point) ||
+               ContainsButton(CrouchZone, point) || ContainsButton(ReloadZone, point) ||
+               ContainsButton(AimZone, point) || ContainsButton(SwitchZone, point) ||
+               ContainsButton(CycleGrenadeZone, point) || ContainsButton(ThrowGrenadeZone, point) ||
+               ContainsButton(SlideZone, point) || Contains(MoveZone, point);
     }
 
     public static Vector2 ReadLook(Touchscreen screen)
@@ -74,7 +111,7 @@ public static class NexusMobileControls
             if (!touch.press.isPressed)
                 continue;
             Vector2 start = touch.startPosition.ReadValue();
-            if (Contains(LookZone, start) && !IsButtonZone(LookZone, start))
+            if (Contains(LookZone, start) && !IsButtonZone(start))
                 result += touch.delta.ReadValue() * LookSensitivity;
         }
         return result;
@@ -98,7 +135,7 @@ public static class NexusMobileControls
         {
             // Classify by where the finger STARTED, not where it is now, so a
             // camera drag never fires and a fire press stays fire while moving.
-            if (touch.press.isPressed && Contains(zone, touch.startPosition.ReadValue()))
+            if (touch.press.isPressed && ContainsButton(zone, touch.startPosition.ReadValue()))
                 return true;
         }
         return false;
@@ -110,7 +147,7 @@ public static class NexusMobileControls
             return false;
         foreach (var touch in screen.touches)
         {
-            if (touch.press.wasPressedThisFrame && Contains(zone, touch.startPosition.ReadValue()))
+            if (touch.press.wasPressedThisFrame && ContainsButton(zone, touch.startPosition.ReadValue()))
                 return true;
         }
         return false;
@@ -183,7 +220,7 @@ public static class NexusMobileControls
     {
         Color previous = GUI.color;
         GUI.color = color;
-        GUI.DrawTexture(BottomLeftRect(center, diameter), GetControlDisc());
+        GUI.DrawTexture(BottomLeftRect(center, diameter * ControlScale), GetControlDisc());
         GUI.color = previous;
     }
 
@@ -196,15 +233,15 @@ public static class NexusMobileControls
         DrawRing(center, diameter * 1.02f, new Color(1f, 0.82f, 0.08f, pressed ? 0.75f : 0.42f));
 
         GUIStyle symbolStyle = SymbolStyle();
-        symbolStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.028f), 13, 22);
-        float d = diameter * Mathf.Min(Screen.width, Screen.height);
+        symbolStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.028f * ControlScale), 12, 30);
+        float d = diameter * ControlScale * Mathf.Min(Screen.width, Screen.height);
         Rect rect = BottomLeftRect(center, diameter);
         GUI.Label(rect, symbol, symbolStyle);
 
         if (!primary)
         {
             GUIStyle captionStyle = CaptionStyle();
-            captionStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.012f), 8, 11);
+            captionStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.012f * ControlScale), 8, 14);
             GUI.Label(new Rect(rect.x - d * 0.12f, rect.yMax - 1f, rect.width * 1.24f, 16f), caption, captionStyle);
         }
     }
@@ -213,8 +250,36 @@ public static class NexusMobileControls
     {
         Color previous = GUI.color;
         GUI.color = color;
-        GUI.DrawTexture(BottomLeftRect(center, diameter), GetControlDisc());
+        GUI.DrawTexture(BottomLeftRect(center, diameter * ControlScale), GetControlDisc());
         GUI.color = previous;
+    }
+
+    /// <summary>Simple +/- strip for live button/HUD size. Works in lobby and pause menu.</summary>
+    public static void DrawSizeControls(Rect area)
+    {
+        GUIStyle minus = SymbolStyle();
+        minus.fontSize = 18;
+        GUIStyle caption = CaptionStyle();
+        caption.fontSize = 12;
+        caption.alignment = TextAnchor.MiddleCenter;
+
+        float step = Mathf.Clamp(area.height, 28f, 44f);
+        float third = area.width / 3f;
+
+        if (GUI.Button(new Rect(area.x, area.y, step, step), "-", minus))
+            AdjustControlScale(-0.05f);
+        GUI.Label(new Rect(area.x + step, area.y, third - step * 2f, step),
+            "BOTAO " + Mathf.RoundToInt(ControlScale * 100f) + "%", caption);
+        if (GUI.Button(new Rect(area.x + third - step, area.y, step, step), "+", minus))
+            AdjustControlScale(0.05f);
+
+        float x2 = area.x + third;
+        if (GUI.Button(new Rect(x2, area.y, step, step), "-", minus))
+            AdjustHudScale(-0.05f);
+        GUI.Label(new Rect(x2 + step, area.y, third - step * 2f, step),
+            "HUD " + Mathf.RoundToInt(HudScale * 100f) + "%", caption);
+        if (GUI.Button(new Rect(x2 + third - step, area.y, step, step), "+", minus))
+            AdjustHudScale(0.05f);
     }
 
     public static void DrawControls()

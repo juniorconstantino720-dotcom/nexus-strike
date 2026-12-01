@@ -297,10 +297,15 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float x = 16f;
         float cardW = Mathf.Min(w - 32f, 560f);
         string id = account != null ? account.ShortPlayerID : "--";
-        DrawBigCard(new Rect(x, top + 8f, cardW, h * 0.42f), "@", "PERFIL DO OPERADOR",
+        DrawBigCard(new Rect(x, top + 8f, cardW, h * 0.40f), "@", "PERFIL DO OPERADOR",
             "ID  " + id + "   /   " + (account != null ? account.Username : "OPERADOR"), "");
-        DrawBigCard(new Rect(x, top + 16f + h * 0.42f, cardW, h * 0.42f), "LV", "CARREIRA",
+        DrawBigCard(new Rect(x, top + 16f + h * 0.40f, cardW, h * 0.30f), "LV", "CARREIRA",
             "NIVEL  " + NexusAccountProgression.Level + "   /   " + NexusAccountProgression.RankName, "");
+
+        // Live HUD/button adjustment, available right here in the lobby.
+        NexusVisualTheme.DrawAngularPanel(new Rect(x, bottom - 60f, cardW, 46f),
+            new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 8f);
+        NexusMobileControls.DrawSizeControls(new Rect(x + 10f, bottom - 54f, cardW - 20f, 34f));
     }
 
     private void StartMatch()

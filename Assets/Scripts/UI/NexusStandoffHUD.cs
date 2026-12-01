@@ -312,7 +312,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         }
         if (!string.IsNullOrEmpty(top))
         {
-            float chipW = Mathf.Clamp(w * 0.30f, 120f, 220f);
+            float chipW = Mathf.Clamp(w * 0.30f * NexusMobileControls.HudScale, 100f, 250f);
             Rect chip = new Rect((w - chipW) * 0.5f, 6f, chipW, 30f);
             Color old = GUI.color;
             GUI.color = new Color(0.02f, 0.03f, 0.04f, 0.62f);
@@ -324,7 +324,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         // Health: slim bar, bottom-left above the joystick.
         if (health != null && !health.IsDead)
         {
-            float barW = Mathf.Clamp(w * 0.24f, 90f, 170f);
+            float barW = Mathf.Clamp(w * 0.24f * NexusMobileControls.HudScale, 80f, 210f);
             float barH = 9f;
             Rect bar = new Rect(pad, h - 42f, barW, barH);
             GUI.DrawTexture(bar, Texture2D.blackTexture);
@@ -340,7 +340,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         // Ammo: compact number, bottom-right above the fire button.
         if (weapon != null)
         {
-            float ammoW = Mathf.Clamp(w * 0.18f, 80f, 140f);
+            float ammoW = Mathf.Clamp(w * 0.18f * NexusMobileControls.HudScale, 70f, 180f);
             Rect ammo = new Rect(w - ammoW - pad, h - 44f, ammoW, 26f);
             string text = weapon.IsReloading ? "RECARREGANDO" : weapon.ammo + " / " + weapon.reserveAmmo;
             GUI.Label(ammo, text, themeSmall);
@@ -753,7 +753,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private void DrawPauseMenu()
     {
         float width = Mathf.Min(420f, Screen.width * 0.84f);
-        float height = 410f;
+        float height = 470f;
         Rect panel = new Rect((Screen.width - width) * 0.5f,
             (Screen.height - height) * 0.5f, width, height);
         GUI.Box(panel, GUIContent.none);
@@ -792,9 +792,11 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         }
 
         GUI.Label(new Rect(panel.x + 24f, panel.y + 226f, panel.width - 48f, 22f),
-            "MOVIMENTO: BUNNY HOP + SLIDE (ALT)", small);
+            "BOTAO E HUD  /  AJUSTE RAPIDO", small);
+        NexusMobileControls.DrawSizeControls(
+            new Rect(panel.x + 24f, panel.y + 252f, panel.width - 48f, 40f));
 
-        if (GUI.Button(new Rect(panel.x + 24f, panel.y + 258f, panel.width - 48f, 44f),
+        if (GUI.Button(new Rect(panel.x + 24f, panel.y + 306f, panel.width - 48f, 44f),
             "VOLTAR AO LOBBY", actionButton))
         {
             showPause = false;
