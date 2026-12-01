@@ -44,6 +44,30 @@ public class NexusPlayerHealth : MonoBehaviour
         spawnRotation = transform.rotation;
         currentHealth = maxHealth;
         currentArmor = 0;
+        ResolveRespawnPoint();
+    }
+
+    /// <summary>Uses a random Bot_Spawn_ marker when available so deathmatch respawns vary.</summary>
+    private void ResolveRespawnPoint()
+    {
+        Transform[] markers = FindObjectsByType<Transform>(FindObjectsSortMode.None);
+        System.Collections.Generic.List<Transform> points = new System.Collections.Generic.List<Transform>();
+        foreach (Transform marker in markers)
+        {
+            if (marker != null && marker.name.StartsWith("Bot_Spawn_"))
+                points.Add(marker);
+        }
+        if (points.Count == 0)
+            return;
+
+        Transform chosen = points[Random.Range(0, points.Count)];
+        Vector3 position = chosen.position;
+        if (Physics.Raycast(position + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 6f,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            position.y = hit.point.y;
+
+        spawnPosition = position;
+        spawnRotation = chosen.rotation;
     }
 
     public bool AddArmor(int amount)
@@ -79,12 +103,16 @@ private IEnumerator DeathAndRespawn()
         isDead = true;
         Died?.Invoke();
 
+        FPSDamageable damageable = GetComponent<FPSDamageable>();
+        if (damageable != null) damageable.health = 0;
+
         if (playerController != null) playerController.enabled = false;
         if (noiseEmitter != null) noiseEmitter.enabled = false;
         if (controller != null) controller.enabled = false;
 
         yield return new WaitForSeconds(respawnDelay);
 
+        ResolveRespawnPoint();
         transform.SetPositionAndRotation(spawnPosition, spawnRotation);
         currentHealth = maxHealth;
         FPSDamageable damageable = GetComponent<FPSDamageable>();

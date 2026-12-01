@@ -83,6 +83,7 @@ public class NexusBotMatchSpawner : MonoBehaviour
 
     private void Update()
     {
+        CleanupDestroyedReferences();
         if (!matchActive || !respawnEnemyBots)
             return;
 
