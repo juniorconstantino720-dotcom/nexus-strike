@@ -12,15 +12,15 @@ public static class NexusMobileControls
 
     private static readonly Rect MoveZone = new Rect(0.02f, 0.02f, 0.40f, 0.52f);
     private static readonly Rect LookZone = new Rect(0.43f, 0.18f, 0.34f, 0.54f);
-    private static readonly Rect FireZone = new Rect(0.79f, 0.29f, 0.19f, 0.38f);
-    private static readonly Rect JumpZone = new Rect(0.83f, 0.03f, 0.15f, 0.19f);
-    private static readonly Rect CrouchZone = new Rect(0.64f, 0.03f, 0.16f, 0.19f);
-    private static readonly Rect ReloadZone = new Rect(0.81f, 0.79f, 0.17f, 0.18f);
-    private static readonly Rect AimZone = new Rect(0.62f, 0.79f, 0.16f, 0.18f);
-    private static readonly Rect SwitchZone = new Rect(0.42f, 0.79f, 0.16f, 0.18f);
-    private static readonly Rect CycleGrenadeZone = new Rect(0.045f, 0.58f, 0.15f, 0.17f);
-    private static readonly Rect ThrowGrenadeZone = new Rect(0.205f, 0.58f, 0.15f, 0.17f);
-    private static readonly Rect SlideZone = new Rect(0.56f, 0.58f, 0.11f, 0.17f);
+    private static readonly Rect FireZone = new Rect(0.78f, 0.57f, 0.19f, 0.19f);
+    private static readonly Rect JumpZone = new Rect(0.14f, 0.37f, 0.10f, 0.10f);
+    private static readonly Rect CrouchZone = new Rect(0.93f, 0.78f, 0.08f, 0.08f);
+    private static readonly Rect ReloadZone = new Rect(0.257f, 0.477f, 0.085f, 0.085f);
+    private static readonly Rect AimZone = new Rect(0.657f, 0.757f, 0.085f, 0.085f);
+    private static readonly Rect SwitchZone = new Rect(0.93f, 0.51f, 0.08f, 0.08f);
+    private static readonly Rect CycleGrenadeZone = new Rect(0.492f, 0.662f, 0.075f, 0.075f);
+    private static readonly Rect ThrowGrenadeZone = new Rect(0.025f, 0.375f, 0.09f, 0.09f);
+    private static readonly Rect SlideZone = new Rect(0.65f, 0.54f, 0.08f, 0.08f);
 
     private static Vector2 Normalize(Vector2 point)
     {
@@ -187,7 +187,7 @@ public static class NexusMobileControls
 
         Touchscreen screen = Touchscreen.current;
         float unit = Mathf.Min(Screen.width, Screen.height);
-        Vector2 stickCenter = new Vector2(0.15f, 0.70f);
+        Vector2 stickCenter = new Vector2(0.15f, 0.26f);
         Vector2 stickKnob = stickCenter;
         float stickDiameter = 0.34f;
 
@@ -217,7 +217,7 @@ public static class NexusMobileControls
         DrawRing(stickKnob, stickDiameter * 0.40f, new Color(1f, 0.82f, 0.08f, 0.88f));
 
         // Left action cluster.
-        DrawAction(new Vector2(0.07f, 0.42f), 0.090f, "◆", "GRANADA", false, CycleGrenadePressed(screen));
+        DrawAction(new Vector2(0.07f, 0.42f), 0.090f, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
         DrawAction(new Vector2(0.19f, 0.42f), 0.100f, "↑", "PULO", false, JumpPressed(screen));
         DrawAction(new Vector2(0.30f, 0.52f), 0.085f, "↻", "RECARGA", false, ReloadPressed(screen));
 
