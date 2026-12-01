@@ -272,10 +272,50 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         DrawGrenadeStatus();
         DrawEconomyStatus();
         DrawDamageFlash();
+        DrawLowHealthVignette();
+        DrawLowAmmoWarning();
         DrawRespawnOverlay();
     }
 
-    private void DrawDamageFlash()
+    private void DrawLowHealthVignette()
+    {
+        if (health == null || health.IsDead || health.CurrentHealth <= 0)
+            return;
+
+        float ratio = health.CurrentHealth / (float)health.MaxHealth;
+        if (ratio > 0.30f)
+            return;
+
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
+        float alpha = Mathf.Clamp01((0.30f - ratio) / 0.30f) * (0.18f + pulse * 0.22f);
+
+        Color old = GUI.color;
+        GUI.color = new Color(0.82f, 0.04f, 0.03f, alpha);
+        float w = Screen.width;
+        float h = Screen.height;
+        float t = Mathf.Clamp(h * 0.09f, 24f, 64f);
+        GUI.DrawTexture(new Rect(0f, 0f, w, t), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(0f, h - t, w, t), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(0f, 0f, t, h), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(w - t, 0f, t, h), Texture2D.whiteTexture);
+        GUI.color = old;
+    }
+
+    private void DrawLowAmmoWarning()
+    {
+        if (weapon == null || weapon.IsReloading || weaponSystem != null && weaponSystem.IsMelee)
+            return;
+        if (weapon.ammo > 5)
+            return;
+
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f);
+        Color old = GUI.color;
+        GUI.color = new Color(1f, 0.55f, 0.08f, 0.55f + pulse * 0.45f);
+        Rect rect = NexusHUDLayout.GetRect("ammo");
+        GUI.DrawTexture(new Rect(rect.x - 3f, rect.y - 3f, rect.width + 6f, 3f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x - 3f, rect.yMax, rect.width + 6f, 3f), Texture2D.whiteTexture);
+        GUI.color = old;
+    }
     {
         if (Time.unscaledTime >= damageFlashUntil)
             return;
