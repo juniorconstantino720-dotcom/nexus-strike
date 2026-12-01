@@ -136,11 +136,13 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         }
         else if (tab == Tab.Operators)
         {
-            DrawLoadout(contentTop, contentBottom, w, "OPERADORES", false);
+            DrawInfoCard(contentTop, contentBottom, w, "OPERADORES",
+                "NEXUS-01  RECRUTA", "NEXUS-02  SOLCADO", "NEXUS-03  ELITE");
         }
         else if (tab == Tab.Weapons)
         {
-            DrawLoadout(contentTop, contentBottom, w, "ARSENAL", true);
+            DrawInfoCard(contentTop, contentBottom, w, "ARSENAL",
+                "AKM  /  RIFLE", "AWP  /  SNIPER", "FACA  /  CORPO A CORPO");
         }
         else if (tab == Tab.Store)
         {
@@ -219,48 +221,6 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.color = old;
         if (GUI.Button(play, "PLAY", playStyle))
             StartMatch();
-    }
-
-    /// <summary>Interactive loadout: selecting a weapon calls the real weapon system.</summary>
-    private void DrawLoadout(float top, float bottom, float w, string heading, bool weapons)
-    {
-        float h = bottom - top;
-        Rect card = new Rect(16f, top + 12f, Mathf.Min(w - 32f, 560f), Mathf.Clamp(h * 0.66f, 220f, 380f));
-        NexusVisualTheme.DrawAngularPanel(card,
-            new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 10f);
-        GUI.Label(new Rect(card.x + 16f, card.y + 10f, card.width - 32f, 34f), heading, cardTitle);
-
-        string[] names = weapons
-            ? new[] { "AKM  /  RIFLE", "PISTOLA", "AWP  /  SNIPER", "FACA  /  CORPO A CORPO" }
-            : new[] { "NEXUS-01  RECRUTA", "NEXUS-02  SOLCADO", "NEXUS-03  ELITE" };
-        string[] stats = weapons
-            ? new[] { "34 dano  /  30 tiros", "40 dano  /  15 tiros", "100 dano  /  5 tiros", "55 dano  /  corpo a corpo" }
-            : new[] { "Estilo tatico", "Estilo agressivo", "Estilo elite" };
-
-        NexusWeaponSystem system = FindObjectOfType<NexusWeaponSystem>();
-        float rowH = (card.height - 60f) / names.Length;
-        for (int i = 0; i < names.Length; i++)
-        {
-            Rect row = new Rect(card.x + 12f, card.y + 46f + i * rowH, card.width - 24f, rowH - 4f);
-            bool selected = weapons && system != null && system.CurrentIndex == i;
-            Color old = GUI.color;
-            GUI.color = selected ? new Color(1f, 0.82f, 0.08f, 0.20f) : new Color(1f, 1f, 1f, 0.06f);
-            GUI.DrawTexture(row, Texture2D.whiteTexture);
-            GUI.color = old;
-
-            if (GUI.Button(row, GUIContent.none, GUIStyle.none) && weapons && system != null)
-                system.SelectWeapon(i);
-
-            GUI.Label(new Rect(row.x + 10f, row.y, row.width * 0.52f, row.height), names[i], cardBody);
-            GUI.Label(new Rect(row.x + row.width * 0.54f, row.y, row.width * 0.44f, row.height), stats[i], tiny);
-        }
-
-        if (weapons)
-        {
-            Rect skin = new Rect(card.x + 12f, card.yMax - 46f, card.width - 24f, 38f);
-            if (GUI.Button(skin, "SKIN DA ARMA: " + NexusWeaponSystem.CurrentSkinName, nav))
-                NexusWeaponSystem.CycleSkin();
-        }
     }
 
     private void DrawInfoCard(float top, float bottom, float w, string heading, string a, string b, string c)
