@@ -104,6 +104,36 @@ public static class NexusMobileControls
     }
 
     private static Texture2D controlDisc;
+    private static GUIStyle cachedSymbolStyle;
+    private static GUIStyle cachedCaptionStyle;
+
+    private static GUIStyle SymbolStyle()
+    {
+        if (cachedSymbolStyle == null)
+        {
+            cachedSymbolStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold
+            };
+            cachedSymbolStyle.normal.textColor = Color.white;
+        }
+        return cachedSymbolStyle;
+    }
+
+    private static GUIStyle CaptionStyle()
+    {
+        if (cachedCaptionStyle == null)
+        {
+            cachedCaptionStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold
+            };
+            cachedCaptionStyle.normal.textColor = new Color(0.86f, 0.95f, 0.96f, 0.82f);
+        }
+        return cachedCaptionStyle;
+    }
 
     private static Texture2D GetControlDisc()
     {
@@ -152,26 +182,16 @@ public static class NexusMobileControls
         DrawDisc(center, diameter, disc);
         DrawRing(center, diameter * 1.02f, new Color(1f, 0.82f, 0.08f, pressed ? 0.75f : 0.42f));
 
-        GUIStyle symbolStyle = new GUIStyle(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.028f), 13, 22),
-            fontStyle = FontStyle.Bold
-        };
-        symbolStyle.normal.textColor = Color.white;
+        GUIStyle symbolStyle = SymbolStyle();
+        symbolStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.028f), 13, 22);
         float d = diameter * Mathf.Min(Screen.width, Screen.height);
         Rect rect = BottomLeftRect(center, diameter);
         GUI.Label(rect, symbol, symbolStyle);
 
         if (!primary)
         {
-            GUIStyle captionStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.012f), 8, 11),
-                fontStyle = FontStyle.Bold
-            };
-            captionStyle.normal.textColor = new Color(0.86f, 0.95f, 0.96f, 0.82f);
+            GUIStyle captionStyle = CaptionStyle();
+            captionStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.012f), 8, 11);
             GUI.Label(new Rect(rect.x - d * 0.12f, rect.yMax - 1f, rect.width * 1.24f, 16f), caption, captionStyle);
         }
     }

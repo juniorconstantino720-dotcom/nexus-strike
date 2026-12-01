@@ -92,6 +92,15 @@ public static class NexusVisualTheme
 
     public static GUIStyle Label(int size, Color color, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = true)
     {
+        int key = size;
+        key = key * 31 + color.GetHashCode();
+        key = key * 31 + (int)anchor;
+        key = key * 31 + (bold ? 1 : 0);
+
+        GUIStyle cached;
+        if (labelCache.TryGetValue(key, out cached))
+            return cached;
+
         GUIStyle style = new GUIStyle(GUI.skin.label)
         {
             fontSize = size,
@@ -100,8 +109,12 @@ public static class NexusVisualTheme
             wordWrap = false
         };
         style.normal.textColor = color;
+        labelCache[key] = style;
         return style;
     }
+
+    private static readonly System.Collections.Generic.Dictionary<int, GUIStyle> labelCache =
+        new System.Collections.Generic.Dictionary<int, GUIStyle>();
 
     public static GUIStyle Button(int size)
     {

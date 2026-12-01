@@ -127,7 +127,7 @@ private void Update()
         if (Time.time >= retargetAt || target == null || !target.gameObject.activeInHierarchy)
         {
             AcquireTarget();
-            retargetAt = Time.time + Random.Range(0.35f, 0.7f);
+            retargetAt = Time.time + Random.Range(0.6f, 1.0f);
         }
 
         Vector3 desired = Vector3.zero;

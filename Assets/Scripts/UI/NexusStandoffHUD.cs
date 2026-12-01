@@ -462,9 +462,9 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         Vector2 center = rect.center;
         Vector2 half = new Vector2(rect.width * 0.5f, rect.height * 0.5f);
 
-        if (Time.unscaledTime - botCacheAt > 0.5f || cachedBots == null)
+        if (Time.unscaledTime - botCacheAt > 1f || cachedBots == null)
         {
-            cachedBots = FindObjectsOfType<NexusBotAI>();
+            cachedBots = FindObjectsByType<NexusBotAI>(FindObjectsSortMode.None);
             botCacheAt = Time.unscaledTime;
         }
 
