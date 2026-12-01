@@ -261,6 +261,19 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             return;
         }
 
+        // Mobile keeps only the essentials: timers, health, ammo, crosshair,
+        // touch controls and transient feedback. PC still gets the full HUD.
+        if (mobile)
+        {
+            DrawMobileHud();
+            NexusMobileControls.DrawControls();
+            DrawDamageFlash();
+            DrawLowHealthVignette();
+            DrawLowAmmoWarning();
+            DrawRespawnOverlay();
+            return;
+        }
+
         DrawScoreboard();
         DrawHealth();
         DrawAmmo();
@@ -275,6 +288,66 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         DrawLowHealthVignette();
         DrawLowAmmoWarning();
         DrawRespawnOverlay();
+    }
+
+    private void DrawMobileHud()
+    {
+        float w = Screen.width;
+        float h = Screen.height;
+        float pad = Mathf.Clamp(w * 0.025f, 10f, 20f);
+
+        // Compact score/timer chip at the very top centre.
+        NexusDeathmatchManager dm = NexusDeathmatchManager.Instance;
+        NexusSquadMatchController squad = FindObjectOfType<NexusSquadMatchController>();
+        string top = "";
+        if (dm != null && dm.IsRunning)
+        {
+            int s = Mathf.CeilToInt(dm.TimeLeft);
+            top = (s / 60).ToString("00") + ":" + (s % 60).ToString("00") +
+                  "   " + dm.PlayerScore + ":" + dm.EnemyScore;
+        }
+        else if (squad != null && squad.IsActive)
+        {
+            top = "SQUAD  " + squad.AliveEnemies + " INIMIGOS";
+        }
+        if (!string.IsNullOrEmpty(top))
+        {
+            float chipW = Mathf.Clamp(w * 0.30f, 120f, 220f);
+            Rect chip = new Rect((w - chipW) * 0.5f, 6f, chipW, 30f);
+            Color old = GUI.color;
+            GUI.color = new Color(0.02f, 0.03f, 0.04f, 0.62f);
+            GUI.DrawTexture(chip, Texture2D.whiteTexture);
+            GUI.color = old;
+            GUI.Label(chip, top, themeTitle);
+        }
+
+        // Health: slim bar, bottom-left above the joystick.
+        if (health != null && !health.IsDead)
+        {
+            float barW = Mathf.Clamp(w * 0.24f, 90f, 170f);
+            float barH = 9f;
+            Rect bar = new Rect(pad, h - 42f, barW, barH);
+            GUI.DrawTexture(bar, Texture2D.blackTexture);
+            float ratio = Mathf.Clamp01(health.CurrentHealth / (float)health.MaxHealth);
+            Color old = GUI.color;
+            GUI.color = ratio > 0.35f ? new Color(0.12f, 0.83f, 0.48f, 1f) : new Color(0.94f, 0.22f, 0.18f, 1f);
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * ratio, bar.height), Texture2D.whiteTexture);
+            GUI.color = old;
+            GUI.Label(new Rect(bar.x, bar.y - 16f, bar.width, 16f),
+                "VIDA " + health.CurrentHealth, themeTiny);
+        }
+
+        // Ammo: compact number, bottom-right above the fire button.
+        if (weapon != null)
+        {
+            float ammoW = Mathf.Clamp(w * 0.18f, 80f, 140f);
+            Rect ammo = new Rect(w - ammoW - pad, h - 44f, ammoW, 26f);
+            string text = weapon.IsReloading ? "RECARREGANDO" : weapon.ammo + " / " + weapon.reserveAmmo;
+            GUI.Label(ammo, text, themeSmall);
+        }
+
+        DrawCrosshair();
+        DrawBanner();
     }
 
     private void DrawLowHealthVignette()
@@ -311,7 +384,11 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f);
         Color old = GUI.color;
         GUI.color = new Color(1f, 0.55f, 0.08f, 0.55f + pulse * 0.45f);
-        Rect rect = NexusHUDLayout.GetRect("ammo");
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
+        Rect rect = mobile
+            ? new Rect(Screen.width - Mathf.Clamp(Screen.width * 0.18f, 80f, 140f) - Mathf.Clamp(Screen.width * 0.025f, 10f, 20f),
+                Screen.height - 44f, Mathf.Clamp(Screen.width * 0.18f, 80f, 140f), 26f)
+            : NexusHUDLayout.GetRect("ammo");
         GUI.DrawTexture(new Rect(rect.x - 3f, rect.y - 3f, rect.width + 6f, 3f), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(rect.x - 3f, rect.yMax, rect.width + 6f, 3f), Texture2D.whiteTexture);
         GUI.color = old;
