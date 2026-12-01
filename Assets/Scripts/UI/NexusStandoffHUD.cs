@@ -393,6 +393,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         GUI.DrawTexture(new Rect(rect.x - 3f, rect.yMax, rect.width + 6f, 3f), Texture2D.whiteTexture);
         GUI.color = old;
     }
+
+    private void DrawDamageFlash()
     {
         if (Time.unscaledTime >= damageFlashUntil)
             return;
