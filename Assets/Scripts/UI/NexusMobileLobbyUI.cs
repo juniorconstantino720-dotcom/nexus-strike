@@ -89,6 +89,13 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         };
         playStyle.normal.textColor = Color.white;
         playStyle.hover.textColor = Color.white;
+
+        fieldStyle = new GUIStyle(GUI.skin.textField)
+        {
+            fontSize = Mathf.Clamp(Screen.height / 58, 12, 16),
+            alignment = TextAnchor.MiddleLeft
+        };
+        fieldStyle.normal.textColor = Color.white;
     }
 
     private void OnGUI()
@@ -297,15 +304,66 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float x = 16f;
         float cardW = Mathf.Min(w - 32f, 560f);
         string id = account != null ? account.ShortPlayerID : "--";
-        DrawBigCard(new Rect(x, top + 8f, cardW, h * 0.40f), "@", "PERFIL DO OPERADOR",
-            "ID  " + id + "   /   " + (account != null ? account.Username : "OPERADOR"), "");
-        DrawBigCard(new Rect(x, top + 16f + h * 0.40f, cardW, h * 0.30f), "LV", "CARREIRA",
+        string status = account != null && account.IsGuest ? "CONVIDADO" : "CONTA VINCULADA";
+        DrawBigCard(new Rect(x, top + 8f, cardW, h * 0.34f), "@", "PERFIL DO OPERADOR",
+            "ID  " + id + "   /   " + (account != null ? account.Username : "OPERADOR") + "   /   " + status, "");
+        DrawBigCard(new Rect(x, top + 12f + h * 0.34f, cardW, h * 0.24f), "LV", "CARREIRA",
             "NIVEL  " + NexusAccountProgression.Level + "   /   " + NexusAccountProgression.RankName, "");
+
+        float y = top + 20f + h * 0.58f;
+        if (account != null && account.IsGuest)
+        {
+            NexusVisualTheme.DrawAngularPanel(new Rect(x, y, cardW, h * 0.26f),
+                new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 10f);
+            GUI.Label(new Rect(x + 12f, y + 6f, cardW - 24f, 22f),
+                "VINCULAR CONTA (mantem seu progresso)", cardTitle);
+            float half = (cardW - 36f) * 0.5f;
+            if (GUI.Button(new Rect(x + 12f, y + 32f, half, 34f), "VINCULAR GOOGLE", navSelected))
+                _ = LinkAccountGoogle();
+            if (GUI.Button(new Rect(x + 24f + half, y + 32f, half, 34f), "VINCULAR E-MAIL", navSelected))
+                linkEmailMode = !linkEmailMode;
+            if (linkEmailMode)
+            {
+                linkEmail = GUI.TextField(new Rect(x + 12f, y + 72f, cardW - 24f, 30f), linkEmail, fieldStyle);
+                linkPassword = GUI.PasswordField(new Rect(x + 12f, y + 104f, cardW - 24f, 30f), linkPassword, '*', fieldStyle);
+                if (GUI.Button(new Rect(x + 12f, y + 138f, cardW - 24f, 32f), "CONFIRMAR VINCULACAO", navSelected))
+                    _ = LinkAccountEmail();
+                if (!string.IsNullOrEmpty(linkNotice))
+                    GUI.Label(new Rect(x + 12f, y + 172f, cardW - 24f, 20f), linkNotice, tiny);
+            }
+            else if (!string.IsNullOrEmpty(linkNotice))
+            {
+                GUI.Label(new Rect(x + 12f, y + 70f, cardW - 24f, 20f), linkNotice, tiny);
+            }
+        }
 
         // Live HUD/button adjustment, available right here in the lobby.
         NexusVisualTheme.DrawAngularPanel(new Rect(x, bottom - 60f, cardW, 46f),
             new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 8f);
         NexusMobileControls.DrawSizeControls(new Rect(x + 10f, bottom - 54f, cardW - 20f, 34f));
+    }
+
+    private string linkEmail = "";
+    private string linkPassword = "";
+    private string linkNotice = "";
+    private bool linkEmailMode;
+    private GUIStyle fieldStyle;
+
+    private async System.Threading.Tasks.Task LinkAccountGoogle()
+    {
+        if (account == null) return;
+        linkNotice = "Vinculando Google...";
+        string error = await account.LinkGoogle();
+        linkNotice = string.IsNullOrEmpty(error) ? "Conta vinculada ao Google!" : error;
+    }
+
+    private async System.Threading.Tasks.Task LinkAccountEmail()
+    {
+        if (account == null) return;
+        linkNotice = "Vinculando e-mail...";
+        string error = await account.LinkEmailPassword(linkEmail, linkPassword);
+        linkNotice = string.IsNullOrEmpty(error) ? "Conta vinculada ao e-mail!" : error;
+        if (string.IsNullOrEmpty(error)) linkEmailMode = false;
     }
 
     private void StartMatch()

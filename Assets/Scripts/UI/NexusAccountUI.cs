@@ -300,42 +300,69 @@ public sealed class NexusAccountUI : MonoBehaviour
     private void DrawAccountScreen()
     {
         bool mobile = Application.isMobilePlatform || Screen.width < 900;
-        // Only two sign-in options on the gate: Google or e-mail/password.
-        // Account creation stays available inside the service, not on this screen.
-        createMode = false;
-        GUILayout.Label("BEM-VINDO DE VOLTA", headingStyle, GUILayout.Height(24f));
-        GUILayout.Label("Entre para continuar sua operacao.", bodyStyle, GUILayout.Height(17f));
-        GUILayout.Space(10f);
+        GUILayout.Label(createMode ? "CRIE SUA CONTA" : "BEM-VINDO DE VOLTA", headingStyle, GUILayout.Height(24f));
+        GUILayout.Label(createMode ? "Cadastre-se para entrar na operacao." : "Entre ou jogue como convidado.", bodyStyle, GUILayout.Height(17f));
+        GUILayout.Space(6f);
 
-        GUI.enabled = !working;
-        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(mobile ? 62f : 48f)))
-            SubmitGoogle();
-        GUI.enabled = true;
-        GUILayout.Space(10f);
-        GUILayout.Label("OU ENTRE COM E-MAIL E SENHA", bodyStyle, GUILayout.Height(17f));
-        GUILayout.Space(4f);
-
-        GUILayout.Label("E-MAIL", labelStyle);
-        email = GUILayout.TextField(email, fieldStyle, GUILayout.Height(mobile ? 58f : 40f));
-        GUILayout.Space(5f);
-
-        GUILayout.Label("SENHA", labelStyle);
-        password = GUILayout.PasswordField(password, '*', fieldStyle, GUILayout.Height(mobile ? 58f : 40f));
-
-        GUILayout.Space(10f);
-        if (!string.IsNullOrEmpty(errorMessage))
+        if (!createMode)
         {
-            GUILayout.Label(errorMessage, errorStyle, GUILayout.MinHeight(30f));
-            GUILayout.Space(8f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("ENTRAR", createMode ? tabStyle : selectedTabStyle, GUILayout.Height(mobile ? 42f : 32f)))
+            {
+                createMode = false;
+                errorMessage = "";
+            }
+            GUILayout.Space(6f);
+            if (GUILayout.Button("CRIAR CONTA", createMode ? selectedTabStyle : tabStyle, GUILayout.Height(mobile ? 42f : 32f)))
+            {
+                createMode = true;
+                errorMessage = "";
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6f);
         }
 
         GUI.enabled = !working;
-        if (GUILayout.Button(working ? "AUTENTICANDO..." : "ENTRAR NA CONTA", buttonStyle, GUILayout.Height(mobile ? 58f : 44f)))
+        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(mobile ? 56f : 44f)))
+            SubmitGoogle();
+        GUI.enabled = true;
+        GUILayout.Space(5f);
+        GUILayout.Label("OU ENTRE COM E-MAIL E SENHA", bodyStyle, GUILayout.Height(17f));
+        GUILayout.Space(2f);
+
+        GUILayout.Label("E-MAIL", labelStyle);
+        email = GUILayout.TextField(email, fieldStyle, GUILayout.Height(mobile ? 54f : 40f));
+        GUILayout.Space(5f);
+
+        GUILayout.Label("SENHA", labelStyle);
+        password = GUILayout.PasswordField(password, '*', fieldStyle, GUILayout.Height(mobile ? 54f : 40f));
+
+        if (createMode)
+        {
+            GUILayout.Space(6f);
+            GUILayout.Label("CONFIRMAR SENHA", labelStyle);
+            confirmPassword = GUILayout.PasswordField(confirmPassword, '*', fieldStyle, GUILayout.Height(mobile ? 54f : 40f));
+        }
+
+        GUILayout.Space(6f);
+        if (!string.IsNullOrEmpty(errorMessage))
+        {
+            GUILayout.Label(errorMessage, errorStyle, GUILayout.MinHeight(30f));
+            GUILayout.Space(6f);
+        }
+
+        GUI.enabled = !working;
+        if (GUILayout.Button(working ? "AGUARDE..." : (createMode ? "CRIAR MINHA CONTA" : "ENTRAR NA CONTA"), buttonStyle, GUILayout.Height(mobile ? 54f : 42f)))
             SubmitAccount();
         GUI.enabled = true;
 
-        GUILayout.Space(8f);
-        GUILayout.Label("Sua conta e seu progresso ficam vinculados ao seu perfil.", bodyStyle);
+        if (!createMode)
+        {
+            GUILayout.Space(8f);
+            if (GUILayout.Button("JOGAR COMO CONVIDADO", tabStyle, GUILayout.Height(mobile ? 48f : 38f)))
+                SubmitGuest();
+            GUILayout.Label("Convidado pode vincular Google ou e-mail depois, no Perfil.", bodyStyle);
+        }
     }
 
     private async void RetryProfile()
@@ -344,6 +371,21 @@ public sealed class NexusAccountUI : MonoBehaviour
         working = true;
         try { await account.LoadPlayerProfile(); }
         finally { working = false; }
+    }
+
+    private async void SubmitGuest()
+    {
+        if (working) return;
+        working = true;
+        errorMessage = "";
+        string error = "";
+        try { error = await account.SignInAsGuest(); }
+        catch (System.Exception exception) { error = "Falha no modo convidado: " + exception.Message; }
+        finally { working = false; }
+
+        errorMessage = error;
+        if (string.IsNullOrEmpty(error) && account.IsAuthenticated && account.HasUsername)
+            EnterGame();
     }
 
     private async void SubmitGoogle()

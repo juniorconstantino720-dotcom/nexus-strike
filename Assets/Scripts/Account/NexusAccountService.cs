@@ -16,6 +16,7 @@ public sealed class NexusAccountService
 
     private const string RefreshTokenKey = "firebase.refreshToken";
     private const string UserIDKey = "firebase.userID";
+    private const string GuestFlagKey = "firebase.isGuest";
     private const string ShortIdAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private string apiKey { get { return NexusFirebaseConfig.ApiKey; } }
@@ -39,6 +40,7 @@ public sealed class NexusAccountService
     }
 
     public bool IsAuthenticated { get; private set; }
+    public bool IsGuest { get; private set; }
     public bool IsCheckingSession { get; private set; }
     public bool IsCheckingProfile { get; private set; }
     public bool HasUsername { get; private set; }
@@ -67,6 +69,109 @@ public sealed class NexusAccountService
     public async Task<string> SignIn(string email, string password)
     {
         return await Authenticate("accounts:signInWithPassword", email, password);
+    }
+
+    /// <summary>Anonymous Firebase session so guests can play and keep local progress.</summary>
+    public async Task<string> SignInAsGuest()
+    {
+        if (!ValidateAuthConfig())
+            return "O modo convidado precisa da configuração do Firebase.";
+
+        string url = "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + apiKey;
+        WebResponse response = await SendJson("POST", url, "{\"returnSecureToken\":true}");
+        if (!Success(response)) return FriendlyAuthError(ParseFirebaseError(response.body, response.status, response.error));
+
+        AuthResponse auth = JsonUtility.FromJson<AuthResponse>(response.body);
+        if (auth == null || string.IsNullOrEmpty(auth.idToken)) return "Não foi possível iniciar o modo convidado.";
+
+        ApplySession(auth.idToken, auth.refreshToken, auth.localId, "", true);
+        await LoadPlayerProfile();
+        return "";
+    }
+
+    /// <summary>Links the current anonymous account to an e-mail/password, keeping its UID.</summary>
+    public async Task<string> LinkEmailPassword(string newEmail, string newPassword)
+    {
+        if (!IsAuthenticated || !IsGuest)
+            return "Entre como convidado para vincular uma conta.";
+        if (string.IsNullOrWhiteSpace(newEmail) || string.IsNullOrEmpty(newPassword))
+            return "Preencha e-mail e senha.";
+        if (newPassword.Length < 6)
+            return "A senha precisa ter pelo menos 6 caracteres.";
+        if (!ValidateAuthConfig())
+            return "A autenticação online ainda precisa ser configurada no Firebase.";
+
+        string url = "https://identitytoolkit.googleapis.com/v1/accounts:update?key=" + apiKey;
+        string json = "{\"idToken\":" + Quote(IdToken) + ",\"email\":" + Quote(newEmail.Trim()) +
+                      ",\"password\":" + Quote(newPassword) + ",\"returnSecureToken\":true}";
+        WebResponse response = await SendJson("POST", url, json);
+        if (!Success(response)) return FriendlyAuthError(ParseFirebaseError(response.body, response.status, response.error));
+
+        AuthResponse auth = JsonUtility.FromJson<AuthResponse>(response.body);
+        if (auth == null || string.IsNullOrEmpty(auth.idToken)) return "O Firebase não retornou a sessão vinculada.";
+
+        // Same anonymous UID is upgraded, so local progress key survives automatically.
+        ApplySession(auth.idToken, auth.refreshToken, UserID, auth.email ?? newEmail.Trim(), false, true);
+        return "";
+    }
+
+    /// <summary>Links the current anonymous account to Google, keeping its UID.</summary>
+    public async Task<string> LinkGoogle()
+    {
+        if (!IsAuthenticated || !IsGuest)
+            return "Entre como convidado para vincular o Google.";
+        if (!ValidateAuthConfig())
+            return "A autenticação online ainda precisa ser configurada no Firebase.";
+
+        string googleIdToken = await NexusGoogleOAuth.GetIdToken();
+        if (string.IsNullOrEmpty(googleIdToken) || googleIdToken.IndexOf('.') < 0)
+            return string.IsNullOrEmpty(googleIdToken) ? "O Google não retornou um token de identidade." : googleIdToken;
+
+        string requestUri = !string.IsNullOrEmpty(projectId)
+            ? "https://" + projectId + ".firebaseapp.com/__/auth/handler"
+            : "http://localhost";
+        string postBody = "id_token=" + Uri.EscapeDataString(googleIdToken) + "&providerId=google.com";
+        string json = "{\"idToken\":" + Quote(IdToken) +
+            ",\"requestUri\":" + Quote(requestUri) +
+            ",\"postBody\":" + Quote(postBody) +
+            ",\"returnIdpCredential\":true,\"returnSecureToken\":true}";
+        string url = "https://identitytoolkit.googleapis.com/v1/accounts:linkWithIdp?key=" + apiKey;
+        WebResponse response = await SendJson("POST", url, json);
+        if (!Success(response))
+        {
+            string code = ParseFirebaseError(response.body, response.status, response.error);
+            if (code.Contains("OPERATION_NOT_ALLOWED"))
+                return "Ative o provedor Google em Firebase > Authentication > Sign-in method.";
+            return FriendlyAuthError(code);
+        }
+
+        AuthResponse auth = JsonUtility.FromJson<AuthResponse>(response.body);
+        if (auth == null || string.IsNullOrEmpty(auth.idToken)) return "O Firebase não retornou a sessão vinculada.";
+
+        ApplySession(auth.idToken, auth.refreshToken, UserID, auth.email ?? Email, false, true);
+        return "";
+    }
+
+    private void ApplySession(string idToken, string refreshToken, string userId, string email, bool guest, bool preserveProfile = false)
+    {
+        NexusSecureStore.Set(RefreshTokenKey, refreshToken);
+        NexusSecureStore.Set(UserIDKey, userId);
+        if (guest) PlayerPrefs.SetInt(GuestFlagKey, 1); else PlayerPrefs.DeleteKey(GuestFlagKey);
+        PlayerPrefs.Save();
+        Email = email ?? "";
+        UserID = userId;
+        IdToken = idToken;
+        IsGuest = guest;
+        if (!preserveProfile)
+        {
+            Username = "";
+            ShortPlayerID = "";
+            HasUsername = false;
+        }
+        ProfileError = "";
+        LastError = "";
+        IsAuthenticated = true;
+        Notify();
     }
 
     public async Task<string> SignInWithGoogle()
@@ -108,11 +213,11 @@ public sealed class NexusAccountService
         Email = auth.email ?? "";
         UserID = auth.localId;
         IdToken = auth.idToken;
+        IsGuest = false;
         Username = "";
         ShortPlayerID = "";
         HasUsername = false;
         ProfileError = "";
-        LastError = "";
         IsAuthenticated = true;
         Notify();
 
@@ -125,7 +230,10 @@ public sealed class NexusAccountService
         NexusGoogleOAuth.SignOut();
         NexusSecureStore.Delete(RefreshTokenKey);
         NexusSecureStore.Delete(UserIDKey);
+        PlayerPrefs.DeleteKey(GuestFlagKey);
+        PlayerPrefs.Save();
         IsAuthenticated = false;
+        IsGuest = false;
         Email = "";
         UserID = "";
         IdToken = "";
@@ -154,6 +262,7 @@ public sealed class NexusAccountService
         Email = auth.email;
         UserID = auth.localId;
         IdToken = auth.idToken;
+        IsGuest = false;
         Username = "";
         ShortPlayerID = "";
         HasUsername = false;
@@ -191,6 +300,7 @@ public sealed class NexusAccountService
             Email = refresh.user_email ?? "";
             UserID = refresh.user_id;
             IdToken = refresh.id_token;
+            IsGuest = PlayerPrefs.GetInt(GuestFlagKey, 0) == 1;
             IsAuthenticated = true;
             Notify();
             await LoadPlayerProfile();
