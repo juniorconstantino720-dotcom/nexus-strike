@@ -122,8 +122,8 @@ public sealed class NexusAccountUI : MonoBehaviour
         if (fieldFocusTexture == null) fieldFocusTexture = MakeTexture(new Color(0.025f, 0.065f, 0.075f));
         if (buttonTexture == null) buttonTexture = MakeTexture(new Color(0.055f, 0.105f, 0.12f));
         if (buttonHoverTexture == null) buttonHoverTexture = MakeTexture(new Color(0.075f, 0.16f, 0.17f));
-        if (googleButtonTexture == null) googleButtonTexture = MakeTexture(new Color(0.94f, 0.96f, 0.97f));
-        if (googleButtonHoverTexture == null) googleButtonHoverTexture = MakeTexture(new Color(1f, 1f, 1f));
+        if (googleButtonTexture == null) googleButtonTexture = MakeTexture(NexusVisualTheme.Yellow);
+        if (googleButtonHoverTexture == null) googleButtonHoverTexture = MakeTexture(new Color(1f, 0.90f, 0.30f));
         if (selectedTexture == null) selectedTexture = MakeTexture(NexusVisualTheme.DeepYellow);
         if (accentTexture == null) accentTexture = MakeTexture(NexusVisualTheme.Yellow);
         if (errorTexture == null) errorTexture = MakeTexture(new Color(0.22f, 0.055f, 0.055f));
@@ -300,31 +300,20 @@ public sealed class NexusAccountUI : MonoBehaviour
     private void DrawAccountScreen()
     {
         bool mobile = Application.isMobilePlatform || Screen.width < 900;
-        GUILayout.Label(createMode ? "CRIE SUA CONTA" : "BEM-VINDO DE VOLTA", headingStyle, GUILayout.Height(24f));
-        GUILayout.Label(createMode ? "Cadastre-se para entrar na operacao." : "Entre para continuar sua operacao.", bodyStyle, GUILayout.Height(17f));
-        GUILayout.Space(6f);
-
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("ENTRAR", createMode ? tabStyle : selectedTabStyle, GUILayout.Height(mobile ? 46f : 34f)))
-        {
-            createMode = false;
-            errorMessage = "";
-        }
-        GUILayout.Space(7f);
-        if (GUILayout.Button("CRIAR CONTA", createMode ? selectedTabStyle : tabStyle, GUILayout.Height(mobile ? 46f : 34f)))
-        {
-            createMode = true;
-            errorMessage = "";
-        }
-        GUILayout.EndHorizontal();
-        GUILayout.Space(7f);
+        // Only two sign-in options on the gate: Google or e-mail/password.
+        // Account creation stays available inside the service, not on this screen.
+        createMode = false;
+        GUILayout.Label("BEM-VINDO DE VOLTA", headingStyle, GUILayout.Height(24f));
+        GUILayout.Label("Entre para continuar sua operacao.", bodyStyle, GUILayout.Height(17f));
+        GUILayout.Space(10f);
 
         GUI.enabled = !working;
-        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(mobile ? 56f : 44f)))
+        if (GUILayout.Button("G   CONTINUAR COM GOOGLE", googleButtonStyle, GUILayout.Height(mobile ? 62f : 48f)))
             SubmitGoogle();
-        GUILayout.Space(5f);
+        GUI.enabled = true;
+        GUILayout.Space(10f);
         GUILayout.Label("OU ENTRE COM E-MAIL E SENHA", bodyStyle, GUILayout.Height(17f));
-        GUILayout.Space(2f);
+        GUILayout.Space(4f);
 
         GUILayout.Label("E-MAIL", labelStyle);
         email = GUILayout.TextField(email, fieldStyle, GUILayout.Height(mobile ? 58f : 40f));
@@ -333,14 +322,7 @@ public sealed class NexusAccountUI : MonoBehaviour
         GUILayout.Label("SENHA", labelStyle);
         password = GUILayout.PasswordField(password, '*', fieldStyle, GUILayout.Height(mobile ? 58f : 40f));
 
-        if (createMode)
-        {
-            GUILayout.Space(8f);
-            GUILayout.Label("CONFIRMAR SENHA", labelStyle);
-            confirmPassword = GUILayout.PasswordField(confirmPassword, '*', fieldStyle, GUILayout.Height(mobile ? 58f : 40f));
-        }
-
-        GUILayout.Space(8f);
+        GUILayout.Space(10f);
         if (!string.IsNullOrEmpty(errorMessage))
         {
             GUILayout.Label(errorMessage, errorStyle, GUILayout.MinHeight(30f));
@@ -348,7 +330,7 @@ public sealed class NexusAccountUI : MonoBehaviour
         }
 
         GUI.enabled = !working;
-        if (GUILayout.Button(working ? "AUTENTICANDO..." : (createMode ? "CRIAR MINHA CONTA" : "ENTRAR NA CONTA"), buttonStyle, GUILayout.Height(mobile ? 58f : 44f)))
+        if (GUILayout.Button(working ? "AUTENTICANDO..." : "ENTRAR NA CONTA", buttonStyle, GUILayout.Height(mobile ? 58f : 44f)))
             SubmitAccount();
         GUI.enabled = true;
 
