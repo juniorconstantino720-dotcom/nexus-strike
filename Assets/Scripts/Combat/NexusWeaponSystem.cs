@@ -74,7 +74,8 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         if (sniperVisual == null) sniperVisual = CreateSniperVisual();
         if (knifeVisual == null) knifeVisual = CreateKnifeVisual();
         skinIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_WEAPON_SKIN", 0), 0, SkinNames.Length - 1);
-        Apply(0);
+        // Tactical-shooter rule (CS/Standoff style): every round starts with the pistol.
+        Apply(1);
         ApplySkin();
         UpgradeRifleVisual(akmVisual);
     }
@@ -187,6 +188,13 @@ public sealed class NexusWeaponSystem : MonoBehaviour
     public void SelectWeapon(int slot)
     {
         if (profiles != null && slot >= 0 && slot < profiles.Length && Time.time >= nextSwitch)
+            Apply(slot);
+    }
+
+    /// <summary>Instantly equips a slot, used when a weapon is bought mid-round.</summary>
+    public void EquipBoughtWeapon(int slot)
+    {
+        if (profiles != null && slot >= 0 && slot < profiles.Length)
             Apply(slot);
     }
 

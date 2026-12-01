@@ -218,12 +218,23 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 Cursor.visible = true;
             }
         }
-        else if (GUI.Button(new Rect(Screen.width - 54f, 8f, 46f, 34f), "||", actionButton))
+        else
         {
-            showPause = true;
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            Rect shopRect = new Rect(Screen.width - 108f, 8f, 46f, 34f);
+            if (GUI.Button(shopRect, "$", actionButton))
+            {
+                showBuyMenu = true;
+                Time.timeScale = 0f;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            if (GUI.Button(new Rect(Screen.width - 54f, 8f, 46f, 34f), "||", actionButton))
+            {
+                showPause = true;
+                Time.timeScale = 0f;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
         }
 
         if (showPause)
@@ -517,7 +528,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     {
         if (economy == null) economy = NexusMatchEconomy.Instance;
         float width = Mathf.Min(440f, Screen.width * 0.90f);
-        float height = Mathf.Min(330f, Screen.height * 0.88f);
+        float height = Mathf.Min(420f, Screen.height * 0.90f);
         Rect panel = new Rect((Screen.width - width) * 0.5f,
             (Screen.height - height) * 0.5f, width, height);
         GUI.Box(panel, GUIContent.none);
@@ -534,6 +545,13 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         float buttonH = 44f;
         float y = panel.y + 82f;
 
+        // Weapons first - the core CS/Standoff buy decision.
+        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "RIFLE  $500", actionButton))
+            buyNotice = Purchase(economy != null && economy.PurchaseWeapon(0), "RIFLE");
+        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "SNIPER  $1200", actionButton))
+            buyNotice = Purchase(economy != null && economy.PurchaseWeapon(2), "SNIPER");
+
+        y += buttonH + gap;
         if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "COLETE  $650", actionButton))
             buyNotice = Purchase(economy != null && economy.PurchaseArmor(), "COLETE");
         if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "MUNICAO  $250", actionButton))
