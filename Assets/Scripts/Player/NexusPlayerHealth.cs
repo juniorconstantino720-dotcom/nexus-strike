@@ -62,7 +62,7 @@ public class NexusPlayerHealth : MonoBehaviour
         if (points.Count == 0)
             return;
 
-        Transform chosen = points[Random.Range(0, points.Count)];
+        Transform chosen = points[UnityEngine.Random.Range(0, points.Count)];
         Vector3 position = chosen.position;
         if (Physics.Raycast(position + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 6f,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -118,7 +118,6 @@ private IEnumerator DeathAndRespawn()
         ResolveRespawnPoint();
         transform.SetPositionAndRotation(spawnPosition, spawnRotation);
         currentHealth = maxHealth;
-        FPSDamageable damageable = GetComponent<FPSDamageable>();
         if (damageable != null) damageable.health = currentHealth;
 
         if (controller != null) controller.enabled = true;

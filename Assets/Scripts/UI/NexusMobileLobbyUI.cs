@@ -118,7 +118,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.DrawTexture(avatar, Texture2D.whiteTexture);
         GUI.color = NexusVisualTheme.Ink;
         GUI.Label(avatar, playerName.Substring(0, 1).ToUpperInvariant(),
-            NexusVisualTheme.Label(Mathf.Clamp(avatarSize * 0.5f, 16, 24), NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
+            NexusVisualTheme.Label(Mathf.Clamp(Mathf.RoundToInt(avatarSize * 0.5f), 16, 24), NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
         GUI.color = old;
 
         GUI.Label(new Rect(avatar.xMax + 10f, avatar.y, w * 0.5f, avatarSize * 0.58f), playerName, title);
@@ -236,7 +236,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.color = NexusVisualTheme.Yellow;
         GUI.DrawTexture(iconRect, Texture2D.whiteTexture);
         GUI.color = NexusVisualTheme.Ink;
-        GUI.Label(iconRect, icon, NexusVisualTheme.Label(Mathf.Clamp(iconSize * 0.45f, 16, 28),
+        GUI.Label(iconRect, icon, NexusVisualTheme.Label(Mathf.Clamp(Mathf.RoundToInt(iconSize * 0.45f), 16, 28),
             NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
         GUI.color = old;
 
