@@ -22,6 +22,7 @@ public class NexusPlayerHealth : MonoBehaviour
     private Quaternion spawnRotation;
     private bool isDead;
     private float protectionUntil;
+    private float respawnAt;
 
     public int CurrentHealth => currentHealth;
     public int MaxHealth => maxHealth;
@@ -29,6 +30,7 @@ public class NexusPlayerHealth : MonoBehaviour
     public int MaxArmor => maxArmor;
     public bool IsDead => isDead;
     public bool IsSpawnProtected => Time.time < protectionUntil;
+    public float RespawnRemaining => isDead ? Mathf.Max(0f, respawnAt - Time.time) : 0f;
 
     public event Action<int, int> HealthChanged;
     public event Action<int, int> ArmorChanged;
@@ -101,6 +103,7 @@ public class NexusPlayerHealth : MonoBehaviour
 private IEnumerator DeathAndRespawn()
     {
         isDead = true;
+        respawnAt = Time.time + respawnDelay;
         Died?.Invoke();
 
         FPSDamageable damageable = GetComponent<FPSDamageable>();

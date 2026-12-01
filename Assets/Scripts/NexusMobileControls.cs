@@ -11,7 +11,9 @@ public static class NexusMobileControls
     }
 
     private static readonly Rect MoveZone = new Rect(0.02f, 0.02f, 0.40f, 0.52f);
-    private static readonly Rect LookZone = new Rect(0.43f, 0.18f, 0.34f, 0.54f);
+    // Look uses the whole right side; button zones are subtracted so a drag that
+    // starts on the camera never turns into fire/aim/etc.
+    private static readonly Rect LookZone = new Rect(0.42f, 0.02f, 0.58f, 0.96f);
     private static readonly Rect FireZone = new Rect(0.78f, 0.57f, 0.19f, 0.19f);
     private static readonly Rect JumpZone = new Rect(0.14f, 0.37f, 0.10f, 0.10f);
     private static readonly Rect CrouchZone = new Rect(0.93f, 0.78f, 0.08f, 0.08f);
@@ -52,6 +54,15 @@ public static class NexusMobileControls
         return Vector2.zero;
     }
 
+    private static bool IsButtonZone(Rect area, Vector2 point)
+    {
+        return Contains(FireZone, point) || Contains(JumpZone, point) ||
+               Contains(CrouchZone, point) || Contains(ReloadZone, point) ||
+               Contains(AimZone, point) || Contains(SwitchZone, point) ||
+               Contains(CycleGrenadeZone, point) || Contains(ThrowGrenadeZone, point) ||
+               Contains(SlideZone, point) || Contains(MoveZone, point);
+    }
+
     public static Vector2 ReadLook(Touchscreen screen)
     {
         if (screen == null)
@@ -63,7 +74,7 @@ public static class NexusMobileControls
             if (!touch.press.isPressed)
                 continue;
             Vector2 start = touch.startPosition.ReadValue();
-            if (Contains(LookZone, start))
+            if (Contains(LookZone, start) && !IsButtonZone(LookZone, start))
                 result += touch.delta.ReadValue() * LookSensitivity;
         }
         return result;
@@ -85,7 +96,9 @@ public static class NexusMobileControls
             return false;
         foreach (var touch in screen.touches)
         {
-            if (touch.press.isPressed && Contains(zone, touch.position.ReadValue()))
+            // Classify by where the finger STARTED, not where it is now, so a
+            // camera drag never fires and a fire press stays fire while moving.
+            if (touch.press.isPressed && Contains(zone, touch.startPosition.ReadValue()))
                 return true;
         }
         return false;
@@ -97,7 +110,7 @@ public static class NexusMobileControls
             return false;
         foreach (var touch in screen.touches)
         {
-            if (touch.press.wasPressedThisFrame && Contains(zone, touch.position.ReadValue()))
+            if (touch.press.wasPressedThisFrame && Contains(zone, touch.startPosition.ReadValue()))
                 return true;
         }
         return false;

@@ -60,6 +60,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private GUIStyle panelText;
     private GUIStyle actionButton;
     private float spread;
+    private float damageFlashUntil;
     private bool showPause;
     private bool showBuyMenu;
     private string buyNotice = "";
@@ -125,12 +126,24 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         squadMode = FindObjectOfType<NexusSquadMatchController>();
         if (weapon != null)
             weapon.HitConfirmed += OnHitConfirmed;
+
+        FPSDamageable playerDamageable = health != null ? health.GetComponent<FPSDamageable>() : null;
+        if (playerDamageable != null)
+            playerDamageable.Damaged += OnPlayerDamaged;
+    }
+
+    private void OnPlayerDamaged(int amount)
+    {
+        damageFlashUntil = Time.unscaledTime + 0.32f;
     }
 
     private void OnDestroy()
     {
         if (weapon != null)
             weapon.HitConfirmed -= OnHitConfirmed;
+        FPSDamageable playerDamageable = health != null ? health.GetComponent<FPSDamageable>() : null;
+        if (playerDamageable != null)
+            playerDamageable.Damaged -= OnPlayerDamaged;
         Time.timeScale = 1f;
     }
 
@@ -258,6 +271,42 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         NexusMobileControls.DrawControls();
         DrawGrenadeStatus();
         DrawEconomyStatus();
+        DrawDamageFlash();
+        DrawRespawnOverlay();
+    }
+
+    private void DrawDamageFlash()
+    {
+        if (Time.unscaledTime >= damageFlashUntil)
+            return;
+
+        float alpha = Mathf.Clamp01((damageFlashUntil - Time.unscaledTime) / 0.32f) * 0.55f;
+        Color old = GUI.color;
+        GUI.color = new Color(0.85f, 0.06f, 0.05f, alpha);
+        float w = Screen.width;
+        float h = Screen.height;
+        float t = Mathf.Clamp(h * 0.035f, 10f, 26f);
+        GUI.DrawTexture(new Rect(0f, 0f, w, t), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(0f, h - t, w, t), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(0f, 0f, t, h), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(w - t, 0f, t, h), Texture2D.whiteTexture);
+        GUI.color = old;
+    }
+
+    private void DrawRespawnOverlay()
+    {
+        if (health == null || !health.IsDead)
+            return;
+
+        float w = Screen.width;
+        float h = Screen.height;
+        Color old = GUI.color;
+        GUI.color = new Color(0.02f, 0.02f, 0.03f, 0.68f);
+        GUI.DrawTexture(new Rect(0f, 0f, w, h), Texture2D.whiteTexture);
+        GUI.color = old;
+        GUI.Label(new Rect(0f, h * 0.36f, w, 60f), "VOCE FOI ELIMINADO", banner);
+        GUI.Label(new Rect(0f, h * 0.46f, w, 40f),
+            "RESPAWN EM  " + health.RespawnRemaining.ToString("0.0") + "s", panelText);
     }
 
     private void DrawEconomyStatus()
