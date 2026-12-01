@@ -72,7 +72,6 @@ jobs:
           buildMethod: NexusBuildScript.BuildIos
           allowDirtyBuild: true
           cliVersion: v0.1.77
-          githubToken: ${{ github.token }}
 
       - name: Aguardar antes da segunda tentativa do Unity
         if: steps.unity_build_1.outcome == 'failure'
@@ -92,7 +91,6 @@ jobs:
           buildMethod: NexusBuildScript.BuildIos
           allowDirtyBuild: true
           cliVersion: v0.1.77
-          githubToken: ${{ github.token }}
 
       - name: Aguardar antes da terceira tentativa do Unity
         if: steps.unity_build_2.outcome == 'failure'
@@ -112,7 +110,6 @@ jobs:
           buildMethod: NexusBuildScript.BuildIos
           allowDirtyBuild: true
           cliVersion: v0.1.77
-          githubToken: ${{ github.token }}
 
       - name: Falhar se o Unity não gerar o projeto Xcode
         if: always() && steps.unity_build_1.outcome != 'success' && steps.unity_build_2.outcome != 'success' && steps.unity_build_3.outcome != 'success'

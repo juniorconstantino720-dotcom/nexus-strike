@@ -225,7 +225,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     }
 
     /// <summary>Large card with icon, title, description and an optional action button.</summary>
-    private void DrawBigCard(Rect rect, string icon, string heading, string body, string action, System.Action onClick)
+    private void DrawBigCard(Rect rect, string icon, string heading, string body, string action = "", System.Action onClick = null)
     {
         NexusVisualTheme.DrawAngularPanel(rect,
             new Color(0.02f, 0.04f, 0.05f, 0.88f), NexusVisualTheme.Yellow, 12f);
