@@ -199,17 +199,28 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     {
         EnsureStyles();
 
-        if (GUI.Button(new Rect(14f, 14f, 88f, 38f), "MENU", actionButton))
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
+        if (!mobile)
+        {
+            if (GUI.Button(new Rect(14f, 14f, 88f, 38f), "MENU", actionButton))
+            {
+                showPause = true;
+                Time.timeScale = 0f;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+
+            if (GUI.Button(new Rect(110f, 14f, 88f, 38f), "LOJA", actionButton))
+            {
+                showBuyMenu = true;
+                Time.timeScale = 0f;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+        }
+        else if (GUI.Button(new Rect(Screen.width - 54f, 8f, 46f, 34f), "||", actionButton))
         {
             showPause = true;
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
-
-        if (GUI.Button(new Rect(110f, 14f, 88f, 38f), "LOJA", actionButton))
-        {
-            showBuyMenu = true;
             Time.timeScale = 0f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -299,12 +310,21 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             match.PlayerScore + "  :  " + match.EnemyScore, themeTitle);
     }
 
+    private Rect MobilePanel(Rect rect)
+    {
+        if (!Application.isMobilePlatform && Screen.width >= 900)
+            return rect;
+        float w = Mathf.Max(rect.width, Screen.width * 0.34f);
+        float h = Mathf.Max(rect.height, Screen.height * 0.075f);
+        return new Rect(rect.x, rect.y, w, h);
+    }
+
     private void DrawHealth()
     {
         if (health == null)
             return;
 
-        Rect rect = NexusHUDLayout.GetRect("health");
+        Rect rect = MobilePanel(NexusHUDLayout.GetRect("health"));
         NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 10f);
         GUI.Label(new Rect(rect.x + 8f, rect.y + 1f, rect.width - 16f, rect.height * 0.30f),
             "VIDA  " + health.CurrentHealth + " / " + health.MaxHealth, themeSmall);
@@ -336,7 +356,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         if (weapon == null)
             return;
 
-        Rect rect = NexusHUDLayout.GetRect("ammo");
+        Rect rect = MobilePanel(NexusHUDLayout.GetRect("ammo"));
         NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 10f);
         if (weaponSystem != null && weaponSystem.IsMelee)
         {

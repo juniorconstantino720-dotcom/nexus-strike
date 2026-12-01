@@ -146,15 +146,16 @@ public static class NexusMobileControls
 
     private static void DrawAction(Vector2 center, float diameter, string symbol, string caption, bool primary, bool pressed = false)
     {
-        DrawDisc(center, diameter, primary
-            ? new Color(1f, 0.82f, 0.08f, pressed ? 0.82f : 0.40f)
-            : new Color(0.02f, 0.02f, 0.02f, pressed ? 0.70f : 0.52f));
-        DrawRing(center, diameter * 0.98f, new Color(1f, 0.82f, 0.08f, pressed ? 0.62f : 0.30f));
+        Color disc = primary
+            ? new Color(1f, 0.82f, 0.08f, pressed ? 0.72f : 0.34f)
+            : new Color(0.03f, 0.05f, 0.06f, pressed ? 0.66f : 0.38f);
+        DrawDisc(center, diameter, disc);
+        DrawRing(center, diameter * 1.02f, new Color(1f, 0.82f, 0.08f, pressed ? 0.75f : 0.42f));
 
         GUIStyle symbolStyle = new GUIStyle(GUI.skin.label)
         {
             alignment = TextAnchor.MiddleCenter,
-            fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.032f), 15, 27),
+            fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.028f), 13, 22),
             fontStyle = FontStyle.Bold
         };
         symbolStyle.normal.textColor = Color.white;
@@ -162,14 +163,17 @@ public static class NexusMobileControls
         Rect rect = BottomLeftRect(center, diameter);
         GUI.Label(rect, symbol, symbolStyle);
 
-        GUIStyle captionStyle = new GUIStyle(GUI.skin.label)
+        if (!primary)
         {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.014f), 8, 12),
-            fontStyle = FontStyle.Bold
-        };
-        captionStyle.normal.textColor = new Color(0.86f, 0.95f, 0.96f, 0.88f);
-        GUI.Label(new Rect(rect.x - d * 0.12f, rect.yMax - 1f, rect.width * 1.24f, 18f), caption, captionStyle);
+            GUIStyle captionStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.012f), 8, 11),
+                fontStyle = FontStyle.Bold
+            };
+            captionStyle.normal.textColor = new Color(0.86f, 0.95f, 0.96f, 0.82f);
+            GUI.Label(new Rect(rect.x - d * 0.12f, rect.yMax - 1f, rect.width * 1.24f, 16f), caption, captionStyle);
+        }
     }
 
     private static void DrawRing(Vector2 center, float diameter, Color color)
@@ -210,25 +214,24 @@ public static class NexusMobileControls
             }
         }
 
-        // Joystick with a dark disc, yellow ring and lighter knob.
-        DrawRing(stickCenter, stickDiameter, new Color(0.02f, 0.02f, 0.02f, 0.48f));
-        DrawRing(stickCenter, stickDiameter * 0.96f, new Color(1f, 0.82f, 0.08f, 0.38f));
-        DrawRing(stickCenter, stickDiameter * 0.90f, new Color(0.02f, 0.02f, 0.02f, 0.44f));
-        DrawRing(stickKnob, stickDiameter * 0.40f, new Color(1f, 0.82f, 0.08f, 0.88f));
+        // Joystick with a dark disc, thin yellow ring and lighter knob.
+        DrawRing(stickCenter, stickDiameter, new Color(0.02f, 0.03f, 0.04f, 0.34f));
+        DrawRing(stickCenter, stickDiameter * 0.98f, new Color(1f, 0.82f, 0.08f, 0.30f));
+        DrawRing(stickKnob, stickDiameter * 0.36f, new Color(1f, 0.82f, 0.08f, 0.66f));
 
         // Left action cluster.
-        DrawAction(new Vector2(0.07f, 0.42f), 0.090f, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
-        DrawAction(new Vector2(0.19f, 0.42f), 0.100f, "↑", "PULO", false, JumpPressed(screen));
-        DrawAction(new Vector2(0.30f, 0.52f), 0.085f, "↻", "RECARGA", false, ReloadPressed(screen));
+        DrawAction(new Vector2(0.07f, 0.42f), 0.075f, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
+        DrawAction(new Vector2(0.19f, 0.42f), 0.085f, "↑", "PULO", false, JumpPressed(screen));
+        DrawAction(new Vector2(0.30f, 0.52f), 0.075f, "↻", "RECARGA", false, ReloadPressed(screen));
 
-        // Right action cluster: big fire disc plus surrounding controls.
-        DrawRing(new Vector2(0.87f, 0.66f), 0.215f, new Color(0.02f, 0.02f, 0.02f, 0.50f));
-        DrawRing(new Vector2(0.87f, 0.66f), 0.205f, new Color(1f, 0.82f, 0.08f, 0.42f));
-        DrawAction(new Vector2(0.87f, 0.66f), 0.180f, "●", "ATIRAR", true, FireHeld(screen));
-        DrawAction(new Vector2(0.70f, 0.80f), 0.085f, "◎", "MIRAR", false, AimHeld(screen));
-        DrawAction(new Vector2(0.97f, 0.82f), 0.080f, "↓", "AGACHAR", false, CrouchPressed(screen));
-        DrawAction(new Vector2(0.97f, 0.55f), 0.080f, "⇄", "ARMA", false, SwitchWeaponPressed(screen));
-        DrawAction(new Vector2(0.69f, 0.58f), 0.080f, "»", "SLIDE", false, SlidePressed(screen));
-        DrawAction(new Vector2(0.53f, 0.70f), 0.075f, "G", "TIPO", false, CycleGrenadePressed(screen));
+        // Right action cluster: compact fire disc + surrounding controls.
+        DrawRing(new Vector2(0.87f, 0.66f), 0.150f, new Color(0.02f, 0.03f, 0.04f, 0.36f));
+        DrawRing(new Vector2(0.87f, 0.66f), 0.145f, new Color(1f, 0.82f, 0.08f, 0.34f));
+        DrawAction(new Vector2(0.87f, 0.66f), 0.125f, "●", "ATIRAR", true, FireHeld(screen));
+        DrawAction(new Vector2(0.70f, 0.80f), 0.070f, "◎", "MIRAR", false, AimHeld(screen));
+        DrawAction(new Vector2(0.97f, 0.82f), 0.065f, "↓", "AGACHAR", false, CrouchPressed(screen));
+        DrawAction(new Vector2(0.97f, 0.55f), 0.065f, "⇄", "ARMA", false, SwitchWeaponPressed(screen));
+        DrawAction(new Vector2(0.69f, 0.58f), 0.065f, "»", "SLIDE", false, SlidePressed(screen));
+        DrawAction(new Vector2(0.53f, 0.70f), 0.060f, "G", "TIPO", false, CycleGrenadePressed(screen));
     }
 }

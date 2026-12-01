@@ -303,6 +303,16 @@ public sealed class NexusLobbyUI : MonoBehaviour
             if (GUI.Button(modeButton, labels[i], style))
                 mode = modes[i];
         }
+
+        // Mobile landscape needs its own PLAY button - the desktop side panel is
+        // hidden in this layout, so without this the mode could never be launched.
+        Rect playRect = new Rect(body.xMax - selectorW, bottomY + 62f, selectorW, 52f);
+        if (GUI.Button(playRect, "PLAY", playButton))
+            StartMatch();
+        GUI.Label(new Rect(selector.x, playRect.yMax + 2f, selector.width, 16f),
+            mode == MatchMode.Online ? "CONECTANDO AO SERVER ONLINE" :
+            (mode == MatchMode.Squad ? "SQUAD VS BOTS" : "DEATHMATCH LOCAL"),
+            NexusVisualTheme.Label(9, NexusVisualTheme.Muted, TextAnchor.MiddleRight, false));
     }
 
     private void DrawLobbySidePanels(Rect body, float side)
