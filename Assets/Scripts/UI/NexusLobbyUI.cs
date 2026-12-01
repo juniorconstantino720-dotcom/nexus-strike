@@ -30,6 +30,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
     private GUIStyle selectedButton;
     private GUIStyle playButton;
     private GUIStyle tiny;
+    private bool useMobileShell;
+    private NexusMobileLobbyUI mobileShell;
     private static Texture2D panelTexture;
     private static Texture2D backgroundTexture;
     private static Texture2D accentTexture;
@@ -69,6 +71,24 @@ public sealed class NexusLobbyUI : MonoBehaviour
         Time.timeScale = 1f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+
+        if (Application.isMobilePlatform || Screen.width < 900)
+        {
+            useMobileShell = true;
+            if (mobileShell == null)
+            {
+                GameObject shellObject = new GameObject("NEXUS_Mobile_Lobby");
+                mobileShell = shellObject.AddComponent<NexusMobileLobbyUI>();
+            }
+            mobileShell.Initialize(this);
+        }
+    }
+
+    /// <summary>Starts the requested mode from the mobile lobby shell.</summary>
+    public void LaunchMode(int selectedMode)
+    {
+        mode = (MatchMode)Mathf.Clamp(selectedMode, 0, 2);
+        StartMatch();
     }
 
     private void OnDestroy()
@@ -158,6 +178,9 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
     private void OnGUI()
     {
+        if (useMobileShell)
+            return;
+
         if (!visible)
             return;
 
@@ -824,6 +847,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
             {
                 visible = false;
                 notice = "";
+                if (useMobileShell && mobileShell != null)
+                    mobileShell.gameObject.SetActive(false);
                 Cursor.lockState = Application.isMobilePlatform ? CursorLockMode.None : CursorLockMode.Locked;
                 Cursor.visible = Application.isMobilePlatform;
                 NexusStandoffHUD.ShowBanner("CONECTANDO AO SERVER...", 2f);
@@ -872,6 +897,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
         visible = false;
         notice = "";
+        if (useMobileShell && mobileShell != null)
+            mobileShell.gameObject.SetActive(false);
         Cursor.lockState = Application.isMobilePlatform ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = Application.isMobilePlatform;
         NexusStandoffHUD.ShowBanner("BEM-VINDO, " + account.Username.ToUpperInvariant(), 2f);
@@ -906,6 +933,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
         tab = Tab.Play;
         notice = "Voce voltou ao lobby.";
         visible = true;
+        if (useMobileShell && mobileShell != null)
+            mobileShell.gameObject.SetActive(true);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
