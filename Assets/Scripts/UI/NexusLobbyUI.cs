@@ -249,7 +249,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
                 case Tab.Arsenal: DrawArsenal(main); break;
                 case Tab.Store: DrawStore(main); break;
                 case Tab.Profile: DrawProfile(main); break;
-                case Tab.Settings: DrawSettings(main); break;
+                case Tab.Settings: if (morePage == MorePage.Hud) DrawHud(main); else DrawSettings(main); break;
             }
         }
 
@@ -700,7 +700,12 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
     private void DrawHud(Rect body)
     {
-        GUI.Label(new Rect(body.x, body.y, body.width, 30f), "PERSONALIZAR HUD", section);
+        if (GUI.Button(new Rect(body.xMax - 108f, body.y, 108f, 30f), "VOLTAR", button))
+        {
+            morePage = MorePage.Settings;
+            return;
+        }
+        GUI.Label(new Rect(body.x, body.y, body.width - 116f, 30f), "PERSONALIZAR HUD", section);
         GUI.Label(new Rect(body.x, body.y + 28f, body.width, 32f),
             "Arraste os paineis para mover. Puxe o canto inferior direito para mudar o tamanho.", muted);
 
@@ -734,6 +739,9 @@ public sealed class NexusLobbyUI : MonoBehaviour
                 touchSensitivity.ToString("0.00"), muted);
             GUI.Label(new Rect(body.x, body.y + 112f, body.width, 24f),
                 "Movimento a esquerda; camera e disparo pelos controles na tela.", muted);
+            Rect hudMobile = new Rect(body.x, body.yMax - 86f, body.width, 38f);
+            if (GUI.Button(hudMobile, "PERSONALIZAR HUD", button))
+                morePage = MorePage.Hud;
             Rect saveMobile = new Rect(body.x, body.yMax - 42f, body.width, 38f);
             if (GUI.Button(saveMobile, "SALVAR CONFIGURACOES", selectedButton))
             {
@@ -765,6 +773,10 @@ public sealed class NexusLobbyUI : MonoBehaviour
         y += 120f;
         GUI.Label(new Rect(body.x, y, body.width, 62f),
             "Controles: movimento no lado esquerdo; olhar no lado direito; disparo, mira, pulo, agachar, recarregar e trocar arma pelos botoes na tela.", muted);
+
+        Rect hudButton = new Rect(body.x, body.yMax - 112f, body.width, 44f);
+        if (GUI.Button(hudButton, "PERSONALIZAR HUD", button))
+            morePage = MorePage.Hud;
 
         Rect save = new Rect(body.x, body.yMax - 58f, body.width, 46f);
         if (GUI.Button(save, "SALVAR CONFIGURACOES", selectedButton))
