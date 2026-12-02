@@ -7,7 +7,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class NexusLobbyUI : MonoBehaviour
 {
-    private enum Tab { Play, Arsenal, Career, More }
+    private enum Tab { Play, Arsenal, Store, Profile, Settings }
     private enum MorePage { Menu, Profile, Hud, Settings, Store, Pass }
     private enum MatchMode { Deathmatch, Squad, Online }
 
@@ -218,28 +218,12 @@ public sealed class NexusLobbyUI : MonoBehaviour
         float tabsY = shell.y + headerH + (compactMobile ? 2f : 8f);
         float tabH = compactMobile ? 34f : (mobileLayout ? Mathf.Clamp(h * 0.052f, 40f, 50f) : Mathf.Clamp(h * 0.052f, 38f, 58f));
         float tabGap = 6f;
-        float tabW = (contentW - tabGap * 5f) / 6f;
+        float tabW = (contentW - tabGap * 4f) / 5f;
         DrawTab(new Rect(contentX, tabsY, tabW, tabH), "JOGAR", Tab.Play);
-        if (GUI.Button(new Rect(contentX + (tabW + tabGap), tabsY, tabW, tabH),
-            "AGENTES", button))
-        {
-            tab = Tab.More;
-            morePage = MorePage.Profile;
-        }
-        DrawTab(new Rect(contentX + (tabW + tabGap) * 2f, tabsY, tabW, tabH), "ARMAS", Tab.Arsenal);
-        DrawTab(new Rect(contentX + (tabW + tabGap) * 3f, tabsY, tabW, tabH), "CARREIRA", Tab.Career);
-        if (GUI.Button(new Rect(contentX + (tabW + tabGap) * 4f, tabsY, tabW, tabH),
-            "LOJA", button))
-        {
-            tab = Tab.More;
-            morePage = MorePage.Store;
-        }
-        if (GUI.Button(new Rect(contentX + (tabW + tabGap) * 5f, tabsY, tabW, tabH),
-            "PASSE", button))
-        {
-            tab = Tab.More;
-            morePage = MorePage.Pass;
-        }
+        DrawTab(new Rect(contentX + (tabW + tabGap), tabsY, tabW, tabH), "ARMAS", Tab.Arsenal);
+        DrawTab(new Rect(contentX + (tabW + tabGap) * 2f, tabsY, tabW, tabH), "LOJA", Tab.Store);
+        DrawTab(new Rect(contentX + (tabW + tabGap) * 3f, tabsY, tabW, tabH), "PERFIL", Tab.Profile);
+        DrawTab(new Rect(contentX + (tabW + tabGap) * 4f, tabsY, tabW, tabH), "CONFIG.", Tab.Settings);
 
         float bodyY = tabsY + tabH + (compactMobile ? 8f : 15f);
         float footerH = compactMobile ? 42f : Mathf.Clamp(h * 0.075f, 52f, 82f);
@@ -263,8 +247,9 @@ public sealed class NexusLobbyUI : MonoBehaviour
             {
                 case Tab.Play: DrawPlay(main); break;
                 case Tab.Arsenal: DrawArsenal(main); break;
-                case Tab.Career: DrawCareer(main); break;
-                case Tab.More: DrawMore(main); break;
+                case Tab.Store: DrawStore(main); break;
+                case Tab.Profile: DrawProfile(main); break;
+                case Tab.Settings: DrawSettings(main); break;
             }
         }
 
