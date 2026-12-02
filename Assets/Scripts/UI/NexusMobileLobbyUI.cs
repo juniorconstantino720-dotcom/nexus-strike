@@ -8,7 +8,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class NexusMobileLobbyUI : MonoBehaviour
 {
-    private enum Tab { Play, Operators, Weapons, Store, Profile }
+    private enum Tab { Play, Weapons, Store, Profile, Settings }
 
     private NexusLobbyUI owner;
     private NexusAccountService account;
@@ -33,7 +33,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         "Voce e aliados contra a IA",
         "Mata-mata com jogadores reais"
     };
-    private static readonly string[] NavNames = { "JOGAR", "AGENTES", "ARMAS", "LOJA", "PERFIL" };
+    private static readonly string[] NavNames = { "JOGAR", "ARMAS", "LOJA", "PERFIL", "CONFIG." };
 
     public void Initialize(NexusLobbyUI lobby)
     {
@@ -130,7 +130,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             NexusVisualTheme.Label(13, NexusVisualTheme.Yellow, TextAnchor.MiddleRight));
 
         if (GUI.Button(new Rect(w - 58f, avatar.y + 2f, 44f, avatarSize - 4f), "⚙", nav))
-            tab = Tab.Profile;
+            tab = Tab.Settings;
 
         // --- Centre content (operator is rendered behind by NexusLobbyCharacter) ---
         float bottomH = Mathf.Clamp(h * 0.17f, 92f, 140f);
@@ -141,10 +141,6 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         {
             DrawPlay(contentTop, contentBottom, w);
         }
-        else if (tab == Tab.Operators)
-        {
-            DrawOperators(contentTop, contentBottom, w);
-        }
         else if (tab == Tab.Weapons)
         {
             DrawWeapons(contentTop, contentBottom, w);
@@ -153,9 +149,13 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         {
             DrawStore(contentTop, contentBottom, w);
         }
-        else
+        else if (tab == Tab.Profile)
         {
             DrawProfile(contentTop, contentBottom, w);
+        }
+        else
+        {
+            DrawSettings(contentTop, contentBottom, w);
         }
 
         if (!string.IsNullOrEmpty(notice))
@@ -296,6 +296,54 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             "Skins de armas, uniformes e itens cosmeticos em atualizacao futura.", "");
         DrawBigCard(new Rect(x, top + 16f + h * 0.42f, cardW, h * 0.42f), "!!", "PASSE DE BATALHA",
             "Temporadas e recompensas planejadas. Seu nivel evolui independente.", "");
+    }
+
+    private void DrawSettings(float top, float bottom, float w)
+    {
+        float x = 16f;
+        float contentW = Mathf.Max(180f, w - 32f);
+        float y = top + 8f;
+
+        GUI.Label(new Rect(x, y, contentW, 28f), "CONFIGURACOES", cardTitle);
+        y += 34f;
+        GUI.Label(new Rect(x, y, contentW, 22f), "SENSIBILIDADE DA MIRA", cardBody);
+        y += 24f;
+
+        float sensitivity = NexusMobileControls.LookSensitivity;
+        sensitivity = GUI.HorizontalSlider(new Rect(x, y, contentW, 28f), sensitivity, 0.03f, 0.30f);
+        GUI.Label(new Rect(x, y + 26f, contentW, 20f), "MIRA  " + sensitivity.ToString("0.00"), subtitle);
+        y += 54f;
+
+        float buttonH = 34f;
+        if (GUI.Button(new Rect(x, y, contentW, buttonH), "SALVAR SENSIBILIDADE", navSelected))
+        {
+            NexusMobileControls.SetLookSensitivity(sensitivity);
+            PlayerPrefs.SetFloat("NEXUS_TOUCH_SENS", sensitivity);
+            PlayerPrefs.Save();
+            notice = "Sensibilidade salva.";
+        }
+
+        y += buttonH + 10f;
+        GUI.Label(new Rect(x, y, contentW, 22f), "EDITOR DE HUD  /  ARRASTE E REDIMENSIONE", cardBody);
+        y += 24f;
+
+        float actionsY = bottom - 42f;
+        float previewH = Mathf.Max(110f, actionsY - y - 8f);
+        Rect preview = new Rect(x, y, contentW, previewH);
+        NexusHUDLayout.DrawEditor(preview);
+
+        float gap = 8f;
+        float half = (contentW - gap) * 0.5f;
+        if (GUI.Button(new Rect(x, actionsY, half, 34f), "RESTAURAR", nav))
+        {
+            NexusHUDLayout.Reset();
+            notice = "HUD restaurado.";
+        }
+        if (GUI.Button(new Rect(x + half + gap, actionsY, half, 34f), "SALVAR HUD", navSelected))
+        {
+            NexusHUDLayout.Save();
+            notice = "HUD salvo neste dispositivo.";
+        }
     }
 
     private void DrawProfile(float top, float bottom, float w)
