@@ -15,6 +15,7 @@ public class NexusAwarenessGeometry : MonoBehaviour
     [Range(8, 48)] public int arcSegments = 24;
 
     [Header("Visual Style")]
+    [SerializeField] private bool showDebugGeometry = false;
     public float lineWidth = 0.025f;
     public float groundOffset = 0.055f;
     public Color rangeColor = new Color(0.10f, 0.78f, 1f, 0.72f);
@@ -29,6 +30,11 @@ public class NexusAwarenessGeometry : MonoBehaviour
 
     private void Awake()
     {
+        // Tactical range/FOV lines are debug visualization, not player-facing art.
+        // Keep them off by default to avoid colored rings on the playable floor.
+        if (!showDebugGeometry)
+            return;
+
         outerRing = CreateLine("Awareness_Range_Ring", rangeColor, true);
         innerRing = CreateLine("Awareness_Inner_Ring", innerColor, true);
         fieldArc = CreateLine("Awareness_Field_Arc", fieldColor, false);
