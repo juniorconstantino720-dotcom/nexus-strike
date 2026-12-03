@@ -139,6 +139,14 @@ jobs:
           printf '%s' "$IOS_P12_BASE64" | base64 --decode > "$P12_PATH"
           printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
           test -s "$P12_PATH" && test -s "$PROFILE_PATH"
+          # Pin the exact uploaded profile bytes so a stale/truncated Base64 secret
+          # fails with a useful message instead of the opaque macOS CMS decoder error.
+          EXPECTED_PROFILE_SHA256="29353dd63d36a6bdd43f274cded71814b5e57ccac63f6b57afd13eada7386431"
+          ACTUAL_PROFILE_SHA256="$(shasum -a 256 "$PROFILE_PATH" | awk '{print $1}')"
+          if [ "$ACTUAL_PROFILE_SHA256" != "$EXPECTED_PROFILE_SHA256" ]; then
+            echo "::error::IOS_PROVISIONING_PROFILE_BASE64 não corresponde ao NEXUS STRIKE.mobileprovision enviado. SHA-256 esperado: $EXPECTED_PROFILE_SHA256; recebido: $ACTUAL_PROFILE_SHA256. Atualize esse secret com o Base64 do arquivo correto."
+            exit 1
+          fi
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
@@ -162,14 +170,21 @@ jobs:
           security find-identity -v -p codesigning "$KEYCHAIN_PATH"
           echo "::endgroup::"
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
+          # Verify the CMS signature and unwrap the profile with OpenSSL.
+          # This also distinguishes an invalid secret from a macOS Security.framework decode issue.
+          if ! openssl cms -verify -inform DER -in "$PROFILE_PATH" -noverify -out "$RUNNER_TEMP/profile.plist" 2>"$RUNNER_TEMP/profile-cms-verify.log"; then
+            echo "::error::O conteúdo Base64 decodificado não passou na verificação CMS do provisioning profile."
+            cat "$RUNNER_TEMP/profile-cms-verify.log"
+            exit 1
+          fi
+          plutil -lint "$RUNNER_TEMP/profile.plist"
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
           TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
           PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
           PROFILE_BUNDLE_ID="${PROFILE_APP_ID#*.}"
           test "$PROFILE_BUNDLE_ID" = "com.nexusstrike.game"
           cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-          IDENTITY_LINE="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -E 'Apple (Development|Distribution):' | head -n 1 || true)"
+          IDENTITY_LINE="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -E '(Apple (Development|Distribution)|iPhone (Developer|Distribution)):' | head -n 1 || true)"
           if [ -z "$IDENTITY_LINE" ]; then echo "::error::Nenhuma identidade Apple Development/Distribution foi importada do P12."; security find-identity -v -p codesigning "$KEYCHAIN_PATH"; exit 1; fi
           SIGN_IDENTITY="$(printf '%s' "$IDENTITY_LINE" | sed -E 's/^[[:space:]]*[0-9]+\) ([0-9A-F]+) "([^"]+)".*/\2/')"
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
@@ -179,6 +194,7 @@ jobs:
           echo "Identidade de assinatura: $SIGN_IDENTITY"
 
       - name: Arquivar e assinar aplicativo iOS
+        id: archive_ipa
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE/build/iOS"
@@ -214,7 +230,8 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP_CHECK"
           if [ -d "$APP_CHECK/Frameworks/UnityFramework.framework" ]; then codesign --verify --strict --verbose=2 "$APP_CHECK/Frameworks/UnityFramework.framework"; fi
           test -s "$APP_CHECK/embedded.mobileprovision"
-          security cms -D -i "$APP_CHECK/embedded.mobileprovision" > "$RUNNER_TEMP/embedded-profile.plist"
+          openssl cms -verify -inform DER -in "$APP_CHECK/embedded.mobileprovision" -noverify -out "$RUNNER_TEMP/embedded-profile.plist" 2>"$RUNNER_TEMP/embedded-profile-cms.log" || { echo "::error::O provisioning profile incorporado ao IPA falhou na verificação CMS."; cat "$RUNNER_TEMP/embedded-profile-cms.log"; exit 1; }
+          plutil -lint "$RUNNER_TEMP/embedded-profile.plist"
           EMBEDDED_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/embedded-profile.plist")
           case "$EMBEDDED_APP_ID" in *".com.nexusstrike.game") ;; *) echo "::error::Provisioning profile incorporado não corresponde ao Bundle ID"; exit 1 ;; esac
           echo "IPA assinado e validado: $GITHUB_WORKSPACE/NEXUS-STRIKE.ipa"
@@ -268,7 +285,7 @@ jobs:
           compression-level: 0
 
       - name: Falhar se o upload não funcionar após 3 tentativas
-        if: always() && steps.upload_ipa_1.outcome != 'success' && steps.upload_ipa_2.outcome != 'success' && steps.upload_ipa_3.outcome != 'success'
+        if: always() && steps.archive_ipa.outcome == 'success' && steps.upload_ipa_1.outcome != 'success' && steps.upload_ipa_2.outcome != 'success' && steps.upload_ipa_3.outcome != 'success'
         run: |
           echo "::error::GitHub artifact upload failed after 3 attempts."
           exit 1
