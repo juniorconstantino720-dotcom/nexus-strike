@@ -33,10 +33,13 @@ public class NexusAwarenessGeometry : MonoBehaviour
 
     private void Awake()
     {
-        // Keep tactical editor/debug overlays out of normal FPS gameplay.
-        // Enable this only when intentionally debugging awareness ranges.
+        // The ground rings and FOV rays are diagnostics, not player-facing art.
+        // Also hide any legacy children serialized by an older version.
         if (!showDebugGeometry)
+        {
+            HideLegacyDebugLines();
             return;
+        }
 
         outerRing = CreateLine("Awareness_Range_Ring", rangeColor, true);
         innerRing = CreateLine("Awareness_Inner_Ring", innerColor, true);
@@ -52,7 +55,30 @@ public class NexusAwarenessGeometry : MonoBehaviour
         innerRadius = Mathf.Clamp(innerRadius, 0.5f, awarenessRadius - 0.1f);
         circleSegments = Mathf.Clamp(circleSegments, 16, 96);
         arcSegments = Mathf.Clamp(arcSegments, 8, 48);
-        if (Application.isPlaying && outerRing != null) RefreshGeometry();
+
+        if (!showDebugGeometry)
+        {
+            if (Application.isPlaying)
+                HideLegacyDebugLines();
+            return;
+        }
+
+        if (Application.isPlaying && outerRing != null)
+            RefreshGeometry();
+    }
+
+    private void HideLegacyDebugLines()
+    {
+        LineRenderer[] existing = GetComponentsInChildren<LineRenderer>(true);
+        for (int i = 0; i < existing.Length; i++)
+        {
+            LineRenderer line = existing[i];
+            if (line == null || !line.gameObject.name.StartsWith("Awareness_"))
+                continue;
+
+            line.enabled = false;
+            line.positionCount = 0;
+        }
     }
 
     private LineRenderer CreateLine(string objectName, Color color, bool loop)
