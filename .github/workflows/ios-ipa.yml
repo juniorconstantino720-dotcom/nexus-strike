@@ -186,6 +186,22 @@ jobs:
           cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
           IDENTITY_LINE="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -E '(Apple (Development|Distribution)|iPhone (Developer|Distribution)):' | head -n 1 || true)"
           if [ -z "$IDENTITY_LINE" ]; then echo "::error::Nenhuma identidade Apple Development/Distribution foi importada do P12."; security find-identity -v -p codesigning "$KEYCHAIN_PATH"; exit 1; fi
+          IDENTITY_SHA1="$(printf '%s' "$IDENTITY_LINE" | sed -E 's/^[[:space:]]*[0-9]+\) ([0-9A-Fa-f]{40}) .*/\1/' | tr '[:lower:]' '[:upper:]')"
+          PROFILE_CERT_SHA1S="$(python3 - "$RUNNER_TEMP/profile.plist" <<'PY'
+          import hashlib, plistlib, sys
+          with open(sys.argv[1], "rb") as f:
+              profile = plistlib.load(f)
+          for cert in profile.get("DeveloperCertificates", []):
+              print(hashlib.sha1(cert).hexdigest().upper())
+          PY
+          )"
+          if ! printf '%s\\n' "$PROFILE_CERT_SHA1S" | grep -Fxq "$IDENTITY_SHA1"; then
+            echo "::error::O certificado importado do P12 não está entre os DeveloperCertificates do provisioning profile."
+            echo "P12 SHA-1: $IDENTITY_SHA1"
+            echo "Profile certificate SHA-1 values:"
+            printf '%s\\n' "$PROFILE_CERT_SHA1S"
+            exit 1
+          fi
           SIGN_IDENTITY="$(printf '%s' "$IDENTITY_LINE" | sed -E 's/^[[:space:]]*[0-9]+\) ([0-9A-F]+) "([^"]+)".*/\2/')"
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
