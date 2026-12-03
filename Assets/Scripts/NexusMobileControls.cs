@@ -83,12 +83,21 @@ public static class NexusMobileControls
             if (!touch.press.isPressed)
                 continue;
             Vector2 start = touch.startPosition.ReadValue();
-            if (!Contains(MoveZone, start))
+            if (!Contains(MoveZone, start) || IsMoveActionZone(start))
                 continue;
             Vector2 current = touch.position.ReadValue();
             return Vector2.ClampMagnitude((current - start) / Mathf.Max(1f, radius), 1f);
         }
         return Vector2.zero;
+    }
+
+    private static bool IsMoveActionZone(Vector2 point)
+    {
+        // The left-side action buttons overlap the broad joystick hit area.
+        // Exclude them so one finger press cannot trigger movement and an action.
+        return ContainsButton(ThrowGrenadeZone, point) ||
+               ContainsButton(JumpZone, point) ||
+               ContainsButton(ReloadZone, point);
     }
 
     private static bool IsButtonZone(Vector2 point)
@@ -300,7 +309,7 @@ public static class NexusMobileControls
                 if (!touch.press.isPressed)
                     continue;
                 Vector2 start = touch.startPosition.ReadValue();
-                if (!Contains(MoveZone, start))
+                if (!Contains(MoveZone, start) || IsMoveActionZone(start))
                     continue;
 
                 stickCenter = Normalize(start);
