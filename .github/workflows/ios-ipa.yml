@@ -195,11 +195,11 @@ jobs:
               print(hashlib.sha1(cert).hexdigest().upper())
           PY
           )"
-          if ! printf '%s\\n' "$PROFILE_CERT_SHA1S" | grep -Fxq "$IDENTITY_SHA1"; then
+          if ! printf '%s\n' "$PROFILE_CERT_SHA1S" | grep -Fxq "$IDENTITY_SHA1"; then
             echo "::error::O certificado importado do P12 não está entre os DeveloperCertificates do provisioning profile."
             echo "P12 SHA-1: $IDENTITY_SHA1"
             echo "Profile certificate SHA-1 values:"
-            printf '%s\\n' "$PROFILE_CERT_SHA1S"
+            printf '%s\n' "$PROFILE_CERT_SHA1S"
             exit 1
           fi
           SIGN_IDENTITY="$(printf '%s' "$IDENTITY_LINE" | sed -E 's/^[[:space:]]*[0-9]+\) ([0-9A-F]+) "([^"]+)".*/\2/')"
