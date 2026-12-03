@@ -168,10 +168,14 @@ jobs:
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
           TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
           PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
-          PROFILE_BUNDLE_ID="${PROFILE_APP_ID#*.}"
-          test "$PROFILE_BUNDLE_ID" = "com.nexusstrike.game"
+          # Accept an exact App ID or a valid wildcard development profile.
+          case "$PROFILE_APP_ID" in
+            "$TEAM_ID.com.nexusstrike.game") PROFILE_BUNDLE_ID="com.nexusstrike.game" ;;
+            "$TEAM_ID.*") PROFILE_BUNDLE_ID="*" ;;
+            *) echo "::error::Provisioning profile App ID incompatível. Team=$TEAM_ID; App ID=$PROFILE_APP_ID; esperado=$TEAM_ID.com.nexusstrike.game ou $TEAM_ID.*"; exit 1 ;;
+          esac
           cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-          IDENTITY_LINE="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -E 'Apple (Development|Distribution):' | head -n 1 || true)"
+          IDENTITY_LINE="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -E '(Apple (Development|Distribution)|iPhone (Developer|Distribution)):' | head -n 1 || true)"
           if [ -z "$IDENTITY_LINE" ]; then echo "::error::Nenhuma identidade Apple Development/Distribution foi importada do P12."; security find-identity -v -p codesigning "$KEYCHAIN_PATH"; exit 1; fi
           SIGN_IDENTITY="$(printf '%s' "$IDENTITY_LINE" | sed -E 's/^[[:space:]]*[0-9]+\) ([0-9A-F]+) "([^"]+)".*/\2/')"
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
