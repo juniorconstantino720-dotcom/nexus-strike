@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -148,6 +149,11 @@ public static class NexusFPSPlaymodeSmokeTest
         Require(spawner != null && spawner.BotPrefab != null, "Bot spawner or soldier prefab missing.");
         Require(deathmatch != null, "NexusDeathmatchManager missing.");
         Require(squad != null, "NexusSquadMatchController missing.");
+        ValidateAwarenessOverlay(player);
+
+        FPSDamageable playerDamageable = player.GetComponent<FPSDamageable>();
+        Require(playerDamageable != null && IsRegisteredDamageable(playerDamageable),
+            "FPS_Player damageable is missing from the shared bot perception registry.");
 
         player.enabled = true;
         weapon.enabled = true;
@@ -319,7 +325,10 @@ public static class NexusFPSPlaymodeSmokeTest
             if (bot == null)
                 continue;
             Require(bot.GetComponent<NexusBotAI>() != null, bot.name + " has no NexusBotAI.");
-            Require(bot.GetComponent<FPSDamageable>() != null, bot.name + " has no FPSDamageable.");
+            FPSDamageable damageable = bot.GetComponent<FPSDamageable>();
+            Require(damageable != null, bot.name + " has no FPSDamageable.");
+            Require(IsRegisteredDamageable(damageable),
+                bot.name + " is missing from the shared bot perception registry.");
             NexusTeamMember team = bot.GetComponent<NexusTeamMember>();
             Require(team != null && team.TeamId == 1, bot.name + " has incorrect team assignment.");
         }
@@ -357,6 +366,8 @@ public static class NexusFPSPlaymodeSmokeTest
 
         Require(!first.activeInHierarchy && damageable.health == 0,
             "Lethal damage did not disable the bot.");
+        Require(!IsRegisteredDamageable(damageable),
+            "An eliminated bot remained in the active damageable registry.");
         Require(deathmatch.PlayerScore == 1,
             "Player score did not increment after a bot elimination.");
         Require(spawner.ActiveEnemyCount == 4,
@@ -400,6 +411,34 @@ public static class NexusFPSPlaymodeSmokeTest
         string path = Path.Combine(Directory.GetCurrentDirectory(), CapturePath);
         if (File.Exists(path))
             Debug.Log("[NEXUS SMOKE] Game view capture saved to " + path);
+    }
+
+    private static void ValidateAwarenessOverlay(FPSPlayerController player)
+    {
+        NexusAwarenessGeometry geometry = player.GetComponent<NexusAwarenessGeometry>();
+        Require(geometry != null, "Tactical awareness geometry component is missing.");
+
+        LineRenderer[] lines = player.GetComponentsInChildren<LineRenderer>(true);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            LineRenderer line = lines[i];
+            if (line == null || !line.gameObject.name.StartsWith("Awareness_"))
+                continue;
+
+            Require(!line.enabled || line.positionCount == 0,
+                "A player-facing awareness/FOV debug line is still visible on the ground.");
+        }
+    }
+
+    private static bool IsRegisteredDamageable(FPSDamageable target)
+    {
+        IReadOnlyList<FPSDamageable> active = FPSDamageable.ActiveInstances;
+        for (int i = 0; i < active.Count; i++)
+        {
+            if (active[i] == target)
+                return true;
+        }
+        return false;
     }
 
     private static void Require(bool condition, string message)
