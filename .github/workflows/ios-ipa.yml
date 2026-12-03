@@ -206,9 +206,7 @@ jobs:
         continue-on-error: true
         with:
           name: NEXUS-STRIKE-Unsigned-IPA
-          path: |
-            NEXUS-STRIKE-Unsigned.ipa
-            build/iOS/Info.plist
+          path: NEXUS-STRIKE-Unsigned.ipa
           if-no-files-found: error
           compression-level: 0
 
@@ -223,9 +221,7 @@ jobs:
         continue-on-error: true
         with:
           name: NEXUS-STRIKE-Unsigned-IPA
-          path: |
-            NEXUS-STRIKE-Unsigned.ipa
-            build/iOS/Info.plist
+          path: NEXUS-STRIKE-Unsigned.ipa
           if-no-files-found: error
           overwrite: true
           compression-level: 0
@@ -241,9 +237,7 @@ jobs:
         continue-on-error: true
         with:
           name: NEXUS-STRIKE-Unsigned-IPA
-          path: |
-            NEXUS-STRIKE-Unsigned.ipa
-            build/iOS/Info.plist
+          path: NEXUS-STRIKE-Unsigned.ipa
           if-no-files-found: error
           overwrite: true
           compression-level: 0
@@ -260,7 +254,5 @@ jobs:
           tag_name: ios-build-${{ github.run_number }}
           name: NEXUS STRIKE iOS Build ${{ github.run_number }}
           generate_release_notes: true
-          files: |
-            NEXUS-STRIKE-Unsigned.ipa
-            build/iOS/Info.plist
+          files: NEXUS-STRIKE-Unsigned.ipa
           fail_on_unmatched_files: true
