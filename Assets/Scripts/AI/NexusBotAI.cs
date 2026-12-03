@@ -130,7 +130,11 @@ private void Update()
             return;
         }
 
-        if (Time.time >= retargetAt || target == null || !target.gameObject.activeInHierarchy)
+        // A null target waits for its staggered first scan; an eliminated target
+        // triggers an immediate replacement scan.
+        bool targetInvalid = target != null &&
+            (!target.gameObject.activeInHierarchy || target.health <= 0);
+        if (Time.time >= retargetAt || targetInvalid)
         {
             AcquireTarget();
             retargetAt = Time.time + Random.Range(0.6f, 1.0f);
