@@ -4756,7 +4756,6 @@ GameObject:
   - component: {fileID: 139693549}
   - component: {fileID: 139693547}
   - component: {fileID: 139693546}
-  - component: {fileID: 139693550}
   - component: {fileID: 139693551}
   - component: {fileID: 139693552}
   - component: {fileID: 139693554}
@@ -4847,28 +4846,6 @@ Transform:
   - {fileID: 1354873353}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &139693550
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 139693545}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4dbeafadecda28048984687001cfd84c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NexusAwarenessGeometry
-  awarenessRadius: 14
-  innerRadius: 6
-  fieldOfView: 100
-  circleSegments: 64
-  arcSegments: 24
-  lineWidth: 0.025
-  groundOffset: 0.055
-  rangeColor: {r: 0.1, g: 0.78, b: 1, a: 0.72}
-  innerColor: {r: 0.1, g: 0.95, b: 0.72, a: 0.48}
-  fieldColor: {r: 1, g: 0.72, b: 0.16, a: 0.9}
 --- !u!114 &139693551
 MonoBehaviour:
   m_ObjectHideFlags: 0
