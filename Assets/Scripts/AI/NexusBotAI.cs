@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
@@ -185,7 +186,7 @@ private void Update()
 
 private void AcquireTarget()
     {
-        FPSDamageable[] candidates = FindObjectsByType<FPSDamageable>();
+        IEnumerable<FPSDamageable> candidates = FPSDamageable.ActiveInstances;
         NexusTeamMember ownTeam = GetComponent<NexusTeamMember>();
         int ownTeamId = ownTeam != null ? ownTeam.TeamId : 1;
         float best = detectionRange;
