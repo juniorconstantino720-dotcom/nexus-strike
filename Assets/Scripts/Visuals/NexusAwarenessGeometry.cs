@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Lightweight tactical awareness geometry around the local player.
-/// Draws a ground-range ring, a secondary ring, and a forward field-of-view arc.
+/// Optional debug-only tactical awareness geometry around the local player.
+/// This is visual feedback only; bot sight and hearing are calculated by their
+/// own gameplay systems and do not depend on these renderers.
 /// </summary>
 [DisallowMultipleComponent]
 public class NexusAwarenessGeometry : MonoBehaviour
@@ -13,6 +14,9 @@ public class NexusAwarenessGeometry : MonoBehaviour
     [Range(20f, 160f)] public float fieldOfView = 100f;
     [Range(16, 96)] public int circleSegments = 64;
     [Range(8, 48)] public int arcSegments = 24;
+
+    [Header("Debug Visualization")]
+    [SerializeField] private bool showDebugGeometry = false;
 
     [Header("Visual Style")]
     public float lineWidth = 0.025f;
@@ -29,6 +33,11 @@ public class NexusAwarenessGeometry : MonoBehaviour
 
     private void Awake()
     {
+        // Keep tactical editor/debug overlays out of normal FPS gameplay.
+        // Enable this only when intentionally debugging awareness ranges.
+        if (!showDebugGeometry)
+            return;
+
         outerRing = CreateLine("Awareness_Range_Ring", rangeColor, true);
         innerRing = CreateLine("Awareness_Inner_Ring", innerColor, true);
         fieldArc = CreateLine("Awareness_Field_Arc", fieldColor, false);
