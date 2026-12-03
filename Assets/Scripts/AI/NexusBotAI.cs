@@ -47,6 +47,11 @@ private float wanderUntil;
     private void Awake()
     {
         EnsureComponents();
+
+        // Stagger the first perception tick so a large bot wave does not scan
+        // the whole scene on the same frame.
+        retargetAt = Time.time + Random.Range(0.05f, 0.85f);
+        nextStrafeAt = Time.time + Random.Range(0f, Mathf.Max(0.35f, strafeInterval));
     }
 
     private void EnsureComponents()
@@ -101,7 +106,7 @@ private float wanderUntil;
         flashUntil = Mathf.Max(flashUntil, Time.time + Mathf.Max(0.1f, duration));
         target = null;
         hasHeardNoise = false;
-        retargetAt = flashUntil;
+        retargetAt = flashUntil + Random.Range(0f, 0.35f);
     }
 
     private float SpeedMultiplier()
@@ -125,7 +130,11 @@ private void Update()
             return;
         }
 
-        if (Time.time >= retargetAt || target == null || !target.gameObject.activeInHierarchy)
+        // A null target waits for its staggered first scan; an eliminated target
+        // triggers an immediate replacement scan.
+        bool targetInvalid = target != null &&
+            (!target.gameObject.activeInHierarchy || target.health <= 0);
+        if (Time.time >= retargetAt || targetInvalid)
         {
             AcquireTarget();
             retargetAt = Time.time + Random.Range(0.6f, 1.0f);
@@ -146,15 +155,13 @@ private void Update()
                 }
                 else if (distance <= attackRange)
                 {
-                    // Keep pressure on the target instead of becoming a stationary turret.
+                    // Short lateral strafes keep bots from standing still in gunfights.
                     if (Time.time >= nextStrafeAt)
                     {
                         strafeDir = Random.value < 0.5f ? -1f : 1f;
-                        nextStrafeAt = Time.time + Mathf.Max(0.25f, strafeInterval);
+                        nextStrafeAt = Time.time + Mathf.Max(0.35f, strafeInterval);
                     }
-
-                    Vector3 strafeDirection = transform.right * strafeDir;
-                    desired = AvoidObstacles(strafeDirection) * 0.65f;
+                    desired = AvoidObstacles(transform.right * strafeDir) * 0.38f;
                 }
 
                 Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
@@ -196,21 +203,24 @@ private void Update()
 
         if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
         verticalVelocity += gravity * Time.deltaTime;
-        Vector3 velocity = desired * (moveSpeed * SpeedMultiplier()) + Vector3.up * verticalVelocity;
+        Vector3 velocity = desired * moveSpeed * SpeedMultiplier() + Vector3.up * verticalVelocity;
         controller.Move(velocity * Time.deltaTime);
     }
 
 private void AcquireTarget()
     {
-        IEnumerable<FPSDamageable> candidates = FPSDamageable.ActiveInstances;
+        IReadOnlyList<FPSDamageable> candidates = FPSDamageable.ActiveInstances;
         NexusTeamMember ownTeam = GetComponent<NexusTeamMember>();
         int ownTeamId = ownTeam != null ? ownTeam.TeamId : 1;
         float best = detectionRange;
         FPSDamageable chosen = null;
         Vector3 eye = transform.position + Vector3.up * 2.0f;
 
-        foreach (FPSDamageable candidate in candidates)
+        // Iterate the active-damageable registry instead of allocating a new
+        // scene-wide array for every bot's periodic target scan.
+        for (int i = 0; i < candidates.Count; i++)
         {
+            FPSDamageable candidate = candidates[i];
             if (candidate == null || candidate == selfDamageable ||
                 !candidate.gameObject.activeInHierarchy || candidate.health <= 0)
                 continue;
