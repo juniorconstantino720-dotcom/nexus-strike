@@ -3,16 +3,19 @@ using UnityEngine;
 
 public class FPSDamageable : MonoBehaviour
 {
-    // Active combatants are registered once instead of being rediscovered with
-    // FindObjectsByType every time each bot searches for a target.
-    private static readonly HashSet<FPSDamageable> activeInstances = new HashSet<FPSDamageable>();
-    public static IEnumerable<FPSDamageable> ActiveInstances => activeInstances;
+    // Shared registry avoids a full-scene FindObjectsByType scan from every bot.
+    // Entries are present only while the damageable component is active.
+    private static readonly List<FPSDamageable> activeInstances = new List<FPSDamageable>(128);
+    public static IReadOnlyList<FPSDamageable> ActiveInstances => activeInstances;
 
     public int health = 100;
 
+    public event System.Action<int> Damaged;
+
     private void OnEnable()
     {
-        activeInstances.Add(this);
+        if (!activeInstances.Contains(this))
+            activeInstances.Add(this);
     }
 
     private void OnDisable()
@@ -24,8 +27,6 @@ public class FPSDamageable : MonoBehaviour
     {
         activeInstances.Remove(this);
     }
-
-    public event System.Action<int> Damaged;
 
     public void TakeDamage(int amount)
     {
