@@ -152,8 +152,15 @@ jobs:
           security import "$RUNNER_TEMP/nexus-normalized.p12" -k "$KEYCHAIN_PATH" -P "$NORMALIZED_P12_PASSWORD" -A
           rm -f "$RUNNER_TEMP/nexus-key.pem" "$RUNNER_TEMP/nexus-certificate.pem" "$RUNNER_TEMP/nexus-normalized.p12"
           # Ephemeral CI keychain: -A grants codesign access without partition-list mutation.
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
-          security default-keychain -d user -s "$KEYCHAIN_PATH"
+          # Keep both keychains searchable; login keychain must use its absolute macOS path.
+          LOGIN_KEYCHAIN_PATH="$HOME/Library/Keychains/login.keychain-db"
+          test -f "$LOGIN_KEYCHAIN_PATH" || { echo "::error::Login keychain not found at $LOGIN_KEYCHAIN_PATH"; exit 1; }
+          echo "::group::Configure keychain search list"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" "$LOGIN_KEYCHAIN_PATH"
+          echo "::endgroup::"
+          echo "::group::Inspect imported signing identities"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+          echo "::endgroup::"
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
