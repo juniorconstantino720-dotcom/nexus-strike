@@ -399,7 +399,8 @@ PlayerSettings:
       m_Height: 20
       m_Kind: 2
       m_SubKind: iPad
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: d1764db73fb9d054eb1f4bb86a6731e9, type: 3}
       m_Width: 1024
       m_Height: 1024
       m_Kind: 4
