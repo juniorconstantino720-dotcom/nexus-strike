@@ -140,7 +140,23 @@ private void Update()
             if (distance > 0.01f)
             {
                 Vector3 direction = toTarget.normalized;
-                if (distance > stoppingDistance) desired = AvoidObstacles(direction);
+                if (distance > stoppingDistance)
+                {
+                    desired = AvoidObstacles(direction);
+                }
+                else if (distance <= attackRange)
+                {
+                    // Keep pressure on the target instead of becoming a stationary turret.
+                    if (Time.time >= nextStrafeAt)
+                    {
+                        strafeDir = Random.value < 0.5f ? -1f : 1f;
+                        nextStrafeAt = Time.time + Mathf.Max(0.25f, strafeInterval);
+                    }
+
+                    Vector3 strafeDirection = transform.right * strafeDir;
+                    desired = AvoidObstacles(strafeDirection) * 0.65f;
+                }
+
                 Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
                 if (distance <= attackRange && HasLineOfSight()) TryShoot();
@@ -180,7 +196,7 @@ private void Update()
 
         if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
         verticalVelocity += gravity * Time.deltaTime;
-        Vector3 velocity = desired * moveSpeed + Vector3.up * verticalVelocity;
+        Vector3 velocity = desired * (moveSpeed * SpeedMultiplier()) + Vector3.up * verticalVelocity;
         controller.Move(velocity * Time.deltaTime);
     }
 
