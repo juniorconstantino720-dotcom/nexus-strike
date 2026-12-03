@@ -265,13 +265,13 @@ public sealed class NexusAccountUI : MonoBehaviour
         {
             GUILayout.FlexibleSpace();
             GUILayout.Label("VALIDANDO ACESSO", headingStyle, GUILayout.Height(28f));
-            GUILayout.Label("Conectando ao sistema de autenticacao...", bodyStyle);
+            DrawLoadingIndicator("Conectando ao sistema de autenticacao...");
         }
         else if (account.IsAuthenticated && account.IsCheckingProfile)
         {
             GUILayout.FlexibleSpace();
             GUILayout.Label("CARREGANDO PERFIL", headingStyle, GUILayout.Height(28f));
-            GUILayout.Label("Sincronizando seus dados de jogador...", bodyStyle);
+            DrawLoadingIndicator("Sincronizando seus dados de jogador...");
         }
         else if (account.IsAuthenticated && !string.IsNullOrEmpty(account.ProfileError))
         {
@@ -295,6 +295,35 @@ public sealed class NexusAccountUI : MonoBehaviour
         GUILayout.Label("ACESSO PROTEGIDO  -  NEXUS ID", footerStyle, GUILayout.Height(15f));
         GUILayout.EndVertical();
         GUILayout.EndArea();
+    }
+
+    /// <summary>
+    /// Indeterminate loading feedback for network operations that do not expose
+    /// a reliable percentage. Never displays a fabricated progress value.
+    /// </summary>
+    private void DrawLoadingIndicator(string message)
+    {
+        GUILayout.Space(10f);
+        GUILayout.Label(message, bodyStyle, GUILayout.MinHeight(24f));
+
+        Rect track = GUILayoutUtility.GetRect(1f, 7f, GUILayout.ExpandWidth(true));
+        if (track.width > 1f)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.12f);
+            GUI.DrawTexture(track, Texture2D.whiteTexture);
+
+            float segmentWidth = Mathf.Clamp(track.width * 0.24f, 34f, 92f);
+            float travel = Mathf.Max(0f, track.width - segmentWidth);
+            float phase = Mathf.PingPong(Time.realtimeSinceStartup * 0.72f, 1f);
+            GUI.color = NexusVisualTheme.Yellow;
+            GUI.DrawTexture(
+                new Rect(track.x + travel * phase, track.y, segmentWidth, track.height),
+                Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        GUILayout.Space(12f);
     }
 
     private void DrawAccountScreen()
