@@ -142,7 +142,14 @@ jobs:
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$P12_PATH" -k "$KEYCHAIN_PATH" -P "" -T /usr/bin/codesign -T /usr/bin/security
+          # Normalize legacy PKCS#12 files that contain a key/certificate but no MAC.
+          # OpenSSL reads the original empty-password P12 and re-exports a standard P12.
+          openssl pkcs12 -in "$P12_PATH" -passin pass: -nodes -nocerts -out "$RUNNER_TEMP/nexus-key.pem"
+          openssl pkcs12 -in "$P12_PATH" -passin pass: -nokeys -out "$RUNNER_TEMP/nexus-certificate.pem"
+          openssl pkcs12 -export -inkey "$RUNNER_TEMP/nexus-key.pem" -in "$RUNNER_TEMP/nexus-certificate.pem" -out "$RUNNER_TEMP/nexus-normalized.p12" -passout pass:
+          openssl pkcs12 -in "$RUNNER_TEMP/nexus-normalized.p12" -passin pass: -info -noout
+          security import "$RUNNER_TEMP/nexus-normalized.p12" -k "$KEYCHAIN_PATH" -P "" -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/nexus-key.pem" "$RUNNER_TEMP/nexus-certificate.pem" "$RUNNER_TEMP/nexus-normalized.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
           security default-keychain -d user -s "$KEYCHAIN_PATH"
