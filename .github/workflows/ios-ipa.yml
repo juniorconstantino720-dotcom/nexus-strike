@@ -151,9 +151,9 @@ jobs:
           NORMALIZED_P12_PASSWORD="$(openssl rand -hex 24)"
           openssl pkcs12 -export -inkey "$RUNNER_TEMP/nexus-key.pem" -in "$RUNNER_TEMP/nexus-certificate.pem" -out "$RUNNER_TEMP/nexus-normalized.p12" -passout "pass:$NORMALIZED_P12_PASSWORD" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES
           openssl pkcs12 -in "$RUNNER_TEMP/nexus-normalized.p12" -passin "pass:$NORMALIZED_P12_PASSWORD" -info -noout
-          security import "$RUNNER_TEMP/nexus-normalized.p12" -k "$KEYCHAIN_PATH" -P "$NORMALIZED_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security import "$RUNNER_TEMP/nexus-normalized.p12" -k "$KEYCHAIN_PATH" -P "$NORMALIZED_P12_PASSWORD" -A
           rm -f "$RUNNER_TEMP/nexus-key.pem" "$RUNNER_TEMP/nexus-certificate.pem" "$RUNNER_TEMP/nexus-normalized.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          # Ephemeral CI keychain: -A grants codesign access without partition-list mutation.
           security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
           security default-keychain -d user -s "$KEYCHAIN_PATH"
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
