@@ -134,7 +134,9 @@ jobs:
         run: |
           set -euo pipefail
           : "${IOS_P12_BASE64:?Secret IOS_P12_BASE64 não encontrado}"
-          : "${IOS_P12_PASSWORD:?Secret IOS_P12_PASSWORD não encontrado}"
+          # Senha vazia é válida quando o P12 foi exportado sem senha.
+          IOS_P12_PASSWORD="${IOS_P12_PASSWORD:-}"
+          export IOS_P12_PASSWORD
           : "${IOS_PROVISIONING_PROFILE_BASE64:?Secret IOS_PROVISIONING_PROFILE_BASE64 não encontrado}"
           KEYCHAIN_PATH="$RUNNER_TEMP/nexus-signing.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
@@ -152,8 +154,14 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           # Normalize legacy PKCS#12 files that contain a key/certificate but no MAC.
           # OpenSSL reads the original empty-password P12 and re-exports a standard P12.
-          openssl pkcs12 -in "$P12_PATH" -passin env:IOS_P12_PASSWORD -nodes -nocerts -out "$RUNNER_TEMP/nexus-key.pem"
-          openssl pkcs12 -in "$P12_PATH" -passin env:IOS_P12_PASSWORD -nokeys -out "$RUNNER_TEMP/nexus-certificate.pem"
+          if ! openssl pkcs12 -in "$P12_PATH" -passin env:IOS_P12_PASSWORD -nodes -nocerts -out "$RUNNER_TEMP/nexus-key.pem"; then
+            echo "::error::Não foi possível abrir a chave privada do P12. Se o arquivo tiver senha, configure IOS_P12_PASSWORD com a senha usada na exportação."
+            exit 1
+          fi
+          if ! openssl pkcs12 -in "$P12_PATH" -passin env:IOS_P12_PASSWORD -nokeys -out "$RUNNER_TEMP/nexus-certificate.pem"; then
+            echo "::error::Não foi possível ler o certificado do P12. Confira a senha de exportação em IOS_P12_PASSWORD."
+            exit 1
+          fi
           NORMALIZED_P12_PASSWORD="$(openssl rand -hex 24)"
           openssl pkcs12 -export -inkey "$RUNNER_TEMP/nexus-key.pem" -in "$RUNNER_TEMP/nexus-certificate.pem" -out "$RUNNER_TEMP/nexus-normalized.p12" -passout "pass:$NORMALIZED_P12_PASSWORD" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES
           openssl pkcs12 -in "$RUNNER_TEMP/nexus-normalized.p12" -passin "pass:$NORMALIZED_P12_PASSWORD" -info -noout
