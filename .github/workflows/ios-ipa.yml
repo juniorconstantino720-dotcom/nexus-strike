@@ -225,7 +225,7 @@ jobs:
           # Accept an exact App ID or a valid wildcard development profile.
           case "$PROFILE_APP_ID" in
             "$TEAM_ID.com.nexusstrike.game") PROFILE_BUNDLE_ID="com.nexusstrike.game" ;;
-            "$TEAM_ID.*") PROFILE_BUNDLE_ID="*" ;;
+            "$TEAM_ID".*) PROFILE_BUNDLE_ID="*" ;;
             *) echo "::error::Provisioning profile App ID incompatível. Team=$TEAM_ID; App ID=$PROFILE_APP_ID; esperado=$TEAM_ID.com.nexusstrike.game ou $TEAM_ID.*"; exit 1 ;;
           esac
           cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
