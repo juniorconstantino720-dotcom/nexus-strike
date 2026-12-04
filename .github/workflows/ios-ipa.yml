@@ -152,13 +152,14 @@ jobs:
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          # Normalize legacy PKCS#12 files that contain a key/certificate but no MAC.
-          # OpenSSL reads the original empty-password P12 and re-exports a standard P12.
-          if ! openssl pkcs12 -in "$P12_PATH" -passin env:IOS_P12_PASSWORD -nodes -nocerts -out "$RUNNER_TEMP/nexus-key.pem"; then
+          # This legacy P12 has no integrity MAC. Skip only the missing-MAC check while
+          # decrypting with the configured password; later we verify that its certificate
+          # fingerprint is present in the signed provisioning profile.
+          if ! openssl pkcs12 -nomacver -in "$P12_PATH" -passin env:IOS_P12_PASSWORD -nodes -nocerts -out "$RUNNER_TEMP/nexus-key.pem"; then
             echo "::error::Não foi possível abrir a chave privada do P12. Se o arquivo tiver senha, configure IOS_P12_PASSWORD com a senha usada na exportação."
             exit 1
           fi
-          if ! openssl pkcs12 -in "$P12_PATH" -passin env:IOS_P12_PASSWORD -nokeys -out "$RUNNER_TEMP/nexus-certificate.pem"; then
+          if ! openssl pkcs12 -nomacver -in "$P12_PATH" -passin env:IOS_P12_PASSWORD -nokeys -out "$RUNNER_TEMP/nexus-certificate.pem"; then
             echo "::error::Não foi possível ler o certificado do P12. Confira a senha de exportação em IOS_P12_PASSWORD."
             exit 1
           fi
