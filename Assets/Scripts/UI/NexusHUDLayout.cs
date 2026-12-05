@@ -38,7 +38,7 @@ public static class NexusHUDLayout
 
     private static readonly Item[] Defaults =
     {
-        new Item("score", "PLACAR / TEMPO", new Rect(0.40f, 0.015f, 0.20f, 0.09f)),
+        new Item("score", "PLACAR / TEMPO", new Rect(0.35f, 0.015f, 0.30f, 0.09f)),
         new Item("killfeed", "FEED DE ELIMINACOES", new Rect(0.70f, 0.24f, 0.28f, 0.18f)),
         new Item("health", "VIDA / COLETE", new Rect(0.025f, 0.78f, 0.27f, 0.105f)),
         new Item("ammo", "ARMA / MUNICAO", new Rect(0.70f, 0.86f, 0.27f, 0.105f)),
