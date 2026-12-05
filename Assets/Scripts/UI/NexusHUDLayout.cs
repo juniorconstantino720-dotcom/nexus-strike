@@ -40,15 +40,15 @@ public static class NexusHUDLayout
     {
         new Item("score", "PLACAR / TEMPO", new Rect(0.40f, 0.015f, 0.20f, 0.09f)),
         new Item("killfeed", "FEED DE ELIMINACOES", new Rect(0.70f, 0.24f, 0.28f, 0.18f)),
-        new Item("health", "VIDA / COLETE", new Rect(0.025f, 0.86f, 0.25f, 0.105f)),
-        new Item("ammo", "ARMA / MUNICAO", new Rect(0.72f, 0.86f, 0.25f, 0.105f)),
+        new Item("health", "VIDA / COLETE", new Rect(0.025f, 0.43f, 0.28f, 0.09f)),
+        new Item("ammo", "ARMA / MUNICAO", new Rect(0.65f, 0.86f, 0.32f, 0.10f)),
         new Item("crosshair", "MIRA", new Rect(0.46f, 0.465f, 0.08f, 0.07f)),
-        new Item("minimap", "MINIMAPA", new Rect(0.80f, 0.02f, 0.18f, 0.20f)),
-        new Item("joystick", "MOVIMENTO", new Rect(0.015f, 0.58f, 0.30f, 0.30f)),
+        new Item("minimap", "MINIMAPA", new Rect(0.02f, 0.02f, 0.20f, 0.22f)),
+        new Item("joystick", "MOVIMENTO", new Rect(0.02f, 0.70f, 0.25f, 0.25f)),
         new Item("fire", "ATIRAR", new Rect(0.78f, 0.25f, 0.18f, 0.18f)),
         new Item("aim", "MIRAR", new Rect(0.64f, 0.14f, 0.12f, 0.12f)),
         new Item("jump", "PULAR", new Rect(0.13f, 0.52f, 0.12f, 0.12f)),
-        new Item("reload", "RECARREGAR", new Rect(0.24f, 0.42f, 0.12f, 0.12f)),
+        new Item("reload", "RECARREGAR", new Rect(0.32f, 0.58f, 0.12f, 0.12f)),
         new Item("crouch", "AGACHAR", new Rect(0.85f, 0.12f, 0.12f, 0.12f)),
         new Item("switch", "TROCAR ARMA", new Rect(0.85f, 0.39f, 0.12f, 0.12f)),
         new Item("grenade", "GRANADA", new Rect(0.01f, 0.52f, 0.12f, 0.12f)),
@@ -200,6 +200,14 @@ public static class NexusHUDLayout
                 item.id == "aim" || item.id == "jump" || item.id == "reload" ||
                 item.id == "crouch" || item.id == "switch" || item.id == "grenade" ||
                 item.id == "grenadeType" || item.id == "slide";
+
+            if (touchControl)
+            {
+                Vector2 center = rect.center;
+                rect.width *= NexusMobileControls.ControlScale;
+                rect.height *= NexusMobileControls.ControlScale;
+                rect.center = center;
+            }
 
             Color fill = selected
                 ? new Color(1f, 0.72f, 0.08f, 0.82f)
