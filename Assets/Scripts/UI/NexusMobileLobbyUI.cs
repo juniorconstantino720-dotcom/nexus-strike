@@ -32,7 +32,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private static readonly string[] ModeDesc =
     {
         "Combate por equipes contra operadores controlados pela IA",
-        "Esquadrao tatico contra bots",
+        "EM BREVE",
         "EM BREVE"
     };
     private static readonly string[] NavNames = { "ARMAS", "PERSONAGENS", "EVENTOS", "LOJA", "PASSE" };
@@ -300,11 +300,11 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             Mathf.Max(8f, anchor.y - 126f), panelWidth, 116f);
         NexusVisualTheme.DrawAngularPanel(panel, new Color(0.008f, 0.022f, 0.035f, 0.99f),
             NexusVisualTheme.Cyan, 10f);
-        string[] options = { "TEAM DEATHMATCH  /  DM", "COUNTER SQUAD  /  SQUAD", "ONLINE  /  EM BREVE" };
+        string[] options = { "TEAM DEATHMATCH  /  DM", "COUNTER SQUAD  /  EM BREVE", "ONLINE  /  EM BREVE" };
         for (int i = 0; i < options.Length; i++)
         {
             Rect option = new Rect(panel.x + 8f, panel.y + 7f + i * 35f, panel.width - 16f, 31f);
-            bool locked = i == 2;
+            bool locked = i > 0;
             GUI.Label(new Rect(option.x + 8f, option.y, option.width - 16f, option.height),
                 (locked ? "🔒  " : "") + options[i],
                 NexusVisualTheme.Label(10, locked ? NexusVisualTheme.Muted :
