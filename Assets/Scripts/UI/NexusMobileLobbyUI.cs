@@ -108,7 +108,8 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         string playerName = account != null ? account.Username : "OPERADOR";
 
         // --- Top HUD bar ---
-        bool portrait = h > w;\n        float topH = Mathf.Clamp(h * (portrait ? 0.105f : 0.095f), 64f, 88f);
+        bool portrait = h > w;
+        float topH = Mathf.Clamp(h * (portrait ? 0.105f : 0.095f), 64f, 88f);
         Color old = GUI.color;
         GUI.color = new Color(0.01f, 0.02f, 0.03f, 0.72f);
         GUI.DrawTexture(new Rect(0f, 0f, w, topH), Texture2D.whiteTexture);
