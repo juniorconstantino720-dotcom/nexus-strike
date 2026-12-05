@@ -104,9 +104,14 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void OnGUI()
     {
         EnsureStyles();
-        float w = Screen.width;
-        float h = Screen.height;
+        Rect safe = Screen.safeArea;
+        float safeY = Screen.height - safe.yMax;
+        GUI.BeginGroup(new Rect(safe.x, safeY, safe.width, safe.height));
+        float w = safe.width;
+        float h = safe.height;
         string playerName = account != null ? account.Username : "OPERADOR";
+        if (string.IsNullOrEmpty(playerName))
+            playerName = "OPERADOR";
 
         // --- Top HUD bar ---
         bool portrait = h > w;
@@ -125,20 +130,22 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             NexusVisualTheme.Label(Mathf.Clamp(Mathf.RoundToInt(avatarSize * 0.5f), 16, 24), NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
         GUI.color = old;
 
-        GUI.Label(new Rect(avatar.xMax + 10f, avatar.y, w * 0.5f, avatarSize * 0.58f), playerName, title);
-        GUI.Label(new Rect(avatar.xMax + 10f, avatar.y + avatarSize * 0.56f, w * 0.5f, avatarSize * 0.42f),
+        float rightReserve = 154f;
+        float playerTextWidth = Mathf.Max(82f, w - avatar.xMax - rightReserve - 22f);
+        GUI.Label(new Rect(avatar.xMax + 10f, avatar.y, playerTextWidth, avatarSize * 0.58f), playerName, title);
+        GUI.Label(new Rect(avatar.xMax + 10f, avatar.y + avatarSize * 0.56f, playerTextWidth, avatarSize * 0.42f),
             "NEXUS ID  /  NIVEL " + NexusAccountProgression.Level, subtitle);
 
-        GUI.Label(new Rect(w - 190f, avatar.y, 176f, avatarSize * 0.55f),
+        GUI.Label(new Rect(w - 142f, avatar.y, 92f, avatarSize * 0.55f),
             "◆ " + (NexusMatchEconomy.Instance != null ? NexusMatchEconomy.Instance.Credits : 0),
             NexusVisualTheme.Label(13, NexusVisualTheme.Yellow, TextAnchor.MiddleRight));
 
-        if (GUI.Button(new Rect(w - 58f, avatar.y + 2f, 44f, avatarSize - 4f), "⚙", nav))
+        if (GUI.Button(new Rect(w - 46f, avatar.y + 2f, 40f, avatarSize - 4f), "⚙", nav))
             tab = Tab.Settings;
 
         // --- Centre content (operator is rendered behind by NexusLobbyCharacter) ---
         bool fullScreenHudEditor = tab == Tab.Settings && editingHud;
-        float bottomH = fullScreenHudEditor ? 12f : Mathf.Clamp(h * (portrait ? 0.135f : 0.18f), 112f, 154f);
+        float bottomH = fullScreenHudEditor ? 12f : Mathf.Clamp(h * (portrait ? 0.145f : 0.205f), 112f, 154f);
         float contentTop = topH + 8f;
         float contentBottom = h - bottomH;
 
@@ -170,7 +177,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         // and touchable on a landscape phone.
         if (!fullScreenHudEditor)
         {
-            GUI.color = new Color(0.01f, 0.02f, 0.03f, 0.86f);
+            GUI.color = new Color(0.01f, 0.02f, 0.03f, 0.90f);
             GUI.DrawTexture(new Rect(0f, h - bottomH, w, bottomH), Texture2D.whiteTexture);
             GUI.color = old;
 
@@ -185,7 +192,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                     tab = (Tab)i;
             }
 
-            if (GUI.Button(new Rect(w - 164f, navY + navH + 6f, 152f, Mathf.Clamp(bottomH * 0.30f, 34f, 42f)),
+            if (GUI.Button(new Rect(w - 164f, navY + navH + 5f, 152f, Mathf.Clamp(bottomH * 0.28f, 32f, 38f)),
                 "SAIR DA CONTA", nav))
             {
                 if (account != null) account.SignOut();
@@ -195,6 +202,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 gate.AddComponent<NexusAccountUI>();
             }
         }
+        GUI.EndGroup();
     }
 
     private void DrawPlay(float top, float bottom, float w)
@@ -202,30 +210,31 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float h = bottom - top;
         bool portrait = Screen.height > Screen.width;
         float margin = Mathf.Clamp(Mathf.Min(w, h) * 0.035f, 14f, 26f);
-        float cardW = portrait ? w - margin * 2f : Mathf.Min(w * 0.34f, 470f);
-        float cardH = portrait ? Mathf.Clamp(h * 0.30f, 156f, 220f) : Mathf.Clamp(h * 0.34f, 122f, 190f);
-        float playW = portrait ? w - margin * 2f : Mathf.Min(w * 0.32f, 440f);
-        float playH = Mathf.Clamp(h * (portrait ? 0.13f : 0.18f), 64f, 84f);
+        float cardW = portrait ? w - margin * 2f : Mathf.Min(w * 0.36f, 470f);
+        float cardH = portrait ? Mathf.Clamp(h * 0.30f, 156f, 220f) : Mathf.Clamp(h * 0.68f, 126f, 174f);
+        float playW = portrait ? w - margin * 2f : Mathf.Min(w * 0.31f, 440f);
+        float playH = Mathf.Clamp(h * (portrait ? 0.13f : 0.22f), 62f, 84f);
         float gap = portrait ? 12f : 18f;
-        float totalH = cardH + playH + gap;
-        float blockY = Mathf.Max(top + 8f, bottom - totalH - margin);
+        float blockY = portrait
+            ? Mathf.Max(top + 8f, bottom - cardH - playH - gap - margin)
+            : Mathf.Max(top + 8f, bottom - cardH - margin);
         Rect card = new Rect(margin, blockY, cardW, cardH);
 
         NexusVisualTheme.DrawAngularPanel(card,
             new Color(0.008f, 0.025f, 0.045f, 0.94f), NexusVisualTheme.Cyan, 12f);
-        GUI.Label(new Rect(card.x + 18f, card.y + 12f, card.width - 36f, 34f),
+        GUI.Label(new Rect(card.x + 18f, card.y + 10f, card.width - 36f, 24f),
             "MODO DE JOGO", tiny);
-        GUI.Label(new Rect(card.x + 18f, card.y + 44f, card.width - 36f, 34f), ModeNames[mode], cardTitle);
-        GUI.Label(new Rect(card.x + 18f, card.y + 80f, card.width - 36f, 34f), ModeDesc[mode], cardBody);
+        GUI.Label(new Rect(card.x + 18f, card.y + 34f, card.width - 36f, 30f), ModeNames[mode], cardTitle);
+        GUI.Label(new Rect(card.x + 18f, card.y + 64f, card.width - 36f, 28f), ModeDesc[mode], cardBody);
 
-        float selectorY = card.yMax - 58f;
-        float selectorGap = 8f;
+        float selectorY = card.yMax - 54f;
+        float selectorGap = 6f;
         float buttonW = (card.width - 36f - selectorGap * 2f) / 3f;
         string[] labels = { "DM", "SQUAD", "ONLINE" };
         for (int i = 0; i < 3; i++)
         {
             Rect modeRect = new Rect(card.x + 18f + i * (buttonW + selectorGap),
-                selectorY, buttonW, 48f);
+                selectorY, buttonW, 44f);
             if (GUI.Button(modeRect, labels[i], i == mode ? navSelected : nav))
                 mode = i;
         }
