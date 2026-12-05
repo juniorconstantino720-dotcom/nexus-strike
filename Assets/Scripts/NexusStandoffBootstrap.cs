@@ -9,6 +9,8 @@ public static class NexusStandoffBootstrap
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
+        ConfigureMobilePerformance();
+
         if (Object.FindObjectOfType<NexusStandoffHUD>() == null)
         {
             GameObject hudObject = new GameObject("NexusStandoffHUD");
@@ -58,5 +60,25 @@ public static class NexusStandoffBootstrap
         }
 
         Debug.Log("NEXUS STRIKE: Standoff layer inicializada.");
+    }
+
+    /// <summary>
+    /// Conservative mobile defaults: prioritize stable frame pacing and reduce
+    /// expensive per-pixel lighting/shadow work on phones without changing PC quality.
+    /// </summary>
+    private static void ConfigureMobilePerformance()
+    {
+        if (!Application.isMobilePlatform)
+            return;
+
+        Application.targetFrameRate = 60;
+        QualitySettings.vSyncCount = 0;
+        QualitySettings.antiAliasing = 0;
+        QualitySettings.pixelLightCount = 1;
+        QualitySettings.shadowResolution = ShadowResolution.Low;
+        QualitySettings.shadowDistance = 35f;
+        QualitySettings.lodBias = 0.85f;
+        Application.backgroundLoadingPriority = ThreadPriority.Low;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
     }
 }
