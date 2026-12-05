@@ -60,22 +60,24 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             return;
         stylesReady = true;
 
-        title = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 26, 22, 36),
+        int shortSide = Mathf.Min(Screen.width, Screen.height);
+        title = NexusVisualTheme.Label(Mathf.Clamp(shortSide / 22, 22, 34),
             NexusVisualTheme.Text, TextAnchor.MiddleLeft);
-        subtitle = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 60, 11, 16),
+        subtitle = NexusVisualTheme.Label(Mathf.Clamp(shortSide / 34, 13, 18),
             NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false);
-        tiny = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 84, 9, 12),
-            NexusVisualTheme.Yellow, TextAnchor.MiddleLeft, false);
-        cardTitle = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 34, 17, 25),
-            NexusVisualTheme.Yellow, TextAnchor.MiddleLeft);
-        cardBody = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 64, 11, 15),
+        tiny = NexusVisualTheme.Label(Mathf.Clamp(shortSide / 42, 11, 14),
+            NexusVisualTheme.Cyan, TextAnchor.MiddleLeft, false);
+        cardTitle = NexusVisualTheme.Label(Mathf.Clamp(shortSide / 25, 18, 26),
+            NexusVisualTheme.Cyan, TextAnchor.MiddleLeft);
+        cardBody = NexusVisualTheme.Label(Mathf.Clamp(shortSide / 36, 13, 17),
             NexusVisualTheme.Text, TextAnchor.MiddleLeft, false);
 
         nav = new GUIStyle(GUI.skin.button)
         {
-            fontSize = Mathf.Clamp(Screen.height / 66, 10, 14),
+            fontSize = Mathf.Clamp(shortSide / 34, 13, 18),
             fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
+            alignment = TextAnchor.MiddleCenter,
+            wordWrap = true
         };
         nav.normal.textColor = NexusVisualTheme.Muted;
         navSelected = new GUIStyle(nav);
@@ -106,13 +108,13 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         string playerName = account != null ? account.Username : "OPERADOR";
 
         // --- Top HUD bar ---
-        float topH = Mathf.Clamp(h * 0.09f, 52f, 82f);
+        bool portrait = h > w;\n        float topH = Mathf.Clamp(h * (portrait ? 0.105f : 0.095f), 64f, 88f);
         Color old = GUI.color;
         GUI.color = new Color(0.01f, 0.02f, 0.03f, 0.72f);
         GUI.DrawTexture(new Rect(0f, 0f, w, topH), Texture2D.whiteTexture);
         GUI.color = old;
 
-        float avatarSize = Mathf.Clamp(topH * 0.62f, 34f, 50f);
+        float avatarSize = Mathf.Clamp(topH * 0.68f, 42f, 58f);
         Rect avatar = new Rect(14f, (topH - avatarSize) * 0.5f, avatarSize, avatarSize);
         GUI.color = NexusVisualTheme.Yellow;
         GUI.DrawTexture(avatar, Texture2D.whiteTexture);
@@ -133,7 +135,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             tab = Tab.Settings;
 
         // --- Centre content (operator is rendered behind by NexusLobbyCharacter) ---
-        float bottomH = Mathf.Clamp(h * 0.17f, 92f, 140f);
+        float bottomH = Mathf.Clamp(h * (portrait ? 0.135f : 0.18f), 112f, 154f);
         float contentTop = topH + 8f;
         float contentBottom = h - bottomH;
 
@@ -167,7 +169,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.color = old;
 
         float navY = h - bottomH + 6f;
-        float navH = Mathf.Clamp(bottomH * 0.42f, 32f, 48f);
+        float navH = Mathf.Clamp(bottomH * 0.46f, 48f, 58f);
         float gap = 6f;
         float navW = (w - gap * (NavNames.Length + 1)) / NavNames.Length;
         for (int i = 0; i < NavNames.Length; i++)
@@ -177,7 +179,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 tab = (Tab)i;
         }
 
-        if (GUI.Button(new Rect(w - 150f, navY + navH + 6f, 138f, Mathf.Clamp(bottomH * 0.34f, 26f, 36f)),
+        if (GUI.Button(new Rect(w - 164f, navY + navH + 6f, 152f, Mathf.Clamp(bottomH * 0.30f, 28f, 38f)),
             "SAIR DA CONTA", nav))
         {
             if (account != null) account.SignOut();
@@ -191,36 +193,54 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void DrawPlay(float top, float bottom, float w)
     {
         float h = bottom - top;
+        bool portrait = Screen.height > Screen.width;
+        float margin = Mathf.Clamp(Mathf.Min(w, h) * 0.035f, 14f, 26f);
+        float cardW = portrait ? w - margin * 2f : Mathf.Min(w * 0.34f, 470f);
+        float cardH = portrait ? Mathf.Clamp(h * 0.30f, 156f, 220f) : Mathf.Clamp(h * 0.34f, 150f, 210f);
+        float playW = portrait ? w - margin * 2f : Mathf.Min(w * 0.32f, 440f);
+        float playH = Mathf.Clamp(h * (portrait ? 0.13f : 0.15f), 66f, 92f);
+        float gap = portrait ? 12f : 18f;
+        float totalH = cardH + playH + gap;
+        float blockY = Mathf.Max(top + 8f, bottom - totalH - margin);
+        Rect card = new Rect(margin, blockY, cardW, cardH);
 
-        // Mode card - big, translucent, anchored low-left so the 3D operator stays visible.
-        float cardW = Mathf.Min(w * 0.52f, 420f);
-        float cardH = Mathf.Clamp(h * 0.30f, 110f, 190f);
-        Rect card = new Rect(16f, bottom - cardH - 16f, cardW, cardH);
         NexusVisualTheme.DrawAngularPanel(card,
-            new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 10f);
+            new Color(0.008f, 0.025f, 0.045f, 0.94f), NexusVisualTheme.Cyan, 12f);
+        GUI.Label(new Rect(card.x + 18f, card.y + 12f, card.width - 36f, 34f),
+            "MODO DE JOGO", tiny);
+        GUI.Label(new Rect(card.x + 18f, card.y + 44f, card.width - 36f, 34f), ModeNames[mode], cardTitle);
+        GUI.Label(new Rect(card.x + 18f, card.y + 80f, card.width - 36f, 34f), ModeDesc[mode], cardBody);
 
-        GUI.Label(new Rect(card.x + 14f, card.y + 8f, card.width - 28f, 30f), ModeNames[mode], cardTitle);
-        GUI.Label(new Rect(card.x + 14f, card.y + 40f, card.width - 28f, 26f), ModeDesc[mode], cardBody);
-
-        float selectorY = card.y + card.height - 46f;
-        float buttonW = (card.width - 36f) / 3f;
+        float selectorY = card.yMax - 58f;
+        float selectorGap = 8f;
+        float buttonW = (card.width - 36f - selectorGap * 2f) / 3f;
+        string[] labels = { "DM", "SQUAD", "ONLINE" };
         for (int i = 0; i < 3; i++)
         {
-            Rect modeRect = new Rect(card.x + 12f + i * (buttonW + 6f), selectorY, buttonW, 34f);
-            if (GUI.Button(modeRect, i == 0 ? "DM" : (i == 1 ? "SQUAD" : "ONLINE"),
-                i == mode ? navSelected : nav))
+            Rect modeRect = new Rect(card.x + 18f + i * (buttonW + selectorGap),
+                selectorY, buttonW, 48f);
+            if (GUI.Button(modeRect, labels[i], i == mode ? navSelected : nav))
                 mode = i;
         }
 
-        // Large primary PLAY button - the signature element of mobile shooters.
-        float playW = Mathf.Min(w * 0.40f, 300f);
-        float playH = Mathf.Clamp(h * 0.13f, 58f, 86f);
-        Rect play = new Rect(w - playW - 16f, bottom - playH - 20f, playW, playH);
+        if (!portrait)
+        {
+            Rect invite = new Rect(w - playW - margin, blockY - 58f, playW, 48f);
+            if (GUI.Button(invite, "＋  CONVIDAR EQUIPE", nav))
+                notice = "Convites de equipe: em breve.";
+        }
+
+        Rect play = portrait
+            ? new Rect(margin, card.yMax + gap, playW, playH)
+            : new Rect(w - playW - margin, bottom - playH - margin, playW, playH);
         Color old = GUI.color;
-        GUI.color = new Color(0.12f, 0.78f, 0.36f, 1f);
+        GUI.color = new Color(1f, 0.42f, 0.035f, 0.24f);
+        GUI.DrawTexture(new Rect(play.x - 5f, play.y - 5f, play.width + 10f, play.height + 10f), Texture2D.whiteTexture);
+        GUI.color = new Color(1f, 0.42f, 0.035f, 1f);
         GUI.DrawTexture(play, Texture2D.whiteTexture);
         GUI.color = old;
-        if (GUI.Button(play, "PLAY", playStyle))
+        playStyle.fontSize = Mathf.Clamp(Mathf.Min(w, h) / 18, 22, 34);
+        if (GUI.Button(play, "▶   JOGAR", playStyle))
             StartMatch();
     }
 
