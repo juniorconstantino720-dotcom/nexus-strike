@@ -22,6 +22,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private GUIStyle navSelected;
     private GUIStyle playStyle;
     private bool stylesReady;
+    private bool editingHud;
     private Tab tab = Tab.Play;
     private int mode = 0; // 0 = DM, 1 = Squad, 2 = Online
     private string notice = "";
@@ -74,7 +75,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
         nav = new GUIStyle(GUI.skin.button)
         {
-            fontSize = Mathf.Clamp(shortSide / 34, 13, 18),
+            fontSize = Mathf.Clamp(shortSide / 24, 16, 22),
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter,
             wordWrap = true
@@ -170,7 +171,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.color = old;
 
         float navY = h - bottomH + 6f;
-        float navH = Mathf.Clamp(bottomH * 0.46f, 48f, 58f);
+        float navH = Mathf.Clamp(bottomH * 0.54f, 60f, 76f);
         float gap = 6f;
         float navW = (w - gap * (NavNames.Length + 1)) / NavNames.Length;
         for (int i = 0; i < NavNames.Length; i++)
@@ -180,7 +181,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 tab = (Tab)i;
         }
 
-        if (GUI.Button(new Rect(w - 164f, navY + navH + 6f, 152f, Mathf.Clamp(bottomH * 0.30f, 28f, 38f)),
+        if (GUI.Button(new Rect(w - 164f, navY + navH + 6f, 152f, Mathf.Clamp(bottomH * 0.30f, 34f, 42f)),
             "SAIR DA CONTA", nav))
         {
             if (account != null) account.SignOut();
@@ -197,9 +198,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         bool portrait = Screen.height > Screen.width;
         float margin = Mathf.Clamp(Mathf.Min(w, h) * 0.035f, 14f, 26f);
         float cardW = portrait ? w - margin * 2f : Mathf.Min(w * 0.34f, 470f);
-        float cardH = portrait ? Mathf.Clamp(h * 0.30f, 156f, 220f) : Mathf.Clamp(h * 0.34f, 150f, 210f);
+        float cardH = portrait ? Mathf.Clamp(h * 0.30f, 156f, 220f) : Mathf.Clamp(h * 0.34f, 122f, 190f);
         float playW = portrait ? w - margin * 2f : Mathf.Min(w * 0.32f, 440f);
-        float playH = Mathf.Clamp(h * (portrait ? 0.13f : 0.15f), 66f, 92f);
+        float playH = Mathf.Clamp(h * (portrait ? 0.13f : 0.18f), 64f, 84f);
         float gap = portrait ? 12f : 18f;
         float totalH = cardH + playH + gap;
         float blockY = Mathf.Max(top + 8f, bottom - totalH - margin);
@@ -323,47 +324,99 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     {
         float x = 16f;
         float contentW = Mathf.Max(180f, w - 32f);
-        float y = top + 8f;
+        float contentTop = top + 6f;
+        float contentHeight = Mathf.Max(120f, bottom - contentTop - 4f);
+        bool compact = contentHeight < 350f;
+        float buttonHeight = compact ? 40f : 52f;
+        float rowHeight = compact ? 34f : 44f;
 
-        GUI.Label(new Rect(x, y, contentW, 28f), "CONFIGURACOES", cardTitle);
-        y += 34f;
-        GUI.Label(new Rect(x, y, contentW, 22f), "SENSIBILIDADE DA MIRA", cardBody);
-        y += 24f;
+        NexusVisualTheme.DrawAngularPanel(
+            new Rect(x, contentTop, contentW, contentHeight),
+            new Color(0.018f, 0.035f, 0.055f, 0.96f), NexusVisualTheme.Yellow, 12f);
 
-        float sensitivity = NexusMobileControls.LookSensitivity;
-        sensitivity = GUI.HorizontalSlider(new Rect(x, y, contentW, 28f), sensitivity, 0.03f, 0.30f);
-        GUI.Label(new Rect(x, y + 26f, contentW, 20f), "MIRA  " + sensitivity.ToString("0.00"), subtitle);
-        y += 54f;
-
-        float buttonH = 34f;
-        if (GUI.Button(new Rect(x, y, contentW, buttonH), "SALVAR SENSIBILIDADE", navSelected))
+        if (!editingHud)
         {
-            NexusMobileControls.SetLookSensitivity(sensitivity);
-            PlayerPrefs.SetFloat("NEXUS_TOUCH_SENS", sensitivity);
-            PlayerPrefs.Save();
-            notice = "Sensibilidade salva.";
+            float y = contentTop + 8f;
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 30f), "CONFIGURACOES", cardTitle);
+            y += compact ? 30f : 38f;
+
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 20f), "SENSIBILIDADE DA MIRA", cardBody);
+            y += 20f;
+            float sensitivity = NexusMobileControls.LookSensitivity;
+            sensitivity = GUI.HorizontalSlider(
+                new Rect(x + 14f, y, contentW - 28f, compact ? 22f : 30f),
+                sensitivity, 0.03f, 0.30f);
+            y += compact ? 22f : 30f;
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 18f),
+                "MIRA  " + sensitivity.ToString("0.00"), subtitle);
+            y += compact ? 18f : 24f;
+
+            if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, buttonHeight),
+                "SALVAR SENSIBILIDADE", navSelected))
+            {
+                NexusMobileControls.SetLookSensitivity(sensitivity);
+                PlayerPrefs.SetFloat("NEXUS_TOUCH_SENS", sensitivity);
+                PlayerPrefs.Save();
+                notice = "Sensibilidade salva.";
+            }
+            y += buttonHeight + (compact ? 6f : 12f);
+
+            NexusVisualTheme.DrawAngularPanel(
+                new Rect(x + 14f, y, contentW - 28f, rowHeight),
+                new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
+            NexusMobileControls.DrawSizeControls(
+                new Rect(x + 22f, y + 2f, contentW - 44f, rowHeight - 4f));
+            y += rowHeight + (compact ? 6f : 12f);
+
+            float editorButtonHeight = compact ? 42f : 62f;
+            if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, editorButtonHeight),
+                "PERSONALIZAR HUD  >",
+                NexusVisualTheme.Button(Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w, contentHeight) / 24f), 16, 23))))
+            {
+                editingHud = true;
+                GUI.FocusControl(null);
+            }
+            if (!compact)
+                GUI.Label(new Rect(x + 18f, y + editorButtonHeight + 3f, contentW - 36f, 22f),
+                    "Reposicione e redimensione os elementos da partida e os botoes de toque.", subtitle);
+            return;
         }
 
-        y += buttonH + 10f;
-        GUI.Label(new Rect(x, y, contentW, 22f), "EDITOR DE HUD  /  ARRASTE E REDIMENSIONE", cardBody);
-        y += 24f;
+        float headerY = contentTop + 6f;
+        GUI.Label(new Rect(x + 14f, headerY, contentW - 170f, 30f), "EDITOR DE HUD", cardTitle);
+        if (GUI.Button(new Rect(x + contentW - 150f, headerY, 136f, 38f), "VOLTAR", nav))
+            editingHud = false;
 
-        float actionsY = bottom - 42f;
-        float previewH = Mathf.Max(110f, actionsY - y - 8f);
-        Rect preview = new Rect(x, y, contentW, previewH);
+        GUI.Label(new Rect(x + 14f, headerY + 32f, contentW - 28f, 22f),
+            "TOQUE EM UM ITEM PARA SELECIONAR  •  ARRASTE PARA MOVER  •  USE O CANTO PARA REDIMENSIONAR",
+            tiny);
+
+        float actionHeight = compact ? 42f : 50f;
+        float actionY = contentTop + contentHeight - actionHeight - 10f;
+        float previewY = headerY + (compact ? 58f : 64f);
+        float previewHeight = Mathf.Max(92f, actionY - previewY - 8f);
+        Rect preview = new Rect(x + 12f, previewY, contentW - 24f, previewHeight);
         NexusHUDLayout.DrawEditor(preview);
 
-        float gap = 8f;
-        float half = (contentW - gap) * 0.5f;
-        if (GUI.Button(new Rect(x, actionsY, half, 34f), "RESTAURAR", nav))
+        float gap = 7f;
+        float actionWidth = (contentW - 28f - gap * 2f) / 3f;
+        GUIStyle actionStyle = NexusVisualTheme.Button(Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w, contentHeight) / 25f), 14, 20));
+        if (GUI.Button(new Rect(x + 14f, actionY, actionWidth, actionHeight), "PADRAO", nav))
         {
             NexusHUDLayout.Reset();
             notice = "HUD restaurado.";
         }
-        if (GUI.Button(new Rect(x + half + gap, actionsY, half, 34f), "SALVAR HUD", navSelected))
+        if (GUI.Button(new Rect(x + 14f + actionWidth + gap, actionY, actionWidth, actionHeight),
+            "VOLTAR", nav))
+        {
+            editingHud = false;
+        }
+        if (GUI.Button(new Rect(x + 14f + (actionWidth + gap) * 2f, actionY, actionWidth, actionHeight),
+            "SALVAR", navSelected))
         {
             NexusHUDLayout.Save();
             notice = "HUD salvo neste dispositivo.";
+            editingHud = false;
         }
     }
 
