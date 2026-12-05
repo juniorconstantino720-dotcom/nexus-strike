@@ -23,6 +23,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private GUIStyle playStyle;
     private bool stylesReady;
     private bool editingHud;
+    private bool showModePicker;
     private Tab tab = Tab.Play;
     private int mode = 0; // 0 = DM, 1 = Squad, 2 = Online
     private string notice = "";
@@ -187,6 +188,18 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             GUI.Label(new Rect(modeCard.x+12,modeCard.y+21,modeCard.width-24,24),"TEAM DEATHMATCH",cardTitle);
             GUI.Label(new Rect(modeCard.x+12,modeCard.y+46,modeCard.width-24,19),"DM  •  SQUAD  •  ONLINE",cardBody);
             if(GUI.Button(modeCard,GUIContent.none,GUIStyle.none)) ShowModePicker();
+            if(showModePicker)
+            {
+                Rect picker=new Rect(w*0.40f,h*0.24f,w*0.34f,h*0.48f);
+                NexusVisualTheme.DrawAngularPanel(picker,new Color(0.008f,0.018f,0.03f,0.98f),NexusVisualTheme.Cyan,10f);
+                GUI.Label(new Rect(picker.x+14,picker.y+8,picker.width-28,28),"SELECIONE O MODO",cardTitle);
+                if(GUI.Button(new Rect(picker.x+12,picker.y+44,picker.width-24,48),"DM  •  DEATHMATCH  •  DISPONÍVEL",navSelected)) { mode=0; showModePicker=false; }
+                GUI.enabled=false;
+                GUI.Button(new Rect(picker.x+12,picker.y+98,picker.width-24,48),"SQUAD  •  🔒  EM BREVE",nav);
+                GUI.Button(new Rect(picker.x+12,picker.y+152,picker.width-24,48),"ONLINE  •  🔒  EM BREVE",nav);
+                GUI.enabled=true;
+                if(GUI.Button(new Rect(picker.x+12,picker.yMax-48,picker.width-24,38),"FECHAR",nav)) showModePicker=false;
+            }
             Rect play=new Rect(blockX,h-margin-playH,blockW,playH);
             float pulse=0.96f+0.04f*(0.5f+0.5f*Mathf.Sin(Time.unscaledTime*2.1f));
             Rect glow=new Rect(play.x-3,play.y-3,play.width+6,play.height+6);
@@ -213,8 +226,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void ShowModePicker()
     {
         // DM is the implemented offline bot mode. Squad/online remain visibly locked.
-        mode=0;
-        notice="DM DISPONÍVEL  •  SQUAD E ONLINE: EM BREVE.";
+        showModePicker=true;
     }
 
         private void DrawPlay(float top, float bottom, float w)
@@ -356,6 +368,15 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             if (!compact)
                 GUI.Label(new Rect(x + 18f, y + editorButtonHeight + 3f, contentW - 36f, 22f),
                     "Reposicione e redimensione os elementos da partida e os botoes de toque.", subtitle);
+            Rect signOut = new Rect(x + 14f, contentTop + contentHeight - 48f, contentW - 28f, 40f);
+            if (GUI.Button(signOut, "SAIR DA CONTA", nav))
+            {
+                if (account != null) account.SignOut();
+                Time.timeScale = 1f;
+                Destroy(gameObject);
+                GameObject gate = new GameObject("NexusAccountGate");
+                gate.AddComponent<NexusAccountUI>();
+            }
             return;
         }
 
