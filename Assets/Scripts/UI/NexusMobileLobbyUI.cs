@@ -8,7 +8,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class NexusMobileLobbyUI : MonoBehaviour
 {
-    private enum Tab { Play, Weapons, Store, Profile, Settings }
+    private enum Tab { Play, Weapons, Characters, Events, Store, Pass, Profile, Settings }
 
     private NexusLobbyUI owner;
     private NexusAccountService account;
@@ -23,18 +23,20 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private GUIStyle playStyle;
     private bool stylesReady;
     private bool editingHud;
+    private bool modeSelectionOpen;
+    private float playPulse;
     private Tab tab = Tab.Play;
     private int mode = 0; // 0 = DM, 1 = Squad, 2 = Online
     private string notice = "";
 
-    private static readonly string[] ModeNames = { "DEATHMATCH", "SQUAD VS BOTS", "ONLINE" };
+    private static readonly string[] ModeNames = { "TEAM DEATHMATCH", "COUNTER SQUAD", "ONLINE" };
     private static readonly string[] ModeDesc =
     {
-        "Combate livre contra bots",
-        "Voce e aliados contra a IA",
-        "Mata-mata com jogadores reais"
+        "Combate por equipes contra operadores controlados pela IA",
+        "Esquadrao tatico contra bots",
+        "EM BREVE"
     };
-    private static readonly string[] NavNames = { "JOGAR", "ARMAS", "LOJA", "PERFIL", "CONFIG." };
+    private static readonly string[] NavNames = { "ARMAS", "PERSONAGENS", "EVENTOS", "LOJA", "PASSE" };
 
     public void Initialize(NexusLobbyUI lobby)
     {
@@ -109,155 +111,227 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.BeginGroup(new Rect(safe.x, safeY, safe.width, safe.height));
         float w = safe.width;
         float h = safe.height;
-        string playerName = account != null ? account.Username : "OPERADOR";
-        if (string.IsNullOrEmpty(playerName))
-            playerName = "OPERADOR";
-
-        // --- Top HUD bar ---
         bool portrait = h > w;
-        float topH = Mathf.Clamp(h * (portrait ? 0.105f : 0.095f), 64f, 88f);
-        Color old = GUI.color;
-        GUI.color = new Color(0.01f, 0.02f, 0.03f, 0.72f);
-        GUI.DrawTexture(new Rect(0f, 0f, w, topH), Texture2D.whiteTexture);
-        GUI.color = old;
+        float topH = Mathf.Clamp(h * 0.19f, 70f, 84f);
+        float bottomH = 42f;
+        string playerName = account != null ? account.Username : "OPERADOR";
+        if (string.IsNullOrEmpty(playerName)) playerName = "OPERADOR";
 
-        float avatarSize = Mathf.Clamp(topH * 0.68f, 42f, 58f);
-        Rect avatar = new Rect(14f, (topH - avatarSize) * 0.5f, avatarSize, avatarSize);
-        GUI.color = NexusVisualTheme.Yellow;
-        GUI.DrawTexture(avatar, Texture2D.whiteTexture);
-        GUI.color = NexusVisualTheme.Ink;
-        GUI.Label(avatar, playerName.Substring(0, 1).ToUpperInvariant(),
-            NexusVisualTheme.Label(Mathf.Clamp(Mathf.RoundToInt(avatarSize * 0.5f), 16, 24), NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
-        GUI.color = old;
-
-        float rightReserve = 154f;
-        float playerTextWidth = Mathf.Max(82f, w - avatar.xMax - rightReserve - 22f);
-        GUI.Label(new Rect(avatar.xMax + 10f, avatar.y, playerTextWidth, avatarSize * 0.58f), playerName, title);
-        GUI.Label(new Rect(avatar.xMax + 10f, avatar.y + avatarSize * 0.56f, playerTextWidth, avatarSize * 0.42f),
-            "NEXUS ID  /  NIVEL " + NexusAccountProgression.Level, subtitle);
-
-        GUI.Label(new Rect(w - 142f, avatar.y, 92f, avatarSize * 0.55f),
-            "◆ " + (NexusMatchEconomy.Instance != null ? NexusMatchEconomy.Instance.Credits : 0),
-            NexusVisualTheme.Label(13, NexusVisualTheme.Yellow, TextAnchor.MiddleRight));
-
-        if (GUI.Button(new Rect(w - 46f, avatar.y + 2f, 40f, avatarSize - 4f), "⚙", nav))
-            tab = Tab.Settings;
-
-        // --- Centre content (operator is rendered behind by NexusLobbyCharacter) ---
-        bool fullScreenHudEditor = tab == Tab.Settings && editingHud;
-        float bottomH = fullScreenHudEditor ? 12f : Mathf.Clamp(h * (portrait ? 0.145f : 0.205f), 112f, 154f);
-        float contentTop = topH + 8f;
-        float contentBottom = h - bottomH;
+        DrawHeader(w, topH, playerName);
+        DrawSideNavigation(w, topH, h, portrait);
 
         if (tab == Tab.Play)
         {
-            DrawPlay(contentTop, contentBottom, w);
-        }
-        else if (tab == Tab.Weapons)
-        {
-            DrawWeapons(contentTop, contentBottom, w);
-        }
-        else if (tab == Tab.Store)
-        {
-            DrawStore(contentTop, contentBottom, w);
-        }
-        else if (tab == Tab.Profile)
-        {
-            DrawProfile(contentTop, contentBottom, w);
+            DrawPlay(topH + 6f, h - bottomH - 4f, w);
         }
         else
         {
-            DrawSettings(contentTop, contentBottom, w);
+            float contentX = portrait ? 78f : 88f;
+            float contentWidth = Mathf.Max(180f, w - contentX - 12f);
+            float contentHeight = Mathf.Max(100f, h - topH - bottomH - 14f);
+            GUI.BeginGroup(new Rect(contentX, topH + 6f, contentWidth, contentHeight));
+            if (tab == Tab.Weapons) DrawWeapons(0f, contentHeight, contentWidth);
+            else if (tab == Tab.Characters) DrawOperators(0f, contentHeight, contentWidth);
+            else if (tab == Tab.Events) DrawEvents(0f, contentHeight, contentWidth);
+            else if (tab == Tab.Store) DrawStore(0f, contentHeight, contentWidth);
+            else if (tab == Tab.Pass) DrawBattlePass(0f, contentHeight, contentWidth);
+            else if (tab == Tab.Profile) DrawProfile(0f, contentHeight, contentWidth);
+            else DrawSettings(0f, contentHeight, contentWidth);
+            GUI.EndGroup();
         }
 
+        DrawBottomStatus(w, h, bottomH);
         if (!string.IsNullOrEmpty(notice))
-            GUI.Label(new Rect(12f, contentBottom - 22f, w - 24f, 20f), notice, subtitle);
-
-        // The HUD editor uses the entire safe area so its preview remains large
-        // and touchable on a landscape phone.
-        if (!fullScreenHudEditor)
-        {
-            GUI.color = new Color(0.01f, 0.02f, 0.03f, 0.90f);
-            GUI.DrawTexture(new Rect(0f, h - bottomH, w, bottomH), Texture2D.whiteTexture);
-            GUI.color = old;
-
-            float navY = h - bottomH + 6f;
-            float navH = Mathf.Clamp(bottomH * 0.54f, 60f, 76f);
-            float gap = 6f;
-            float navW = (w - gap * (NavNames.Length + 1)) / NavNames.Length;
-            for (int i = 0; i < NavNames.Length; i++)
-            {
-                Rect navRect = new Rect(gap + i * (navW + gap), navY, navW, navH);
-                if (GUI.Button(navRect, NavNames[i], (int)tab == i ? navSelected : nav))
-                    tab = (Tab)i;
-            }
-
-            if (GUI.Button(new Rect(w - 164f, navY + navH + 5f, 152f, Mathf.Clamp(bottomH * 0.28f, 32f, 38f)),
-                "SAIR DA CONTA", nav))
-            {
-                if (account != null) account.SignOut();
-                Time.timeScale = 1f;
-                Destroy(gameObject);
-                GameObject gate = new GameObject("NexusAccountGate");
-                gate.AddComponent<NexusAccountUI>();
-            }
-        }
+            GUI.Label(new Rect(100f, h - bottomH - 24f, Mathf.Max(120f, w - 220f), 20f), notice, subtitle);
         GUI.EndGroup();
     }
 
-    private void DrawPlay(float top, float bottom, float w)
+    private void DrawHeader(float width, float height, string playerName)
     {
-        float h = bottom - top;
-        bool portrait = Screen.height > Screen.width;
-        float margin = Mathf.Clamp(Mathf.Min(w, h) * 0.035f, 14f, 26f);
-        float cardW = portrait ? w - margin * 2f : Mathf.Min(w * 0.36f, 470f);
-        float cardH = portrait ? Mathf.Clamp(h * 0.30f, 156f, 220f) : Mathf.Clamp(h * 0.68f, 126f, 174f);
-        float playW = portrait ? w - margin * 2f : Mathf.Min(w * 0.31f, 440f);
-        float playH = Mathf.Clamp(h * (portrait ? 0.13f : 0.22f), 62f, 84f);
-        float gap = portrait ? 12f : 18f;
-        float blockY = portrait
-            ? Mathf.Max(top + 8f, bottom - cardH - playH - gap - margin)
-            : Mathf.Max(top + 8f, bottom - cardH - margin);
-        Rect card = new Rect(margin, blockY, cardW, cardH);
+        Color previous = GUI.color;
+        GUI.color = new Color(0.008f, 0.022f, 0.035f, 0.90f);
+        GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
+        GUI.color = previous;
 
-        NexusVisualTheme.DrawAngularPanel(card,
-            new Color(0.008f, 0.025f, 0.045f, 0.94f), NexusVisualTheme.Cyan, 12f);
-        GUI.Label(new Rect(card.x + 18f, card.y + 10f, card.width - 36f, 24f),
-            "MODO DE JOGO", tiny);
-        GUI.Label(new Rect(card.x + 18f, card.y + 34f, card.width - 36f, 30f), ModeNames[mode], cardTitle);
-        GUI.Label(new Rect(card.x + 18f, card.y + 64f, card.width - 36f, 28f), ModeDesc[mode], cardBody);
+        Rect profile = new Rect(10f, 7f, Mathf.Min(286f, width * 0.46f), height - 14f);
+        NexusVisualTheme.DrawAngularPanel(profile, new Color(0.018f, 0.045f, 0.060f, 0.94f),
+            new Color(0.20f, 0.58f, 0.64f, 0.72f), 12f);
+        Rect avatar = new Rect(profile.x + 9f, profile.y + 8f, 46f, 46f);
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(avatar, Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Ink;
+        GUI.Label(avatar, "◉", NexusVisualTheme.Label(29, NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
+        GUI.color = previous;
 
-        float selectorY = card.yMax - 54f;
-        float selectorGap = 6f;
-        float buttonW = (card.width - 36f - selectorGap * 2f) / 3f;
-        string[] labels = { "DM", "SQUAD", "ONLINE" };
-        for (int i = 0; i < 3; i++)
+        float textX = avatar.xMax + 10f;
+        float textW = profile.width - (textX - profile.x) - 10f;
+        GUI.Label(new Rect(textX, profile.y + 5f, textW, 21f), playerName.ToUpperInvariant(),
+            NexusVisualTheme.Label(16, NexusVisualTheme.Text, TextAnchor.MiddleLeft));
+        GUI.Label(new Rect(textX, profile.y + 25f, textW, 16f),
+            "NÍVEL " + NexusAccountProgression.Level + "  /  " + NexusAccountProgression.RankName,
+            NexusVisualTheme.Label(11, NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false));
+
+        Rect xpBack = new Rect(textX, profile.yMax - 14f, Mathf.Max(50f, textW), 5f);
+        GUI.color = new Color(0.22f, 0.25f, 0.27f, 1f);
+        GUI.DrawTexture(xpBack, Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(new Rect(xpBack.x, xpBack.y,
+            xpBack.width * NexusAccountProgression.LevelProgress, xpBack.height), Texture2D.whiteTexture);
+        GUI.color = previous;
+
+        float actionSize = 52f;
+        float actionGap = 9f;
+        float right = width - 10f;
+        Rect settings = new Rect(right - actionSize, 10f, actionSize, actionSize);
+        Rect mail = new Rect(settings.x - actionGap - actionSize, 10f, actionSize, actionSize);
+        DrawHeaderButton(mail, "✉", "CORREIO", () => notice = "CORREIO  /  Nenhuma mensagem nova.");
+        DrawHeaderButton(settings, "⚙", "CONFIG", () => tab = Tab.Settings);
+    }
+
+    private void DrawHeaderButton(Rect rect, string icon, string label, System.Action action)
+    {
+        NexusVisualTheme.DrawAngularPanel(rect, new Color(0.018f, 0.043f, 0.058f, 0.94f),
+            new Color(0.38f, 0.48f, 0.52f, 0.75f), 8f);
+        GUI.Label(new Rect(rect.x, rect.y + 3f, rect.width, 29f), icon,
+            NexusVisualTheme.Label(22, NexusVisualTheme.Text, TextAnchor.MiddleCenter));
+        GUI.Label(new Rect(rect.x, rect.yMax - 18f, rect.width, 14f), label,
+            NexusVisualTheme.Label(8, NexusVisualTheme.Muted, TextAnchor.MiddleCenter));
+        if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
+            action();
+    }
+
+    private void DrawSideNavigation(float width, float top, float height, bool portrait)
+    {
+        string[] labels = { "ARMAS", "PERSONAGENS", "EVENTOS", "LOJA", "PASSE DE BATALHA" };
+        string[] icons = { "⚔", "♟", "✦", "$", "★" };
+        Tab[] tabs = { Tab.Weapons, Tab.Characters, Tab.Events, Tab.Store, Tab.Pass };
+        float buttonWidth = portrait ? 62f : 68f;
+        float buttonHeight = portrait ? 54f : 58f;
+        float gap = 7f;
+        float x = 9f;
+        float y = top + 5f;
+        for (int i = 0; i < labels.Length; i++)
         {
-            Rect modeRect = new Rect(card.x + 18f + i * (buttonW + selectorGap),
-                selectorY, buttonW, 44f);
-            if (GUI.Button(modeRect, labels[i], i == mode ? navSelected : nav))
-                mode = i;
+            Rect rect = new Rect(x, y + i * (buttonHeight + gap), buttonWidth, buttonHeight);
+            bool selected = tab == tabs[i];
+            Color fill = selected ? new Color(0.025f, 0.15f, 0.18f, 0.96f) :
+                new Color(0.012f, 0.035f, 0.048f, 0.82f);
+            Color edge = selected ? NexusVisualTheme.Cyan : new Color(0.36f, 0.43f, 0.47f, 0.62f);
+            NexusVisualTheme.DrawAngularPanel(rect, fill, edge, 8f);
+            GUI.Label(new Rect(rect.x, rect.y + 3f, rect.width, 27f), icons[i],
+                NexusVisualTheme.Label(21, selected ? NexusVisualTheme.Cyan : NexusVisualTheme.Text,
+                    TextAnchor.MiddleCenter));
+            int font = labels[i] == "PASSE DE BATALHA" ? 7 : 9;
+            GUI.Label(new Rect(rect.x + 2f, rect.yMax - 22f, rect.width - 4f, 18f), labels[i],
+                NexusVisualTheme.Label(font, selected ? Color.white : NexusVisualTheme.Muted,
+                    TextAnchor.MiddleCenter));
+            if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
+                tab = tabs[i];
         }
+    }
 
-        if (!portrait)
-        {
-            Rect invite = new Rect(w - playW - margin, blockY - 58f, playW, 48f);
-            if (GUI.Button(invite, "＋  CONVIDAR EQUIPE", nav))
-                notice = "Convites de equipe: em breve.";
-        }
+    private void DrawBottomStatus(float width, float height, float barHeight)
+    {
+        Color previous = GUI.color;
+        GUI.color = new Color(0.006f, 0.018f, 0.028f, 0.88f);
+        GUI.DrawTexture(new Rect(82f, height - barHeight, Mathf.Max(0f, width - 82f), barHeight),
+            Texture2D.whiteTexture);
+        GUI.color = previous;
+        GUI.Label(new Rect(100f, height - barHeight + 5f, 190f, 30f), "＋  CONVITE DE EQUIPE",
+            NexusVisualTheme.Label(11, NexusVisualTheme.Text, TextAnchor.MiddleLeft));
+        GUI.Label(new Rect(width - 160f, height - barHeight + 5f, 145f, 30f),
+            mode == 2 ? "AMIGOS ONLINE: --/--" : "OFFLINE",
+            NexusVisualTheme.Label(10, NexusVisualTheme.Cyan, TextAnchor.MiddleRight));
+    }
 
-        Rect play = portrait
-            ? new Rect(margin, card.yMax + gap, playW, playH)
-            : new Rect(w - playW - margin, bottom - playH - margin, playW, playH);
-        Color old = GUI.color;
-        GUI.color = new Color(1f, 0.42f, 0.035f, 0.24f);
-        GUI.DrawTexture(new Rect(play.x - 5f, play.y - 5f, play.width + 10f, play.height + 10f), Texture2D.whiteTexture);
-        GUI.color = new Color(1f, 0.42f, 0.035f, 1f);
-        GUI.DrawTexture(play, Texture2D.whiteTexture);
-        GUI.color = old;
-        playStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w, h) / 18f), 22, 34);
-        if (GUI.Button(play, "▶   JOGAR", playStyle))
+    private void DrawPlay(float top, float bottom, float width)
+    {
+        float height = bottom - top;
+        float rightWidth = Mathf.Clamp(width * 0.27f, 218f, 286f);
+        float rightX = width - rightWidth - 12f;
+        float cardHeight = 78f;
+        float playHeight = 76f;
+        float gap = 10f;
+        float blockY = bottom - cardHeight - playHeight - gap - 8f;
+
+        // Keep the operator fully visible in the centre; controls stay in the right rail.
+        Rect modeCard = new Rect(rightX, blockY, rightWidth, cardHeight);
+        NexusVisualTheme.DrawAngularPanel(modeCard, new Color(0.008f, 0.028f, 0.044f, 0.94f),
+            new Color(0.25f, 0.70f, 0.76f, 0.90f), 12f);
+        GUI.Label(new Rect(modeCard.x + 12f, modeCard.y + 7f, 35f, 35f), "VS",
+            NexusVisualTheme.Label(23, NexusVisualTheme.Cyan, TextAnchor.MiddleCenter));
+        GUI.Label(new Rect(modeCard.x + 54f, modeCard.y + 6f, modeCard.width - 64f, 23f),
+            ModeNames[mode], NexusVisualTheme.Label(13, NexusVisualTheme.Text, TextAnchor.MiddleLeft));
+        GUI.Label(new Rect(modeCard.x + 54f, modeCard.y + 29f, modeCard.width - 64f, 18f),
+            mode == 0 ? "DM  /  CONTRA BOTS" : mode == 1 ? "SQUAD  /  CONTRA IA" : "ONLINE  /  EM BREVE",
+            NexusVisualTheme.Label(9, NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false));
+        GUI.Label(new Rect(modeCard.x + 12f, modeCard.yMax - 20f, modeCard.width - 24f, 14f),
+            "TOQUE PARA ALTERAR O MODO  ▸",
+            NexusVisualTheme.Label(8, NexusVisualTheme.Cyan, TextAnchor.MiddleLeft, false));
+        if (GUI.Button(modeCard, GUIContent.none, GUIStyle.none))
+            modeSelectionOpen = !modeSelectionOpen;
+
+        Rect play = new Rect(rightX, modeCard.yMax + gap, rightWidth, playHeight);
+        float pulse = 1f + Mathf.Sin(Time.unscaledTime * 2.2f) * 0.012f;
+        Matrix4x4 oldMatrix = GUI.matrix;
+        GUIUtility.ScaleAroundPivot(new Vector2(pulse, pulse), play.center);
+        NexusVisualTheme.DrawAngularPanel(play, new Color(0.96f, 0.34f, 0.025f, 1f),
+            new Color(1f, 0.72f, 0.20f, 1f), 15f);
+        GUI.Label(new Rect(play.x, play.y + 8f, play.width, 34f), "▶  JOGAR",
+            NexusVisualTheme.Label(25, Color.white, TextAnchor.MiddleCenter));
+        GUI.Label(new Rect(play.x, play.y + 42f, play.width, 20f), "◷  BUSCAR PARTIDA",
+            NexusVisualTheme.Label(10, new Color(1f, 0.94f, 0.82f, 1f), TextAnchor.MiddleCenter));
+        bool pressed = GUI.Button(play, GUIContent.none, GUIStyle.none);
+        GUI.matrix = oldMatrix;
+        if (pressed)
             StartMatch();
+
+        if (modeSelectionOpen)
+            DrawModeSelection(modeCard, width, bottom);
+    }
+
+    private void DrawModeSelection(Rect anchor, float width, float bottom)
+    {
+        float panelWidth = Mathf.Min(248f, width - 24f);
+        Rect panel = new Rect(Mathf.Clamp(anchor.x - 4f, 8f, width - panelWidth - 8f),
+            Mathf.Max(8f, anchor.y - 126f), panelWidth, 116f);
+        NexusVisualTheme.DrawAngularPanel(panel, new Color(0.008f, 0.022f, 0.035f, 0.99f),
+            NexusVisualTheme.Cyan, 10f);
+        string[] options = { "TEAM DEATHMATCH  /  DM", "COUNTER SQUAD  /  SQUAD", "ONLINE  /  EM BREVE" };
+        for (int i = 0; i < options.Length; i++)
+        {
+            Rect option = new Rect(panel.x + 8f, panel.y + 7f + i * 35f, panel.width - 16f, 31f);
+            bool locked = i == 2;
+            GUI.Label(new Rect(option.x + 8f, option.y, option.width - 16f, option.height),
+                (locked ? "🔒  " : "") + options[i],
+                NexusVisualTheme.Label(10, locked ? NexusVisualTheme.Muted :
+                    (mode == i ? NexusVisualTheme.Cyan : NexusVisualTheme.Text), TextAnchor.MiddleLeft));
+            if (!locked && GUI.Button(option, GUIContent.none, GUIStyle.none))
+            {
+                mode = i;
+                modeSelectionOpen = false;
+            }
+        }
+    }
+
+    private void DrawEvents(float top, float bottom, float width)
+    {
+        DrawBigCard(new Rect(16f, top + 8f, Mathf.Min(width - 32f, 620f), bottom * 0.40f),
+            "✦", "EVENTOS DE OPERAÇÃO",
+            "Novas operações, desafios e recompensas serão exibidos aqui.", "");
+        DrawBigCard(new Rect(16f, top + bottom * 0.44f, Mathf.Min(width - 32f, 620f), bottom * 0.36f),
+            "!", "PRÓXIMO EVENTO",
+            "Calendário de eventos  /  EM BREVE", "");
+    }
+
+    private void DrawBattlePass(float top, float bottom, float width)
+    {
+        DrawBigCard(new Rect(16f, top + 8f, Mathf.Min(width - 32f, 620f), bottom * 0.48f),
+            "★", "PASSE DE BATALHA",
+            "Acompanhe sua progressão, níveis e recompensas da temporada.", "");
+        DrawBigCard(new Rect(16f, top + bottom * 0.52f, Mathf.Min(width - 32f, 620f), bottom * 0.30f),
+            "LV", "NÍVEL " + NexusAccountProgression.Level,
+            NexusAccountProgression.XPIntoLevel + " / " + NexusAccountProgression.XPForNextLevel + " XP para o próximo nível", "");
     }
 
     /// <summary>Large card with icon, title, description and an optional action button.</summary>
@@ -393,6 +467,8 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             if (!compact)
                 GUI.Label(new Rect(x + 18f, y + editorButtonHeight + 3f, contentW - 36f, 22f),
                     "Reposicione e redimensione os elementos da partida e os botoes de toque.", subtitle);
+            Rect signOut = new Rect(x + 14f, contentTop + contentHeight - 48f, contentW - 28f, 40f);
+            if (GUI.Button(signOut, "SAIR DA CONTA", nav)) SignOut();
             return;
         }
 
@@ -476,6 +552,15 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         NexusVisualTheme.DrawAngularPanel(new Rect(x, bottom - 60f, cardW, 46f),
             new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 8f);
         NexusMobileControls.DrawSizeControls(new Rect(x + 10f, bottom - 54f, cardW - 20f, 34f));
+    }
+
+    private void SignOut()
+    {
+        if (account != null) account.SignOut();
+        Time.timeScale = 1f;
+        Destroy(gameObject);
+        GameObject gate = new GameObject("NexusAccountGate");
+        gate.AddComponent<NexusAccountUI>();
     }
 
     private string linkEmail = "";
