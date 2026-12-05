@@ -11,20 +11,20 @@ public static class NexusMobileControls
     }
 
     // Live-adjustable HUD/button size. Persisted so the player sets it once.
-    public static float ControlScale { get; private set; } = 1.18f;
+    public static float ControlScale { get; private set; } = 1.28f;
     public static float HudScale { get; private set; } = 1f;
     private const string ControlScaleKey = "NEXUS_CONTROL_SCALE";
     private const string HudScaleKey = "NEXUS_HUD_SCALE";
 
     static NexusMobileControls()
     {
-        ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 1.18f), 1.05f, 1.45f);
+        ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 1.28f), 1.15f, 1.65f);
         HudScale = Mathf.Clamp(PlayerPrefs.GetFloat(HudScaleKey, 1f), 0.75f, 1.35f);
     }
 
     public static void AdjustControlScale(float delta)
     {
-        ControlScale = Mathf.Clamp(ControlScale + delta, 1.05f, 1.45f);
+        ControlScale = Mathf.Clamp(ControlScale + delta, 1.15f, 1.65f);
         PlayerPrefs.SetFloat(ControlScaleKey, ControlScale);
         PlayerPrefs.Save();
     }
@@ -49,6 +49,22 @@ public static class NexusMobileControls
     private static readonly Rect CycleGrenadeZone = new Rect(0.492f, 0.662f, 0.075f, 0.075f);
     private static readonly Rect ThrowGrenadeZone = new Rect(0.025f, 0.375f, 0.09f, 0.09f);
     private static readonly Rect SlideZone = new Rect(0.65f, 0.54f, 0.08f, 0.08f);
+
+    private static Rect LayoutZone(string id, Rect bottomLeftFallback)
+    {
+        Rect topFallback = new Rect(bottomLeftFallback.x,
+            1f - bottomLeftFallback.y - bottomLeftFallback.height,
+            bottomLeftFallback.width, bottomLeftFallback.height);
+        Rect topRect = NexusHUDLayout.GetNormalizedRect(id, topFallback);
+        return new Rect(topRect.x, 1f - topRect.y - topRect.height,
+            topRect.width, topRect.height);
+    }
+
+    private static float LayoutDiameter(string id, Rect fallback)
+    {
+        Rect rect = LayoutZone(id, fallback);
+        return Mathf.Max(rect.width, rect.height);
+    }
 
     private static Vector2 Normalize(Vector2 point)
     {
@@ -83,7 +99,7 @@ public static class NexusMobileControls
             if (!touch.press.isPressed)
                 continue;
             Vector2 start = touch.startPosition.ReadValue();
-            if (!Contains(MoveZone, start))
+            if (!Contains(LayoutZone("joystick", MoveZone), start))
                 continue;
             Vector2 current = touch.position.ReadValue();
             return Vector2.ClampMagnitude((current - start) / Mathf.Max(1f, radius), 1f);
@@ -93,11 +109,16 @@ public static class NexusMobileControls
 
     private static bool IsButtonZone(Vector2 point)
     {
-        return ContainsButton(FireZone, point) || ContainsButton(JumpZone, point) ||
-               ContainsButton(CrouchZone, point) || ContainsButton(ReloadZone, point) ||
-               ContainsButton(AimZone, point) || ContainsButton(SwitchZone, point) ||
-               ContainsButton(CycleGrenadeZone, point) || ContainsButton(ThrowGrenadeZone, point) ||
-               ContainsButton(SlideZone, point) || Contains(MoveZone, point);
+        return ContainsButton(LayoutZone("fire", FireZone), point) ||
+               ContainsButton(LayoutZone("jump", JumpZone), point) ||
+               ContainsButton(LayoutZone("crouch", CrouchZone), point) ||
+               ContainsButton(LayoutZone("reload", ReloadZone), point) ||
+               ContainsButton(LayoutZone("aim", AimZone), point) ||
+               ContainsButton(LayoutZone("switch", SwitchZone), point) ||
+               ContainsButton(LayoutZone("grenadeType", CycleGrenadeZone), point) ||
+               ContainsButton(LayoutZone("grenade", ThrowGrenadeZone), point) ||
+               ContainsButton(LayoutZone("slide", SlideZone), point) ||
+               Contains(LayoutZone("joystick", MoveZone), point);
     }
 
     public static Vector2 ReadLook(Touchscreen screen)
@@ -117,15 +138,15 @@ public static class NexusMobileControls
         return result;
     }
 
-    public static bool FireHeld(Touchscreen screen) => IsHeld(screen, FireZone);
-    public static bool AimHeld(Touchscreen screen) => IsHeld(screen, AimZone);
-    public static bool JumpPressed(Touchscreen screen) => WasPressed(screen, JumpZone);
-    public static bool CrouchPressed(Touchscreen screen) => WasPressed(screen, CrouchZone);
-    public static bool ReloadPressed(Touchscreen screen) => WasPressed(screen, ReloadZone);
-    public static bool SwitchWeaponPressed(Touchscreen screen) => WasPressed(screen, SwitchZone);
-    public static bool CycleGrenadePressed(Touchscreen screen) => WasPressed(screen, CycleGrenadeZone);
-    public static bool ThrowGrenadePressed(Touchscreen screen) => WasPressed(screen, ThrowGrenadeZone);
-    public static bool SlidePressed(Touchscreen screen) => WasPressed(screen, SlideZone);
+    public static bool FireHeld(Touchscreen screen) => IsHeld(screen, LayoutZone("fire", FireZone));
+    public static bool AimHeld(Touchscreen screen) => IsHeld(screen, LayoutZone("aim", AimZone));
+    public static bool JumpPressed(Touchscreen screen) => WasPressed(screen, LayoutZone("jump", JumpZone));
+    public static bool CrouchPressed(Touchscreen screen) => WasPressed(screen, LayoutZone("crouch", CrouchZone));
+    public static bool ReloadPressed(Touchscreen screen) => WasPressed(screen, LayoutZone("reload", ReloadZone));
+    public static bool SwitchWeaponPressed(Touchscreen screen) => WasPressed(screen, LayoutZone("switch", SwitchZone));
+    public static bool CycleGrenadePressed(Touchscreen screen) => WasPressed(screen, LayoutZone("grenadeType", CycleGrenadeZone));
+    public static bool ThrowGrenadePressed(Touchscreen screen) => WasPressed(screen, LayoutZone("grenade", ThrowGrenadeZone));
+    public static bool SlidePressed(Touchscreen screen) => WasPressed(screen, LayoutZone("slide", SlideZone));
 
     private static bool IsHeld(Touchscreen screen, Rect zone)
     {
@@ -229,19 +250,19 @@ public static class NexusMobileControls
         Color disc = primary
             ? new Color(1f, 0.82f, 0.08f, pressed ? 0.72f : 0.34f)
             : new Color(0.03f, 0.05f, 0.06f, pressed ? 0.66f : 0.38f);
+        DrawDisc(center, diameter * 1.12f, new Color(1f, 0.82f, 0.08f, pressed ? 0.95f : 0.58f));
         DrawDisc(center, diameter, disc);
-        DrawRing(center, diameter * 1.02f, new Color(1f, 0.82f, 0.08f, pressed ? 0.75f : 0.42f));
 
         GUIStyle symbolStyle = SymbolStyle();
-        symbolStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.028f * ControlScale), 12, 30);
+        symbolStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.044f * ControlScale), 15, 38);
         float d = diameter * ControlScale * Mathf.Min(Screen.width, Screen.height);
-        Rect rect = BottomLeftRect(center, diameter);
+        Rect rect = BottomLeftRect(center, diameter * ControlScale);
         GUI.Label(rect, symbol, symbolStyle);
 
         if (!primary)
         {
             GUIStyle captionStyle = CaptionStyle();
-            captionStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.016f * ControlScale), 10, 16);
+            captionStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.023f * ControlScale), 11, 19);
             GUI.Label(new Rect(rect.x - d * 0.12f, rect.yMax - 1f, rect.width * 1.24f, 16f), caption, captionStyle);
         }
     }
@@ -289,9 +310,10 @@ public static class NexusMobileControls
 
         Touchscreen screen = Touchscreen.current;
         float unit = Mathf.Min(Screen.width, Screen.height);
-        Vector2 stickCenter = new Vector2(0.15f, 0.26f);
+        Rect moveZone = LayoutZone("joystick", MoveZone);
+        Vector2 stickCenter = moveZone.center;
         Vector2 stickKnob = stickCenter;
-        float stickDiameter = 0.34f;
+        float stickDiameter = LayoutDiameter("joystick", MoveZone);
 
         if (screen != null)
         {
@@ -300,7 +322,7 @@ public static class NexusMobileControls
                 if (!touch.press.isPressed)
                     continue;
                 Vector2 start = touch.startPosition.ReadValue();
-                if (!Contains(MoveZone, start))
+                if (!Contains(moveZone, start))
                     continue;
 
                 stickCenter = Normalize(start);
@@ -312,24 +334,31 @@ public static class NexusMobileControls
             }
         }
 
-        // Joystick with a dark disc, thin yellow ring and lighter knob.
-        DrawRing(stickCenter, stickDiameter, new Color(0.02f, 0.03f, 0.04f, 0.34f));
-        DrawRing(stickCenter, stickDiameter * 0.98f, new Color(1f, 0.82f, 0.08f, 0.30f));
-        DrawRing(stickKnob, stickDiameter * 0.36f, new Color(1f, 0.82f, 0.08f, 0.66f));
+        DrawDisc(stickCenter, stickDiameter * 1.08f, new Color(1f, 0.82f, 0.08f, 0.22f));
+        DrawDisc(stickCenter, stickDiameter, new Color(0.02f, 0.035f, 0.05f, 0.72f));
+        DrawDisc(stickKnob, stickDiameter * 0.38f, new Color(1f, 0.82f, 0.08f, 0.86f));
 
-        // Left action cluster.
-        DrawAction(new Vector2(0.07f, 0.42f), 0.075f, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
-        DrawAction(new Vector2(0.19f, 0.42f), 0.085f, "↑", "PULO", false, JumpPressed(screen));
-        DrawAction(new Vector2(0.30f, 0.52f), 0.075f, "↻", "RECARGA", false, ReloadPressed(screen));
+        DrawLayoutAction("grenade", ThrowGrenadeZone, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
+        DrawLayoutAction("jump", JumpZone, "↑", "PULAR", false, JumpPressed(screen));
+        DrawLayoutAction("reload", ReloadZone, "↻", "RECARREGAR", false, ReloadPressed(screen));
 
-        // Right action cluster: compact fire disc + surrounding controls.
-        DrawRing(new Vector2(0.87f, 0.66f), 0.150f, new Color(0.02f, 0.03f, 0.04f, 0.36f));
-        DrawRing(new Vector2(0.87f, 0.66f), 0.145f, new Color(1f, 0.82f, 0.08f, 0.34f));
-        DrawAction(new Vector2(0.87f, 0.66f), 0.125f, "●", "ATIRAR", true, FireHeld(screen));
-        DrawAction(new Vector2(0.70f, 0.80f), 0.070f, "◎", "MIRAR", false, AimHeld(screen));
-        DrawAction(new Vector2(0.97f, 0.82f), 0.065f, "↓", "AGACHAR", false, CrouchPressed(screen));
-        DrawAction(new Vector2(0.97f, 0.55f), 0.065f, "⇄", "ARMA", false, SwitchWeaponPressed(screen));
-        DrawAction(new Vector2(0.69f, 0.58f), 0.065f, "»", "SLIDE", false, SlidePressed(screen));
-        DrawAction(new Vector2(0.53f, 0.70f), 0.060f, "G", "TIPO", false, CycleGrenadePressed(screen));
+        Rect fire = LayoutZone("fire", FireZone);
+        DrawDisc(fire.center, LayoutDiameter("fire", FireZone) * 1.16f,
+            new Color(1f, 0.82f, 0.08f, 0.76f));
+        DrawAction(fire.center, LayoutDiameter("fire", FireZone), "●", "ATIRAR", true, FireHeld(screen));
+
+        DrawLayoutAction("aim", AimZone, "◎", "MIRAR", false, AimHeld(screen));
+        DrawLayoutAction("crouch", CrouchZone, "↓", "AGACHAR", false, CrouchPressed(screen));
+        DrawLayoutAction("switch", SwitchZone, "⇄", "ARMA", false, SwitchWeaponPressed(screen));
+        DrawLayoutAction("slide", SlideZone, "»", "DESLIZAR", false, SlidePressed(screen));
+        DrawLayoutAction("grenadeType", CycleGrenadeZone, "G", "TIPO", false, CycleGrenadePressed(screen));
     }
+
+    private static void DrawLayoutAction(string id, Rect fallback, string symbol,
+        string caption, bool primary, bool pressed)
+    {
+        Rect zone = LayoutZone(id, fallback);
+        DrawAction(zone.center, Mathf.Max(zone.width, zone.height), symbol, caption, primary, pressed);
+    }
+
 }
