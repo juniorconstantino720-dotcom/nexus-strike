@@ -327,8 +327,8 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float contentTop = top + 6f;
         float contentHeight = Mathf.Max(120f, bottom - contentTop - 4f);
         bool compact = contentHeight < 350f;
-        float buttonHeight = compact ? 40f : 52f;
-        float rowHeight = compact ? 34f : 44f;
+        float buttonHeight = compact ? 34f : 52f;
+        float rowHeight = compact ? 32f : 44f;
 
         NexusVisualTheme.DrawAngularPanel(
             new Rect(x, contentTop, contentW, contentHeight),
@@ -337,19 +337,19 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         if (!editingHud)
         {
             float y = contentTop + 8f;
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 30f), "CONFIGURACOES", cardTitle);
-            y += compact ? 30f : 38f;
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 26f), "CONFIGURACOES", cardTitle);
+            y += compact ? 26f : 38f;
 
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 20f), "SENSIBILIDADE DA MIRA", cardBody);
-            y += 20f;
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 18f : 20f), "SENSIBILIDADE DA MIRA", cardBody);
+            y += compact ? 18f : 20f;
             float sensitivity = NexusMobileControls.LookSensitivity;
             sensitivity = GUI.HorizontalSlider(
-                new Rect(x + 14f, y, contentW - 28f, compact ? 22f : 30f),
+                new Rect(x + 14f, y, contentW - 28f, compact ? 18f : 30f),
                 sensitivity, 0.03f, 0.30f);
-            y += compact ? 22f : 30f;
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 18f),
+            y += compact ? 18f : 30f;
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 15f : 18f),
                 "MIRA  " + sensitivity.ToString("0.00"), subtitle);
-            y += compact ? 18f : 24f;
+            y += compact ? 15f : 24f;
 
             if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, buttonHeight),
                 "SALVAR SENSIBILIDADE", navSelected))
@@ -359,16 +359,16 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 PlayerPrefs.Save();
                 notice = "Sensibilidade salva.";
             }
-            y += buttonHeight + (compact ? 6f : 12f);
+            y += buttonHeight + (compact ? 4f : 12f);
 
             NexusVisualTheme.DrawAngularPanel(
                 new Rect(x + 14f, y, contentW - 28f, rowHeight),
                 new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
             NexusMobileControls.DrawSizeControls(
                 new Rect(x + 22f, y + 2f, contentW - 44f, rowHeight - 4f));
-            y += rowHeight + (compact ? 6f : 12f);
+            y += rowHeight + (compact ? 4f : 12f);
 
-            float editorButtonHeight = compact ? 42f : 62f;
+            float editorButtonHeight = compact ? 36f : 62f;
             if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, editorButtonHeight),
                 "PERSONALIZAR HUD  >",
                 NexusVisualTheme.Button(Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w, contentHeight) / 24f), 16, 23))))
@@ -394,7 +394,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float actionHeight = compact ? 42f : 50f;
         float actionY = contentTop + contentHeight - actionHeight - 10f;
         float previewY = headerY + (compact ? 58f : 64f);
-        float previewHeight = Mathf.Max(92f, actionY - previewY - 8f);
+        float previewHeight = Mathf.Max(compact ? 70f : 92f, actionY - previewY - 8f);
         Rect preview = new Rect(x + 12f, previewY, contentW - 24f, previewHeight);
         NexusHUDLayout.DrawEditor(preview);
 
