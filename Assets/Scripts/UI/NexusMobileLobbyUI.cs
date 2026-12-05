@@ -24,7 +24,6 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private bool stylesReady;
     private bool editingHud;
     private bool modeSelectionOpen;
-    private float playPulse;
     private Tab tab = Tab.Play;
     private int mode = 0; // 0 = DM, 1 = Squad, 2 = Online
     private string notice = "";
@@ -206,8 +205,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         string[] icons = { "⚔", "♟", "✦", "$", "★" };
         Tab[] tabs = { Tab.Weapons, Tab.Characters, Tab.Events, Tab.Store, Tab.Pass };
         float buttonWidth = portrait ? 62f : 68f;
-        float buttonHeight = portrait ? 54f : 58f;
-        float gap = 7f;
+        float gap = 4f;
+        float availableHeight = Mathf.Max(0f, height - top - 42f - 10f);
+        float buttonHeight = Mathf.Clamp((availableHeight - gap * 4f) / 5f, 44f, 58f);
         float x = 9f;
         float y = top + 5f;
         for (int i = 0; i < labels.Length; i++)
@@ -399,13 +399,14 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
     private void DrawStore(float top, float bottom, float w)
     {
-        float h = bottom - top;
         float x = 16f;
-        float cardW = Mathf.Min(w - 32f, 560f);
-        DrawBigCard(new Rect(x, top + 8f, cardW, h * 0.42f), "$", "LOJA DE OPERACAO",
-            "Skins de armas, uniformes e itens cosmeticos em atualizacao futura.", "");
-        DrawBigCard(new Rect(x, top + 16f + h * 0.42f, cardW, h * 0.42f), "!!", "PASSE DE BATALHA",
-            "Temporadas e recompensas planejadas. Seu nivel evolui independente.", "");
+        float cardW = Mathf.Min(w - 32f, 620f);
+        DrawBigCard(new Rect(x, top + 8f, cardW, Mathf.Min(bottom * 0.46f, 150f)), "$",
+            "LOJA DE OPERAÇÃO",
+            "Skins de armas, uniformes e itens cosméticos. Loja em atualização futura.", "");
+        DrawBigCard(new Rect(x, top + Mathf.Min(bottom * 0.52f, 170f), cardW, Mathf.Min(bottom * 0.28f, 96f)),
+            "◆", "CRÉDITOS",
+            "Seus créditos ficam disponíveis aqui quando a loja for ativada.", "");
     }
 
     private void DrawSettings(float top, float bottom, float w)
@@ -425,7 +426,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         if (!editingHud)
         {
             float y = contentTop + 8f;
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 24f), "CONFIGURACOES", cardTitle);
+            GUI.Label(new Rect(x + 14f, y, contentW - 164f, 28f), "CONFIGURACOES", cardTitle);
+            if (GUI.Button(new Rect(x + contentW - 142f, y - 1f, 128f, 34f), "SAIR DA CONTA", nav))
+                SignOut();
             y += compact ? 24f : 38f;
 
             GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 16f : 20f), "SENSIBILIDADE DA MIRA", cardBody);
@@ -467,8 +470,6 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             if (!compact)
                 GUI.Label(new Rect(x + 18f, y + editorButtonHeight + 3f, contentW - 36f, 22f),
                     "Reposicione e redimensione os elementos da partida e os botoes de toque.", subtitle);
-            Rect signOut = new Rect(x + 14f, contentTop + contentHeight - 48f, contentW - 28f, 40f);
-            if (GUI.Button(signOut, "SAIR DA CONTA", nav)) SignOut();
             return;
         }
 
