@@ -235,7 +235,7 @@ jobs:
           if not config_list:
               raise SystemExit("::error::Lista de configurações do UnityFramework não encontrada.")
           list_id = config_list.group(1)
-          list_block = re.search(rf"(?m)^{list_id}\\s*=\\s*\\{{(.*?)^\\s*\\}};", data, re.M | re.S)
+          list_block = re.search(rf"(?m)^{list_id}\s*=\s*\{{(.*?)^\s*\}};", data, re.M | re.S)
           if not list_block:
               raise SystemExit("::error::Configuração do UnityFramework não encontrada.")
           config_ids = re.findall(r"([A-F0-9]{24}) /\* (?:Release|Debug) \*/", list_block.group(1))
