@@ -296,58 +296,40 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     {
         float w = Screen.width;
         float h = Screen.height;
-        float pad = Mathf.Clamp(w * 0.025f, 10f, 20f);
-
-        // Compact score/timer chip at the very top centre.
         NexusDeathmatchManager dm = NexusDeathmatchManager.Instance;
         NexusSquadMatchController squad = cachedSquadMode;
         string top = "";
         if (dm != null && dm.IsRunning)
         {
-            int s = Mathf.CeilToInt(dm.TimeLeft);
-            top = (s / 60).ToString("00") + ":" + (s % 60).ToString("00") +
-                  "   " + dm.PlayerScore + ":" + dm.EnemyScore;
+            int seconds = Mathf.CeilToInt(dm.TimeLeft);
+            top = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00") +
+                  "     " + dm.PlayerScore + " : " + dm.EnemyScore;
         }
         else if (squad != null && squad.IsActive)
         {
             top = "SQUAD  " + squad.AliveEnemies + " INIMIGOS";
         }
+
         if (!string.IsNullOrEmpty(top))
         {
-            float chipW = Mathf.Clamp(w * 0.30f * NexusMobileControls.HudScale, 100f, 250f);
-            Rect chip = new Rect((w - chipW) * 0.5f, 6f, chipW, 30f);
+            Rect chip = NexusHUDLayout.GetRect("score");
+            float chipW = Mathf.Clamp(chip.width, w * 0.22f, w * 0.36f);
+            float chipH = Mathf.Clamp(chip.height, 28f, 48f);
+            chip = new Rect(Mathf.Clamp(chip.x, 4f, w - chipW - 4f),
+                Mathf.Clamp(chip.y, 4f, h * 0.12f), chipW, chipH);
             Color old = GUI.color;
-            GUI.color = new Color(0.02f, 0.03f, 0.04f, 0.62f);
+            GUI.color = new Color(0.02f, 0.03f, 0.04f, 0.58f);
             GUI.DrawTexture(chip, Texture2D.whiteTexture);
-            GUI.color = old;
+            GUI.color = new Color(1f, 0.82f, 0.08f, 0.75f);
+            GUI.Box(chip, GUIContent.none);
+            GUI.color = Color.white;
             GUI.Label(chip, top, themeTitle);
-        }
-
-        // Health: slim bar, bottom-left above the joystick.
-        if (health != null && !health.IsDead)
-        {
-            float barW = Mathf.Clamp(w * 0.24f * NexusMobileControls.HudScale, 80f, 210f);
-            float barH = 9f;
-            Rect bar = new Rect(pad, h - 42f, barW, barH);
-            GUI.DrawTexture(bar, Texture2D.blackTexture);
-            float ratio = Mathf.Clamp01(health.CurrentHealth / (float)health.MaxHealth);
-            Color old = GUI.color;
-            GUI.color = ratio > 0.35f ? new Color(0.12f, 0.83f, 0.48f, 1f) : new Color(0.94f, 0.22f, 0.18f, 1f);
-            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * ratio, bar.height), Texture2D.whiteTexture);
             GUI.color = old;
-            GUI.Label(new Rect(bar.x, bar.y - 16f, bar.width, 16f),
-                "VIDA " + health.CurrentHealth, themeTiny);
         }
 
-        // Ammo: compact number, bottom-right above the fire button.
-        if (weapon != null)
-        {
-            float ammoW = Mathf.Clamp(w * 0.18f * NexusMobileControls.HudScale, 70f, 180f);
-            Rect ammo = new Rect(w - ammoW - pad, h - 44f, ammoW, 26f);
-            string text = weapon.IsReloading ? "RECARREGANDO" : weapon.ammo + " / " + weapon.reserveAmmo;
-            GUI.Label(ammo, text, themeSmall);
-        }
-
+        // Mobile health and ammo now use the same saved rectangles as the HUD editor.
+        DrawHealth();
+        DrawAmmo();
         DrawCrosshair();
         DrawBanner();
     }
@@ -495,9 +477,11 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     {
         if (!Application.isMobilePlatform && Screen.width >= 900)
             return rect;
-        float w = Mathf.Max(rect.width, Screen.width * 0.34f);
-        float h = Mathf.Max(rect.height, Screen.height * 0.075f);
-        return new Rect(rect.x, rect.y, w, h);
+        float width = Mathf.Clamp(rect.width, Screen.width * 0.14f, Screen.width * 0.34f);
+        float height = Mathf.Clamp(rect.height, Screen.height * 0.065f, Screen.height * 0.14f);
+        float x = Mathf.Clamp(rect.x, 4f, Screen.width - width - 4f);
+        float y = Mathf.Clamp(rect.y, 4f, Screen.height - height - 4f);
+        return new Rect(x, y, width, height);
     }
 
     private void DrawHealth()
