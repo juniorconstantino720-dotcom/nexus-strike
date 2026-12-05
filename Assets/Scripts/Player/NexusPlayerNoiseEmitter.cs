@@ -49,6 +49,8 @@ public class NexusPlayerNoiseEmitter : MonoBehaviour
         string kind = crouching ? "crouch_step" :
             (silentWalking ? "silent_step" : (sprinting ? "sprint_step" : "footstep"));
         NexusNoiseSystem.Emit(transform.position, radius, transform, kind);
+        NexusGameAudio.PlayFootstep(transform.position,
+            crouching ? 0.18f : (sprinting ? 0.65f : (silentWalking ? 0.22f : 0.42f)));
         footstepTimer = crouching ? crouchInterval :
             (silentWalking ? silentWalkInterval : (sprinting ? sprintInterval : walkInterval));
     }

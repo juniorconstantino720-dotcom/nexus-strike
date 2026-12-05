@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Lightweight tactical awareness geometry around the local player.
-/// Draws a ground-range ring, a secondary ring, and a forward field-of-view arc.
+/// Optional debug-only tactical awareness geometry around the local player.
+/// This is visual feedback only; bot sight and hearing are calculated by their
+/// own gameplay systems and do not depend on these renderers.
 /// </summary>
 [DisallowMultipleComponent]
 public class NexusAwarenessGeometry : MonoBehaviour
@@ -14,8 +15,10 @@ public class NexusAwarenessGeometry : MonoBehaviour
     [Range(16, 96)] public int circleSegments = 64;
     [Range(8, 48)] public int arcSegments = 24;
 
-    [Header("Visual Style")]
+    [Header("Debug Visualization")]
     [SerializeField] private bool showDebugGeometry = false;
+
+    [Header("Visual Style")]
     public float lineWidth = 0.025f;
     public float groundOffset = 0.055f;
     public Color rangeColor = new Color(0.10f, 0.78f, 1f, 0.72f);
@@ -30,10 +33,13 @@ public class NexusAwarenessGeometry : MonoBehaviour
 
     private void Awake()
     {
-        // Tactical range/FOV lines are debug visualization, not player-facing art.
-        // Keep them off by default to avoid colored rings on the playable floor.
+        // The ground rings and FOV rays are diagnostics, not player-facing art.
+        // Also hide any legacy children serialized by an older version.
         if (!showDebugGeometry)
+        {
+            HideLegacyDebugLines();
             return;
+        }
 
         outerRing = CreateLine("Awareness_Range_Ring", rangeColor, true);
         innerRing = CreateLine("Awareness_Inner_Ring", innerColor, true);
@@ -49,7 +55,30 @@ public class NexusAwarenessGeometry : MonoBehaviour
         innerRadius = Mathf.Clamp(innerRadius, 0.5f, awarenessRadius - 0.1f);
         circleSegments = Mathf.Clamp(circleSegments, 16, 96);
         arcSegments = Mathf.Clamp(arcSegments, 8, 48);
-        if (Application.isPlaying && outerRing != null) RefreshGeometry();
+
+        if (!showDebugGeometry)
+        {
+            if (Application.isPlaying)
+                HideLegacyDebugLines();
+            return;
+        }
+
+        if (Application.isPlaying && outerRing != null)
+            RefreshGeometry();
+    }
+
+    private void HideLegacyDebugLines()
+    {
+        LineRenderer[] existing = GetComponentsInChildren<LineRenderer>(true);
+        for (int i = 0; i < existing.Length; i++)
+        {
+            LineRenderer line = existing[i];
+            if (line == null || !line.gameObject.name.StartsWith("Awareness_"))
+                continue;
+
+            line.enabled = false;
+            line.positionCount = 0;
+        }
     }
 
     private LineRenderer CreateLine(string objectName, Color color, bool loop)

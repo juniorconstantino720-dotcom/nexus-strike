@@ -2,7 +2,9 @@
 using System.IO;
 using UnityEditor;
 using UnityEditor.Callbacks;
+#if UNITY_IOS
 using UnityEditor.iOS.Xcode;
+#endif
 
 public static class NexusGoogleOAuthBuild
 {
@@ -19,6 +21,7 @@ public static class NexusGoogleOAuthBuild
         if (target != BuildTarget.iOS)
             return;
 
+#if UNITY_IOS
         string plistPath = Path.Combine(buildPath, "Info.plist");
         if (!File.Exists(plistPath))
             throw new FileNotFoundException("[NEXUS STRIKE] Google OAuth: Info.plist was not found in the iOS build.", plistPath);
@@ -85,6 +88,9 @@ public static class NexusGoogleOAuthBuild
         project.WriteToFile(projectPath);
 
         UnityEngine.Debug.Log("[NEXUS STRIKE] GoogleSignIn package linked with iOS and Web OAuth client IDs; deployment target " + MinimumIosVersion + ".");
+#else
+        UnityEngine.Debug.LogWarning("[NEXUS STRIKE] Google OAuth post-process skipped: iOS Build Support is not installed in this editor.");
+#endif
     }
 }
 #endif

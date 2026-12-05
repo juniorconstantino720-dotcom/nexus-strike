@@ -4791,14 +4791,14 @@ MonoBehaviour:
   gravity: -20
   acceleration: 18
   playerCamera: {fileID: 176094235}
-  mouseSensitivity: 2
+  mouseSensitivity: 0.08
   gamepadLookSensitivity: 140
   maxLookAngle: 85
-  aimFieldOfView: 60
+  aimFieldOfView: 48
   aimTransitionSpeed: 14
   crouchHeightMultiplier: 0.62
   crouchCameraDrop: 0.38
-  bunnyHop: 1
+  bunnyHop: 0
   airControl: 0.55
   coyoteTime: 0.12
   jumpBufferTime: 0.12
@@ -6718,11 +6718,11 @@ MonoBehaviour:
     m_Bits: 1
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 0
-  m_Antialiasing: 0
+  m_RenderPostProcessing: 1
+  m_Antialiasing: 2
   m_AntialiasingQuality: 2
-  m_StopNaN: 0
-  m_Dithering: 0
+  m_StopNaN: 1
+  m_Dithering: 1
   m_ClearDepth: 1
   m_AllowXRRendering: 1
   m_AllowHDROutput: 1
@@ -6780,7 +6780,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 80
+  field of view: 60
   orthographic: 0
   orthographic size: 5
   m_Depth: 0
