@@ -177,6 +177,8 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.DrawTexture(new Rect(xpBack.x, xpBack.y,
             xpBack.width * NexusAccountProgression.LevelProgress, xpBack.height), Texture2D.whiteTexture);
         GUI.color = previous;
+        if (GUI.Button(profile, GUIContent.none, GUIStyle.none))
+            tab = Tab.Profile;
 
         float actionSize = 52f;
         float actionGap = 9f;
