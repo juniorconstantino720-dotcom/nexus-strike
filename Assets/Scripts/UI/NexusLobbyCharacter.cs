@@ -10,6 +10,8 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     private const int LobbyLayer = 5; // Built-in UI layer.
     private GameObject model;
     private GameObject backdrop;
+    private GameObject pedestal;
+    private GameObject pedestalAccent;
     private Transform pivot;
     private Camera lobbyCamera;
     private CameraClearFlags previousClearFlags;
@@ -34,9 +36,9 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
 
         NexusBotMatchSpawner spawner = FindObjectOfType<NexusBotMatchSpawner>();
         GameObject prefab = spawner != null ? spawner.BotPrefab : null;
-        if (prefab == null)
-            return;
 
+        // Keep the lobby presentation alive even if the match bot prefab is
+        // not assigned. The operator is optional; the backdrop and podium are not.
         shown = true;
         phase = 0f;
         lobbyCamera = camera;
@@ -51,29 +53,37 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         camera.backgroundColor = new Color(0.012f, 0.022f, 0.043f, 1f);
         camera.cullingMask = 1 << LobbyLayer;
         CreateBackdrop(camera);
+        CreatePedestal(camera);
 
-        pivot = new GameObject("NEXUS_Lobby_Operator").transform;
-        pivot.SetParent(transform, false);
-        model = Instantiate(prefab, pivot);
-        model.name = "NEXUS_Lobby_Operator_Model";
-        model.transform.localPosition = Vector3.zero;
-        model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-        SetLayerRecursively(model, LobbyLayer);
-
-        MonoBehaviour[] behaviours = model.GetComponentsInChildren<MonoBehaviour>();
-        for (int i = 0; i < behaviours.Length; i++)
+        if (prefab != null)
         {
-            if (behaviours[i] is NexusBotAI || behaviours[i] is FPSPlayerController ||
-                behaviours[i] is FPSWeapon || behaviours[i] is NexusPlayerHealth ||
-                behaviours[i] is CharacterController)
-                behaviours[i].enabled = false;
+            pivot = new GameObject("NEXUS_Lobby_Operator").transform;
+            pivot.SetParent(transform, false);
+            model = Instantiate(prefab, pivot);
+            model.name = "NEXUS_Lobby_Operator_Model";
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            SetLayerRecursively(model, LobbyLayer);
+
+            MonoBehaviour[] behaviours = model.GetComponentsInChildren<MonoBehaviour>();
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                if (behaviours[i] is NexusBotAI || behaviours[i] is FPSPlayerController ||
+                    behaviours[i] is FPSWeapon || behaviours[i] is NexusPlayerHealth ||
+                    behaviours[i] is CharacterController)
+                    behaviours[i].enabled = false;
+            }
+
+            Collider[] colliders = model.GetComponentsInChildren<Collider>();
+            for (int i = 0; i < colliders.Length; i++)
+                colliders[i].enabled = false;
+
+            PositionInFrontOf(camera);
         }
-
-        Collider[] colliders = model.GetComponentsInChildren<Collider>();
-        for (int i = 0; i < colliders.Length; i++)
-            colliders[i].enabled = false;
-
-        PositionInFrontOf(camera);
+        else
+        {
+            Debug.LogWarning("NEXUS Lobby: BotPrefab ausente; exibindo cenário do lobby sem operador.");
+        }
     }
 
     private void CreateBackdrop(Camera camera)
@@ -139,6 +149,56 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         }
     }
 
+    private void CreatePedestal(Camera camera)
+    {
+        if (camera == null)
+            return;
+
+        pedestal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        pedestal.name = "NEXUS_Lobby_Pedestal";
+        pedestal.layer = LobbyLayer;
+        Collider baseCollider = pedestal.GetComponent<Collider>();
+        if (baseCollider != null)
+            Destroy(baseCollider);
+        pedestal.transform.SetParent(camera.transform, false);
+        pedestal.transform.localPosition = new Vector3(0f, -1.63f, 3.65f);
+        pedestal.transform.localRotation = Quaternion.identity;
+        pedestal.transform.localScale = new Vector3(1.22f, 0.10f, 1.22f);
+
+        pedestalAccent = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        pedestalAccent.name = "NEXUS_Lobby_Pedestal_Accent";
+        pedestalAccent.layer = LobbyLayer;
+        Collider accentCollider = pedestalAccent.GetComponent<Collider>();
+        if (accentCollider != null)
+            Destroy(accentCollider);
+        pedestalAccent.transform.SetParent(camera.transform, false);
+        pedestalAccent.transform.localPosition = new Vector3(0f, -1.535f, 3.65f);
+        pedestalAccent.transform.localRotation = Quaternion.identity;
+        pedestalAccent.transform.localScale = new Vector3(1.28f, 0.025f, 1.28f);
+
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null)
+            lit = Shader.Find("Standard");
+        if (lit != null)
+        {
+            Material baseMaterial = new Material(lit);
+            baseMaterial.name = "NEXUS_Lobby_Pedestal_Material";
+            if (baseMaterial.HasProperty("_BaseColor"))
+                baseMaterial.SetColor("_BaseColor", new Color(0.025f, 0.045f, 0.065f, 1f));
+            else if (baseMaterial.HasProperty("_Color"))
+                baseMaterial.SetColor("_Color", new Color(0.025f, 0.045f, 0.065f, 1f));
+            pedestal.GetComponent<MeshRenderer>().sharedMaterial = baseMaterial;
+
+            Material accentMaterial = new Material(lit);
+            accentMaterial.name = "NEXUS_Lobby_Pedestal_Accent_Material";
+            if (accentMaterial.HasProperty("_BaseColor"))
+                accentMaterial.SetColor("_BaseColor", NexusVisualTheme.Yellow);
+            else if (accentMaterial.HasProperty("_Color"))
+                accentMaterial.SetColor("_Color", NexusVisualTheme.Yellow);
+            pedestalAccent.GetComponent<MeshRenderer>().sharedMaterial = accentMaterial;
+        }
+    }
+
     private static void SetLayerRecursively(GameObject target, int layer)
     {
         target.layer = layer;
@@ -153,6 +213,10 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             Destroy(pivot.gameObject);
         if (backdrop != null)
             Destroy(backdrop);
+        if (pedestal != null)
+            Destroy(pedestal);
+        if (pedestalAccent != null)
+            Destroy(pedestalAccent);
         if (backdropMaterial != null)
             Destroy(backdropMaterial);
         if (backdropTexture != null)
@@ -161,6 +225,8 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         pivot = null;
         model = null;
         backdrop = null;
+        pedestal = null;
+        pedestalAccent = null;
         backdropMaterial = null;
         backdropTexture = null;
 
