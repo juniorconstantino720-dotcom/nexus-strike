@@ -218,6 +218,41 @@ jobs:
           EXPORT_DIR="$GITHUB_WORKSPACE/build/ios/export"
           mkdir -p "$GITHUB_WORKSPACE/build/ios"
           rm -rf "$ARCHIVE_PATH" "$EXPORT_DIR"
+          # UnityFramework is an embedded framework, not an installable app.
+          # Remove any profile assignment from this target before archive export.
+          python3 - "$GITHUB_WORKSPACE/build/iOS/Unity-iPhone.xcodeproj/project.pbxproj" <<'PY'
+          import re, sys
+          path = sys.argv[1]
+          data = open(path, encoding="utf-8").read()
+          target = re.search(r"([A-F0-9]{24}) /\\* UnityFramework \\*/ = \\{\\s*isa = PBXNativeTarget;", data)
+          if not target:
+              raise SystemExit("::error::PBXNativeTarget UnityFramework não encontrado.")
+          target_id = target.group(1)
+          block = re.search(rf"{target_id} /\\* UnityFramework \\*/ = \\{{(.*?)^\\s*\\}};", data, re.M | re.S)
+          if not block:
+              raise SystemExit("::error::Bloco do target UnityFramework não encontrado.")
+          config_list = re.search(r"buildConfigurationList = ([A-F0-9]{24})", block.group(1))
+          if not config_list:
+              raise SystemExit("::error::Lista de configurações do UnityFramework não encontrada.")
+          list_id = config_list.group(1)
+          list_block = re.search(rf"{list_id} /\\* Build configuration list \\*/ = \\{{(.*?)^\\s*\\}};", data, re.M | re.S)
+          if not list_block:
+              raise SystemExit("::error::Configuração do UnityFramework não encontrada.")
+          config_ids = re.findall(r"([A-F0-9]{24}) /\\* (?:Release|Debug) \\*/", list_block.group(1))
+          if not config_ids:
+              raise SystemExit("::error::Configurações Debug/Release do UnityFramework não encontradas.")
+          for config_id in config_ids:
+              pat = rf"({config_id} /\\* (?:Release|Debug) \\*/ = \\{{.*?buildSettings = \\{{)(.*?)(^\\s*\\}};)"
+              m = re.search(pat, data, re.M | re.S)
+              if not m:
+                  raise SystemExit(f"::error::Build settings ausentes: {config_id}")
+              settings = re.sub(r"^\\s*(?:PROVISIONING_PROFILE_SPECIFIER|PROVISIONING_PROFILE) = .*?;\\s*\\n", "", m.group(2), flags=re.M)
+              if not re.search(r"^\\s*CODE_SIGNING_ALLOWED = ", settings, re.M):
+                  settings += "\\n\\t\\t\\t\\tCODE_SIGNING_ALLOWED = NO;"
+              data = data[:m.start(2)] + settings + data[m.end(2):]
+          open(path, "w", encoding="utf-8").write(data)
+          print(f"UnityFramework ajustado em {len(config_ids)} configurações: sem provisioning profile.")
+          PY
           xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" IPHONEOS_DEPLOYMENT_TARGET=16.0 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" PRODUCT_BUNDLE_IDENTIFIER=com.nexusstrike.game archive 2>&1 | tee "$GITHUB_WORKSPACE/build/ios/xcode-archive.log"
           test -d "$ARCHIVE_PATH/Products/Applications"
           APP_PATH="$(find "$ARCHIVE_PATH/Products/Applications" -maxdepth 1 -type d -name '*.app' -print -quit)"
