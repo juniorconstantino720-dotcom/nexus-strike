@@ -112,7 +112,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float h = safe.height;
         bool portrait = h > w;
         float topH = Mathf.Clamp(h * 0.19f, 70f, 84f);
-        float bottomH = 42f;
+        float bottomH = 48f;
         string playerName = account != null ? account.Username : "OPERADOR";
         if (string.IsNullOrEmpty(playerName)) playerName = "OPERADOR";
 
@@ -206,7 +206,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         Tab[] tabs = { Tab.Weapons, Tab.Characters, Tab.Events, Tab.Store, Tab.Pass };
         float buttonWidth = portrait ? 62f : 68f;
         float gap = 4f;
-        float availableHeight = Mathf.Max(0f, height - top - 42f - 10f);
+        float availableHeight = Mathf.Max(0f, height - top - 48f - 10f);
         float buttonHeight = Mathf.Clamp((availableHeight - gap * 4f) / 5f, 44f, 58f);
         float x = 9f;
         float y = top + 5f;
@@ -237,8 +237,11 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.DrawTexture(new Rect(82f, height - barHeight, Mathf.Max(0f, width - 82f), barHeight),
             Texture2D.whiteTexture);
         GUI.color = previous;
-        GUI.Label(new Rect(100f, height - barHeight + 5f, 190f, 30f), "＋  CONVITE DE EQUIPE",
+        Rect invite = new Rect(94f, height - barHeight + 2f, 188f, 44f);
+        GUI.Label(new Rect(invite.x + 6f, invite.y, invite.width - 12f, invite.height), "＋  CONVITE DE EQUIPE",
             NexusVisualTheme.Label(11, NexusVisualTheme.Text, TextAnchor.MiddleLeft));
+        if (GUI.Button(invite, GUIContent.none, GUIStyle.none))
+            notice = "Convites de equipe  /  EM BREVE";
         GUI.Label(new Rect(width - 160f, height - barHeight + 5f, 145f, 30f),
             mode == 2 ? "AMIGOS ONLINE: --/--" : "OFFLINE",
             NexusVisualTheme.Label(10, NexusVisualTheme.Cyan, TextAnchor.MiddleRight));
