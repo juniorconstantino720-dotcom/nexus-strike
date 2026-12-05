@@ -90,6 +90,7 @@ private void ResolvePlayerController()
             reserveAmmo -= loaded;
             reloading = false;
             NexusStandoffHUD.ShowBanner("RECARGADO", 0.55f);
+            NexusGameAudio.PlayReloadEnd(transform.position);
         }
 
         bool fireHeld = (mouse != null && mouse.leftButton.isPressed && !Application.isMobilePlatform) ||
@@ -120,6 +121,7 @@ private void ResolvePlayerController()
         reloadUntil = Time.time + reloadDuration;
         NexusNoiseSystem.Emit(transform.position, 5f, transform, "reload");
         NexusStandoffHUD.ShowBanner("RECARREGANDO", reloadDuration);
+        NexusGameAudio.PlayReloadStart(transform.position);
     }
 
     
@@ -133,6 +135,8 @@ private void ResolvePlayerController()
         ammo--;
         NexusNoiseSystem.Emit(transform.position, 58f, transform, "gunshot");
         ShotFired?.Invoke();
+        NexusGameAudio.PlayShot(transform.position);
+        NexusGameFeel.Shake(0.16f);
 
         bool aiming = playerController != null && playerController.IsAiming;
         float spread = aiming ? aimSpread : hipSpread;
@@ -153,9 +157,8 @@ private void ResolvePlayerController()
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
             endPoint = hit.point;
-            CreateImpact(hit);
-
             FPSDamageable target = hit.collider.GetComponentInParent<FPSDamageable>();
+            CreateImpact(hit, target != null);
             if (target != null && target.health > 0)
             {
                 int ownerTeam = NexusTeamMember.ResolveTeam(transform.root.gameObject);
@@ -174,9 +177,13 @@ private void ResolvePlayerController()
                     {
                         HitConfirmed?.Invoke();
                         NexusStandoffHUD.AddKillMarker(headshot);
+                        NexusGameAudio.PlayFlesh(hit.point);
+                        NexusGameFeel.Shake(0.05f);
 
                         if (healthBefore > 0 && target.health <= 0 && targetTeam != ownerTeam)
                         {
+                            NexusGameAudio.PlayKill();
+                            NexusGameFeel.HitStop(0.06f, 0.12f);
                             NexusDeathmatchManager manager = NexusDeathmatchManager.Instance;
                             NexusSquadMatchController squad = FindObjectOfType<NexusSquadMatchController>();
                             if (manager != null && manager.IsRunning)
@@ -256,28 +263,13 @@ private void ResolvePlayerController()
         tracerOffAt = Time.time + 0.045f;
     }
 
-    private static void CreateImpact(RaycastHit hit)
+    private static void CreateImpact(RaycastHit hit, bool flesh)
     {
-        GameObject spark = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        spark.name = "NEXUS_ImpactSpark";
-        Collider collider = spark.GetComponent<Collider>();
-        if (collider != null)
-            Destroy(collider);
-
-        spark.transform.position = hit.point + hit.normal * 0.015f;
-        spark.transform.localScale = Vector3.one * 0.045f;
-        Renderer renderer = spark.GetComponent<Renderer>();
-        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (shader == null)
-            shader = Shader.Find("Unlit/Color");
-        if (renderer != null && shader != null)
-        {
-            Material material = new Material(shader);
-            material.color = new Color(1f, 0.7f, 0.28f, 1f);
-            renderer.material = material;
-            Destroy(material, 0.18f);
-        }
-        Destroy(spark, 0.16f);
+        NexusImpactFx.Spawn(hit.point, hit.normal);
+        if (flesh)
+            NexusGameAudio.PlayFlesh(hit.point);
+        else
+            NexusGameAudio.PlayImpact(hit.point);
     }
 
     private void OnDestroy()

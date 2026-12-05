@@ -291,6 +291,7 @@ private bool HasSightTo(FPSDamageable candidate)
     {
         if (Time.time < nextShot || target == null) return;
         nextShot = Time.time + fireInterval + Random.Range(-0.12f, 0.18f);
+        NexusGameAudio.PlayBotShot(transform.position);
         if (HasLineOfSight() && target != null && Random.value <= Accuracy())
             target.TakeDamage(damagePerShot);
     }

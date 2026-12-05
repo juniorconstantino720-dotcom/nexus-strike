@@ -26,7 +26,7 @@ public class FPSPlayerController : MonoBehaviour
     [SerializeField] private float crouchCameraDrop = 0.38f;
 
     [Header("Advanced Movement")]
-    [SerializeField] private bool bunnyHop = true;
+    [SerializeField] private bool bunnyHop = false;
     [SerializeField] private float airControl = 0.55f;
     [SerializeField] private float coyoteTime = 0.12f;
     [SerializeField] private float jumpBufferTime = 0.12f;
@@ -55,6 +55,15 @@ public class FPSPlayerController : MonoBehaviour
     private float slideUntil;
     private float nextSlideAt;
     private Vector3 slideDirection;
+    private float trauma;
+
+    [Header("Feedback")]
+    [SerializeField] private float traumaDecay = 1.7f;
+    [SerializeField] private float maxShakePitch = 1.6f;
+    [SerializeField] private float maxShakeYaw = 1.1f;
+    [SerializeField] private float maxShakeRoll = 1.4f;
+
+    public static FPSPlayerController Instance { get; private set; }
 
     public bool IsCrouching => crouching || sliding;
     public bool IsAiming => aiming;
@@ -65,6 +74,7 @@ public class FPSPlayerController : MonoBehaviour
 
     private void Awake()
     {
+        Instance = this;
         controller = GetComponent<CharacterController>();
         standingHeight = controller.height;
         standingCenter = controller.center;
@@ -130,10 +140,19 @@ public class FPSPlayerController : MonoBehaviour
         pitch = Mathf.Clamp(pitch - look.y, -maxLookAngle, maxLookAngle);
         if (playerCamera != null)
         {
-            playerCamera.localRotation = Quaternion.Euler(pitch - recoilPitch, 0f, 0f);
+            trauma = Mathf.Max(0f, trauma - traumaDecay * Time.unscaledDeltaTime);
+            float shake = trauma * trauma;
+            float shakeTime = Time.unscaledTime * 26f;
+            float shakePitch = Mathf.Sin(shakeTime * 2.3f) * maxShakePitch * shake;
+            float shakeYaw = Mathf.Sin(shakeTime * 1.7f) * maxShakeYaw * shake;
+            float shakeRoll = Mathf.Sin(shakeTime * 1.1f) * maxShakeRoll * shake;
+
+            playerCamera.localRotation = Quaternion.Euler(
+                pitch - recoilPitch + shakePitch, shakeYaw, shakeRoll);
             Vector3 cameraPosition = cameraStartLocalPosition;
             if (crouching || sliding)
                 cameraPosition.y -= crouchCameraDrop;
+            cameraPosition += new Vector3(shakeYaw * 0.0018f, shakePitch * 0.0018f, 0f);
             playerCamera.localPosition = Vector3.Lerp(
                 playerCamera.localPosition, cameraPosition, 14f * Time.deltaTime);
         }
@@ -158,11 +177,12 @@ public class FPSPlayerController : MonoBehaviour
             moveInput += NexusMobileControls.ReadMove(screen);
         moveInput = Vector2.ClampMagnitude(moveInput, 1f);
 
-        // Keyboard Shift stays the quiet-walk modifier; slide uses Alt / gamepad stick.
-        silentWalking = !crouching && !sliding && moveInput.sqrMagnitude > 0.01f &&
-                        keyboard != null && keyboard.leftShiftKey.isPressed;
+        // Standard FPS layout: Shift sprints, crouch is the quiet move, Alt slides.
+        // Mobile sprints by pushing the left stick past 75%.
+        silentWalking = false;
         sprinting = !crouching && !sliding && moveInput.y > 0.15f &&
-                    ((pad != null && pad.leftStickButton.isPressed) ||
+                    ((keyboard != null && keyboard.leftShiftKey.isPressed) ||
+                     (pad != null && pad.leftStickButton.isPressed) ||
                      (screen != null && moveInput.y > 0.75f));
 
         bool slidePressed = (keyboard != null && keyboard.leftAltKey.wasPressedThisFrame) ||
@@ -229,6 +249,18 @@ public class FPSPlayerController : MonoBehaviour
     {
         recoilPitch = Mathf.Clamp(recoilPitch + Mathf.Max(0f, verticalKick), 0f, 7f);
         recoilYaw = Mathf.Clamp(recoilYaw + horizontalKick, -2.2f, 2.2f);
+    }
+
+    public void AddTrauma(float amount)
+    {
+        if (amount > 0f)
+            trauma = Mathf.Clamp01(trauma + amount);
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 }
 

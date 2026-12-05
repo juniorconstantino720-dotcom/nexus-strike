@@ -95,6 +95,8 @@ public class NexusPlayerHealth : MonoBehaviour
 
         currentHealth = Mathf.Max(0, currentHealth - healthDamage);
         HealthChanged?.Invoke(currentHealth, maxHealth);
+        NexusGameAudio.PlayHurt();
+        NexusGameFeel.Shake(0.35f);
 
         if (currentHealth <= 0)
             StartCoroutine(DeathAndRespawn());
@@ -105,6 +107,9 @@ private IEnumerator DeathAndRespawn()
         isDead = true;
         respawnAt = Time.time + respawnDelay;
         Died?.Invoke();
+        NexusGameAudio.PlayDeath();
+        NexusGameFeel.Shake(0.7f);
+        NexusGameFeel.HitStop(0.09f, 0.15f);
 
         FPSDamageable damageable = GetComponent<FPSDamageable>();
         if (damageable != null) damageable.health = 0;
