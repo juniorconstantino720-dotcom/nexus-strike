@@ -145,6 +145,33 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.EndGroup();
     }
 
+    private static Texture2D CreateAvatarFrame()
+    {
+        const int size = 64;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.name = "NEXUS_Menu_Avatar_Frame";
+        texture.hideFlags = HideFlags.HideAndDontSave;
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+        Color[] pixels = new Color[size * size];
+        Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float distance = Vector2.Distance(new Vector2(x, y), center) / (size * 0.5f);
+                pixels[y * size + x] = distance > 0.49f
+                    ? new Color(0f, 0f, 0f, 0f)
+                    : distance > 0.41f
+                        ? NexusVisualTheme.Yellow
+                        : new Color(0.025f, 0.075f, 0.09f, 1f);
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        return texture;
+    }
+
     private void DrawHeader(float width, float height, string playerName)
     {
         Color previous = GUI.color;
@@ -156,10 +183,11 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         NexusVisualTheme.DrawAngularPanel(profile, new Color(0.018f, 0.045f, 0.060f, 0.94f),
             new Color(0.20f, 0.58f, 0.64f, 0.72f), 12f);
         Rect avatar = new Rect(profile.x + 9f, profile.y + 8f, 46f, 46f);
-        GUI.color = NexusVisualTheme.Yellow;
-        GUI.DrawTexture(avatar, Texture2D.whiteTexture);
-        GUI.color = NexusVisualTheme.Ink;
-        GUI.Label(avatar, "◉", NexusVisualTheme.Label(29, NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
+        if (avatarFrameTexture == null) avatarFrameTexture = CreateAvatarFrame();
+        GUI.color = Color.white;
+        GUI.DrawTexture(avatar, avatarFrameTexture);
+        GUI.Label(avatar, playerName.Substring(0, 1).ToUpperInvariant(),
+            NexusVisualTheme.Label(20, Color.white, TextAnchor.MiddleCenter));
         GUI.color = previous;
 
         float textX = avatar.xMax + 10f;
@@ -574,6 +602,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private string linkNotice = "";
     private bool linkEmailMode;
     private GUIStyle fieldStyle;
+    private static Texture2D avatarFrameTexture;
 
     private async System.Threading.Tasks.Task LinkAccountGoogle()
     {
