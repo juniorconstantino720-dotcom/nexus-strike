@@ -251,16 +251,16 @@ jobs:
               # the app ID to select the manual provisioning profile at export.
               settings, bundle_id_changes = re.subn(
                   r"^\s*PRODUCT_BUNDLE_IDENTIFIER = .*?;\s*$",
-                  "\\t\\t\\t\\tPRODUCT_BUNDLE_IDENTIFIER = com.nexusstrike.game.unityframework;",
+                  "\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.nexusstrike.game.unityframework;",
                   settings,
                   flags=re.M,
               )
               if bundle_id_changes == 0:
-                  settings += "\\n\\t\\t\\t\\tPRODUCT_BUNDLE_IDENTIFIER = com.nexusstrike.game.unityframework;"
+                  settings += "\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.nexusstrike.game.unityframework;"
               elif bundle_id_changes != 1:
                   raise SystemExit(f"::error::UnityFramework tem {bundle_id_changes} PRODUCT_BUNDLE_IDENTIFIER em {config_id}.")
-              if not re.search(r"^\\s*CODE_SIGNING_ALLOWED = ", settings, re.M):
-                  settings += "\\n\\t\\t\\t\\tCODE_SIGNING_ALLOWED = NO;"
+              if not re.search(r"^\s*CODE_SIGNING_ALLOWED = ", settings, re.M):
+                  settings += "\n\t\t\t\tCODE_SIGNING_ALLOWED = NO;"
               data = data[:m.start(2)] + settings + data[m.end(2):]
           open(path, "w", encoding="utf-8").write(data)
           print(f"UnityFramework ajustado em {len(config_ids)} configurações: sem provisioning profile.")
