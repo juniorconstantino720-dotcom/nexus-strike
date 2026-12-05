@@ -294,60 +294,14 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
     private void DrawMobileHud()
     {
-        float w = Screen.width;
-        float h = Screen.height;
-        float pad = Mathf.Clamp(w * 0.025f, 10f, 20f);
-
-        // Compact score/timer chip at the very top centre.
-        NexusDeathmatchManager dm = NexusDeathmatchManager.Instance;
-        NexusSquadMatchController squad = cachedSquadMode;
-        string top = "";
-        if (dm != null && dm.IsRunning)
-        {
-            int s = Mathf.CeilToInt(dm.TimeLeft);
-            top = (s / 60).ToString("00") + ":" + (s % 60).ToString("00") +
-                  "   " + dm.PlayerScore + ":" + dm.EnemyScore;
-        }
-        else if (squad != null && squad.IsActive)
-        {
-            top = "SQUAD  " + squad.AliveEnemies + " INIMIGOS";
-        }
-        if (!string.IsNullOrEmpty(top))
-        {
-            float chipW = Mathf.Clamp(w * 0.30f * NexusMobileControls.HudScale, 100f, 250f);
-            Rect chip = new Rect((w - chipW) * 0.5f, 6f, chipW, 30f);
-            Color old = GUI.color;
-            GUI.color = new Color(0.02f, 0.03f, 0.04f, 0.62f);
-            GUI.DrawTexture(chip, Texture2D.whiteTexture);
-            GUI.color = old;
-            GUI.Label(chip, top, themeTitle);
-        }
-
-        // Health: slim bar, bottom-left above the joystick.
-        if (health != null && !health.IsDead)
-        {
-            float barW = Mathf.Clamp(w * 0.24f * NexusMobileControls.HudScale, 80f, 210f);
-            float barH = 9f;
-            Rect bar = new Rect(pad, h - 42f, barW, barH);
-            GUI.DrawTexture(bar, Texture2D.blackTexture);
-            float ratio = Mathf.Clamp01(health.CurrentHealth / (float)health.MaxHealth);
-            Color old = GUI.color;
-            GUI.color = ratio > 0.35f ? new Color(0.12f, 0.83f, 0.48f, 1f) : new Color(0.94f, 0.22f, 0.18f, 1f);
-            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * ratio, bar.height), Texture2D.whiteTexture);
-            GUI.color = old;
-            GUI.Label(new Rect(bar.x, bar.y - 16f, bar.width, 16f),
-                "VIDA " + health.CurrentHealth, themeTiny);
-        }
-
-        // Ammo: compact number, bottom-right above the fire button.
-        if (weapon != null)
-        {
-            float ammoW = Mathf.Clamp(w * 0.18f * NexusMobileControls.HudScale, 70f, 180f);
-            Rect ammo = new Rect(w - ammoW - pad, h - 44f, ammoW, 26f);
-            string text = weapon.IsReloading ? "RECARREGANDO" : weapon.ammo + " / " + weapon.reserveAmmo;
-            GUI.Label(ammo, text, themeSmall);
-        }
-
+        // Mobile and desktop now read the same saved layout. Health, ammo,
+        // scoreboard, minimap, killfeed and crosshair can all be positioned
+        // in the lobby HUD editor.
+        DrawScoreboard();
+        DrawHealth();
+        DrawAmmo();
+        DrawMinimap();
+        DrawKillfeed();
         DrawCrosshair();
         DrawBanner();
     }
