@@ -137,7 +137,8 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             tab = Tab.Settings;
 
         // --- Centre content (operator is rendered behind by NexusLobbyCharacter) ---
-        float bottomH = Mathf.Clamp(h * (portrait ? 0.135f : 0.18f), 112f, 154f);
+        bool fullScreenHudEditor = tab == Tab.Settings && editingHud;
+        float bottomH = fullScreenHudEditor ? 12f : Mathf.Clamp(h * (portrait ? 0.135f : 0.18f), 112f, 154f);
         float contentTop = topH + 8f;
         float contentBottom = h - bottomH;
 
@@ -165,30 +166,34 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         if (!string.IsNullOrEmpty(notice))
             GUI.Label(new Rect(12f, contentBottom - 22f, w - 24f, 20f), notice, subtitle);
 
-        // --- Bottom navigation bar (mobile style) ---
-        GUI.color = new Color(0.01f, 0.02f, 0.03f, 0.86f);
-        GUI.DrawTexture(new Rect(0f, h - bottomH, w, bottomH), Texture2D.whiteTexture);
-        GUI.color = old;
-
-        float navY = h - bottomH + 6f;
-        float navH = Mathf.Clamp(bottomH * 0.54f, 60f, 76f);
-        float gap = 6f;
-        float navW = (w - gap * (NavNames.Length + 1)) / NavNames.Length;
-        for (int i = 0; i < NavNames.Length; i++)
+        // The HUD editor uses the entire safe area so its preview remains large
+        // and touchable on a landscape phone.
+        if (!fullScreenHudEditor)
         {
-            Rect navRect = new Rect(gap + i * (navW + gap), navY, navW, navH);
-            if (GUI.Button(navRect, NavNames[i], (int)tab == i ? navSelected : nav))
-                tab = (Tab)i;
-        }
+            GUI.color = new Color(0.01f, 0.02f, 0.03f, 0.86f);
+            GUI.DrawTexture(new Rect(0f, h - bottomH, w, bottomH), Texture2D.whiteTexture);
+            GUI.color = old;
 
-        if (GUI.Button(new Rect(w - 164f, navY + navH + 6f, 152f, Mathf.Clamp(bottomH * 0.30f, 34f, 42f)),
-            "SAIR DA CONTA", nav))
-        {
-            if (account != null) account.SignOut();
-            Time.timeScale = 1f;
-            Destroy(gameObject);
-            GameObject gate = new GameObject("NexusAccountGate");
-            gate.AddComponent<NexusAccountUI>();
+            float navY = h - bottomH + 6f;
+            float navH = Mathf.Clamp(bottomH * 0.54f, 60f, 76f);
+            float gap = 6f;
+            float navW = (w - gap * (NavNames.Length + 1)) / NavNames.Length;
+            for (int i = 0; i < NavNames.Length; i++)
+            {
+                Rect navRect = new Rect(gap + i * (navW + gap), navY, navW, navH);
+                if (GUI.Button(navRect, NavNames[i], (int)tab == i ? navSelected : nav))
+                    tab = (Tab)i;
+            }
+
+            if (GUI.Button(new Rect(w - 164f, navY + navH + 6f, 152f, Mathf.Clamp(bottomH * 0.30f, 34f, 42f)),
+                "SAIR DA CONTA", nav))
+            {
+                if (account != null) account.SignOut();
+                Time.timeScale = 1f;
+                Destroy(gameObject);
+                GameObject gate = new GameObject("NexusAccountGate");
+                gate.AddComponent<NexusAccountUI>();
+            }
         }
     }
 
@@ -328,7 +333,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float contentHeight = Mathf.Max(120f, bottom - contentTop - 4f);
         bool compact = contentHeight < 350f;
         float buttonHeight = compact ? 34f : 52f;
-        float rowHeight = compact ? 32f : 44f;
+        float rowHeight = compact ? 30f : 44f;
 
         NexusVisualTheme.DrawAngularPanel(
             new Rect(x, contentTop, contentW, contentHeight),
@@ -337,19 +342,19 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         if (!editingHud)
         {
             float y = contentTop + 8f;
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 26f), "CONFIGURACOES", cardTitle);
-            y += compact ? 26f : 38f;
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, 24f), "CONFIGURACOES", cardTitle);
+            y += compact ? 24f : 38f;
 
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 18f : 20f), "SENSIBILIDADE DA MIRA", cardBody);
-            y += compact ? 18f : 20f;
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 16f : 20f), "SENSIBILIDADE DA MIRA", cardBody);
+            y += compact ? 16f : 20f;
             float sensitivity = NexusMobileControls.LookSensitivity;
             sensitivity = GUI.HorizontalSlider(
-                new Rect(x + 14f, y, contentW - 28f, compact ? 18f : 30f),
+                new Rect(x + 14f, y, contentW - 28f, compact ? 16f : 30f),
                 sensitivity, 0.03f, 0.30f);
-            y += compact ? 18f : 30f;
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 15f : 18f),
+            y += compact ? 16f : 30f;
+            GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 14f : 18f),
                 "MIRA  " + sensitivity.ToString("0.00"), subtitle);
-            y += compact ? 15f : 24f;
+            y += compact ? 14f : 24f;
 
             if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, buttonHeight),
                 "SALVAR SENSIBILIDADE", navSelected))
@@ -359,16 +364,16 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 PlayerPrefs.Save();
                 notice = "Sensibilidade salva.";
             }
-            y += buttonHeight + (compact ? 4f : 12f);
+            y += buttonHeight + (compact ? 3f : 12f);
 
             NexusVisualTheme.DrawAngularPanel(
                 new Rect(x + 14f, y, contentW - 28f, rowHeight),
                 new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
             NexusMobileControls.DrawSizeControls(
                 new Rect(x + 22f, y + 2f, contentW - 44f, rowHeight - 4f));
-            y += rowHeight + (compact ? 4f : 12f);
+            y += rowHeight + (compact ? 3f : 12f);
 
-            float editorButtonHeight = compact ? 36f : 62f;
+            float editorButtonHeight = compact ? 32f : 62f;
             if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, editorButtonHeight),
                 "PERSONALIZAR HUD  >",
                 NexusVisualTheme.Button(Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w, contentHeight) / 24f), 16, 23))))
@@ -400,7 +405,6 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
         float gap = 7f;
         float actionWidth = (contentW - 28f - gap * 2f) / 3f;
-        GUIStyle actionStyle = NexusVisualTheme.Button(Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w, contentHeight) / 25f), 14, 20));
         if (GUI.Button(new Rect(x + 14f, actionY, actionWidth, actionHeight), "PADRAO", nav))
         {
             NexusHUDLayout.Reset();
