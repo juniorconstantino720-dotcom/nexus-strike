@@ -13,25 +13,25 @@ public static class NexusMobileControls
     // Live-adjustable HUD/button size. Persisted so the player sets it once.
     public static float ControlScale { get; private set; } = 1f;
     public static float HudScale { get; private set; } = 1f;
-    private const string ControlScaleKey = "NEXUS_CONTROL_SCALE";
-    private const string HudScaleKey = "NEXUS_HUD_SCALE";
+    private const string ControlScaleKey = "NEXUS_CONTROL_SCALE_V2";
+    private const string HudScaleKey = "NEXUS_HUD_SCALE_V2";
 
     static NexusMobileControls()
     {
-        ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 1f), 0.70f, 1.30f);
-        HudScale = Mathf.Clamp(PlayerPrefs.GetFloat(HudScaleKey, 1f), 0.75f, 1.35f);
+        ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 0.84f), 0.65f, 1.10f);
+        HudScale = Mathf.Clamp(PlayerPrefs.GetFloat(HudScaleKey, 0.92f), 0.70f, 1.20f);
     }
 
     public static void AdjustControlScale(float delta)
     {
-        ControlScale = Mathf.Clamp(ControlScale + delta, 0.70f, 1.30f);
+        ControlScale = Mathf.Clamp(ControlScale + delta, 0.65f, 1.10f);
         PlayerPrefs.SetFloat(ControlScaleKey, ControlScale);
         PlayerPrefs.Save();
     }
 
     public static void AdjustHudScale(float delta)
     {
-        HudScale = Mathf.Clamp(HudScale + delta, 0.75f, 1.35f);
+        HudScale = Mathf.Clamp(HudScale + delta, 0.70f, 1.20f);
         PlayerPrefs.SetFloat(HudScaleKey, HudScale);
         PlayerPrefs.Save();
     }
@@ -162,7 +162,7 @@ public static class NexusMobileControls
         return false;
     }
 
-    private static Texture2D controlDisc;
+    private static Texture2D controlDisc;\n    private static Texture2D controlRing;
     private static GUIStyle cachedSymbolStyle;
     private static GUIStyle cachedCaptionStyle;
 
@@ -217,6 +217,28 @@ public static class NexusMobileControls
         return controlDisc;
     }
 
+    private static Texture2D GetControlRing()
+    {
+        if (controlRing != null) return controlRing;
+        const int size = 64;
+        controlRing = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        controlRing.hideFlags = HideFlags.HideAndDontSave;
+        Color[] pixels = new Color[size * size];
+        Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        float outer = size * 0.5f - 1f;
+        float inner = outer - 3.2f;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float d = Vector2.Distance(new Vector2(x, y), center);
+            float alpha = Mathf.Clamp01(Mathf.Min(outer - d + 0.75f, d - inner + 0.75f));
+            pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+        }
+        controlRing.SetPixels(pixels);
+        controlRing.Apply(false, true);
+        return controlRing;
+    }
+
     private static Rect BottomLeftRect(Vector2 center, float diameter)
     {
         float x = center.x * Screen.width;
@@ -259,7 +281,7 @@ public static class NexusMobileControls
     {
         Color previous = GUI.color;
         GUI.color = color;
-        GUI.DrawTexture(BottomLeftRect(center, diameter * ControlScale), GetControlDisc());
+        GUI.DrawTexture(BottomLeftRect(center, diameter * ControlScale), GetControlRing());
         GUI.color = previous;
     }
 
@@ -300,7 +322,7 @@ public static class NexusMobileControls
         float unit = Mathf.Min(Screen.width, Screen.height);
         Vector2 stickCenter = new Vector2(0.15f, 0.26f);
         Vector2 stickKnob = stickCenter;
-        float stickDiameter = 0.34f;
+        float stickDiameter = 0.28f;
 
         if (screen != null)
         {
@@ -327,18 +349,18 @@ public static class NexusMobileControls
         DrawRing(stickKnob, stickDiameter * 0.36f, new Color(1f, 0.82f, 0.08f, 0.66f));
 
         // Left action cluster.
-        DrawAction(new Vector2(0.07f, 0.42f), 0.075f, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
-        DrawAction(new Vector2(0.19f, 0.42f), 0.085f, "↑", "PULO", false, JumpPressed(screen));
-        DrawAction(new Vector2(0.30f, 0.52f), 0.075f, "↻", "RECARGA", false, ReloadPressed(screen));
+        DrawAction(new Vector2(0.07f, 0.42f), 0.060f, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
+        DrawAction(new Vector2(0.19f, 0.42f), 0.068f, "↑", "PULO", false, JumpPressed(screen));
+        DrawAction(new Vector2(0.30f, 0.52f), 0.060f, "↻", "RECARGA", false, ReloadPressed(screen));
 
         // Right action cluster: compact fire disc + surrounding controls.
-        DrawRing(new Vector2(0.87f, 0.66f), 0.150f, new Color(0.02f, 0.03f, 0.04f, 0.36f));
-        DrawRing(new Vector2(0.87f, 0.66f), 0.145f, new Color(1f, 0.82f, 0.08f, 0.34f));
-        DrawAction(new Vector2(0.87f, 0.66f), 0.125f, "●", "ATIRAR", true, FireHeld(screen));
-        DrawAction(new Vector2(0.70f, 0.80f), 0.070f, "◎", "MIRAR", false, AimHeld(screen));
-        DrawAction(new Vector2(0.97f, 0.82f), 0.065f, "↓", "AGACHAR", false, CrouchPressed(screen));
-        DrawAction(new Vector2(0.97f, 0.55f), 0.065f, "⇄", "ARMA", false, SwitchWeaponPressed(screen));
-        DrawAction(new Vector2(0.69f, 0.58f), 0.065f, "»", "SLIDE", false, SlidePressed(screen));
-        DrawAction(new Vector2(0.53f, 0.70f), 0.060f, "G", "TIPO", false, CycleGrenadePressed(screen));
+        DrawRing(new Vector2(0.87f, 0.66f), 0.120f, new Color(0.02f, 0.03f, 0.04f, 0.36f));
+        DrawRing(new Vector2(0.87f, 0.66f), 0.116f, new Color(1f, 0.82f, 0.08f, 0.34f));
+        DrawAction(new Vector2(0.87f, 0.66f), 0.100f, "●", "ATIRAR", true, FireHeld(screen));
+        DrawAction(new Vector2(0.70f, 0.80f), 0.058f, "◎", "MIRAR", false, AimHeld(screen));
+        DrawAction(new Vector2(0.97f, 0.82f), 0.055f, "↓", "AGACHAR", false, CrouchPressed(screen));
+        DrawAction(new Vector2(0.97f, 0.55f), 0.055f, "⇄", "ARMA", false, SwitchWeaponPressed(screen));
+        DrawAction(new Vector2(0.69f, 0.58f), 0.055f, "»", "SLIDE", false, SlidePressed(screen));
+        DrawAction(new Vector2(0.53f, 0.70f), 0.052f, "G", "TIPO", false, CycleGrenadePressed(screen));
     }
 }
