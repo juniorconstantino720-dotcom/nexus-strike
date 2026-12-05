@@ -125,6 +125,16 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
                 Color c = Color.Lerp(lower, upper, t);
                 c += new Color(0.015f, 0.08f, 0.11f, 0f) * glow;
                 c += new Color(stripe, stripe * 1.3f, stripe * 1.5f, 0f);
+
+                // Soft overhead hangar beams and a restrained edge vignette
+                // keep the operator readable without exposing the match arena.
+                float beamA = Mathf.Exp(-Mathf.Pow((nx - (0.31f + (1f - t) * 0.08f)) * 17f, 2f));
+                float beamB = Mathf.Exp(-Mathf.Pow((nx - (0.69f - (1f - t) * 0.06f)) * 17f, 2f));
+                float beamStrength = (beamA + beamB) * Mathf.Clamp01((1f - t) * 0.42f);
+                c += new Color(0.13f, 0.25f, 0.31f, 0f) * beamStrength;
+                float edgeDistance = Vector2.Distance(new Vector2(nx, t), new Vector2(0.5f, 0.52f));
+                float vignette = Mathf.Clamp01(1f - Mathf.Pow(edgeDistance * 1.35f, 2f) * 0.62f);
+                c *= vignette;
                 pixels[y * texWidth + x] = c;
             }
         }
