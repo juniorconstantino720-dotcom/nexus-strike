@@ -11,20 +11,20 @@ public static class NexusMobileControls
     }
 
     // Live-adjustable HUD/button size. Persisted so the player sets it once.
-    public static float ControlScale { get; private set; } = 1f;
+    public static float ControlScale { get; private set; } = 1.18f;
     public static float HudScale { get; private set; } = 1f;
     private const string ControlScaleKey = "NEXUS_CONTROL_SCALE";
     private const string HudScaleKey = "NEXUS_HUD_SCALE";
 
     static NexusMobileControls()
     {
-        ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 1f), 0.70f, 1.30f);
+        ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 1.18f), 1.05f, 1.45f);
         HudScale = Mathf.Clamp(PlayerPrefs.GetFloat(HudScaleKey, 1f), 0.75f, 1.35f);
     }
 
     public static void AdjustControlScale(float delta)
     {
-        ControlScale = Mathf.Clamp(ControlScale + delta, 0.70f, 1.30f);
+        ControlScale = Mathf.Clamp(ControlScale + delta, 1.05f, 1.45f);
         PlayerPrefs.SetFloat(ControlScaleKey, ControlScale);
         PlayerPrefs.Save();
     }
@@ -241,7 +241,7 @@ public static class NexusMobileControls
         if (!primary)
         {
             GUIStyle captionStyle = CaptionStyle();
-            captionStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.012f * ControlScale), 8, 14);
+            captionStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.016f * ControlScale), 10, 16);
             GUI.Label(new Rect(rect.x - d * 0.12f, rect.yMax - 1f, rect.width * 1.24f, 16f), caption, captionStyle);
         }
     }
