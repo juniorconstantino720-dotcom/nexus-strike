@@ -40,10 +40,10 @@ public static class NexusHUDLayout
     {
         new Item("score", "PLACAR / TEMPO", new Rect(0.40f, 0.015f, 0.20f, 0.09f)),
         new Item("killfeed", "FEED DE ELIMINACOES", new Rect(0.70f, 0.24f, 0.28f, 0.18f)),
-        new Item("health", "VIDA", new Rect(0.28f, 0.90f, 0.40f, 0.085f)),
-        new Item("ammo", "ARMA / MUNICAO", new Rect(0.60f, 0.875f, 0.37f, 0.10f)),
+        new Item("health", "VIDA / COLETE", new Rect(0.025f, 0.78f, 0.27f, 0.105f)),
+        new Item("ammo", "ARMA / MUNICAO", new Rect(0.70f, 0.86f, 0.27f, 0.105f)),
         new Item("crosshair", "MIRA", new Rect(0.46f, 0.465f, 0.08f, 0.07f)),
-        new Item("minimap", "MINIMAPA", new Rect(0.80f, 0.02f, 0.18f, 0.20f))
+        new Item("minimap", "MINIMAPA", new Rect(0.02f, 0.02f, 0.20f, 0.20f))
     };
 
     private static LayoutData Data
@@ -129,51 +129,100 @@ public static class NexusHUDLayout
         PlayerPrefs.Save();
     }
 
+    private static Texture2D editorDisc;
+
+    private static Texture2D GetEditorDisc()
+    {
+        if (editorDisc != null) return editorDisc;
+        const int size = 64;
+        editorDisc = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        editorDisc.hideFlags = HideFlags.HideAndDontSave;
+        Color[] pixels = new Color[size * size];
+        Vector2 center = new Vector2(31.5f, 31.5f);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float d = Vector2.Distance(new Vector2(x, y), center);
+            float a = Mathf.Clamp01(31f - d + 0.75f);
+            pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+        }
+        editorDisc.SetPixels(pixels);
+        editorDisc.Apply(false, true);
+        return editorDisc;
+    }
+
+    private static void DrawPreviewButton(Vector2 center, float diameter, string symbol, string caption, bool primary, float width, float height)
+    {
+        float size = diameter * Mathf.Min(width, height);
+        Rect rect = new Rect(center.x * width - size * 0.5f, (1f - center.y) * height - size * 0.5f, size, size);
+        Color old = GUI.color;
+        GUI.color = primary ? new Color(1f, 0.78f, 0.08f, 0.42f) : new Color(0.08f, 0.13f, 0.17f, 0.72f);
+        GUI.DrawTexture(rect, GetEditorDisc());
+        GUI.color = new Color(1f, 0.82f, 0.12f, 0.72f);
+        GUI.DrawTexture(new Rect(rect.x + 2f, rect.y + 2f, rect.width - 4f, rect.height - 4f), GetEditorDisc());
+        GUI.color = Color.white;
+        GUIStyle symbolStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.Clamp((int)(size * 0.28f), 10, 22) };
+        symbolStyle.normal.textColor = Color.white;
+        GUI.Label(rect, symbol, symbolStyle);
+        GUIStyle captionStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.Clamp((int)(height * 0.018f), 8, 11) };
+        captionStyle.normal.textColor = new Color(0.88f, 0.94f, 0.96f, 0.9f);
+        GUI.Label(new Rect(rect.x - 12f, rect.yMax - 1f, rect.width + 24f, 16f), caption, captionStyle);
+        GUI.color = old;
+    }
+
     public static void DrawEditor(Rect viewport)
     {
         GUI.BeginGroup(viewport);
         float width = viewport.width;
         float height = viewport.height;
         Event evt = Event.current;
-
-        GUIStyle hint = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = Mathf.Clamp(Screen.height / 76, 10, 14),
-            alignment = TextAnchor.MiddleCenter,
-            wordWrap = true
-        };
-        hint.normal.textColor = new Color(0.68f, 0.82f, 0.85f);
-
         Color old = GUI.color;
-        GUI.color = new Color(0.025f, 0.045f, 0.055f, 0.92f);
-        GUI.Box(new Rect(0f, 0f, width, height), GUIContent.none);
-        GUI.color = old;
 
-        GUI.Label(new Rect(6f, 4f, width - 12f, 22f),
-            "PREVIA  -  ARRASTE PARA MOVER / PUXE O CANTO PARA REDIMENSIONAR", hint);
+        // Tactical preview canvas: quiet background, subtle lane lines and a clear reticle.
+        GUI.color = new Color(0.025f, 0.045f, 0.065f, 0.98f);
+        GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
+        GUI.color = new Color(0.18f, 0.28f, 0.34f, 0.34f);
+        GUI.DrawTexture(new Rect(0f, height * 0.54f, width, 1f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(width * 0.5f, 0f, 1f, height), Texture2D.whiteTexture);
+        GUI.color = new Color(0.52f, 0.78f, 0.82f, 0.7f);
+        GUI.Label(new Rect(10f, 5f, width - 20f, 20f), "PRÉVIA DA PARTIDA  •  TOQUE E ARRASTE OS CONTROLES", GUI.skin.label);
 
+        // Compact information groups, using their actual saved positions.
         for (int i = 0; i < Data.items.Count; i++)
         {
             Item item = Data.items[i];
             Rect rect = new Rect(item.rect.x * width, item.rect.y * height,
                 item.rect.width * width, item.rect.height * height);
             bool selected = item.id == selectedId;
-
-            Color previous = GUI.color;
-            GUI.color = selected
-                ? new Color(0.03f, 0.58f, 0.60f, 0.85f)
-                : new Color(0.08f, 0.18f, 0.22f, 0.78f);
-            GUI.Box(rect, item.title);
-            GUI.color = previous;
-
+            Color fill = selected ? new Color(0.05f, 0.62f, 0.64f, 0.62f) : new Color(0.035f, 0.07f, 0.09f, 0.70f);
+            GUI.color = fill;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = selected ? new Color(0.42f, 1f, 0.9f, 1f) : new Color(0.48f, 0.75f, 0.78f, 0.7f);
+            GUI.Box(rect, GUIContent.none);
+            GUI.color = Color.white;
+            GUIStyle itemStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.Clamp((int)(height * 0.022f), 9, 13) };
+            itemStyle.normal.textColor = new Color(0.92f, 0.97f, 0.98f, 0.94f);
+            GUI.Label(rect, item.title, itemStyle);
             if (selected)
             {
-                Rect handle = new Rect(rect.xMax - 18f, rect.yMax - 18f, 18f, 18f);
-                GUI.color = new Color(0.35f, 1f, 0.88f, 1f);
-                GUI.Box(handle, "+");
-                GUI.color = previous;
+                Rect handle = new Rect(rect.xMax - 15f, rect.yMax - 15f, 15f, 15f);
+                GUI.color = new Color(1f, 0.82f, 0.08f, 1f);
+                GUI.DrawTexture(handle, Texture2D.whiteTexture);
+                GUI.color = Color.white;
             }
         }
+
+        // Touch controls are represented as circular controls, not giant rectangular hitboxes.
+        DrawPreviewButton(new Vector2(0.15f, 0.25f), 0.27f, "●", "MOVIMENTO", true, width, height);
+        DrawPreviewButton(new Vector2(0.87f, 0.66f), 0.13f, "●", "ATIRAR", true, width, height);
+        DrawPreviewButton(new Vector2(0.70f, 0.80f), 0.072f, "◎", "MIRAR", false, width, height);
+        DrawPreviewButton(new Vector2(0.96f, 0.82f), 0.066f, "↓", "AGACHAR", false, width, height);
+        DrawPreviewButton(new Vector2(0.96f, 0.55f), 0.066f, "⇄", "ARMA", false, width, height);
+        DrawPreviewButton(new Vector2(0.69f, 0.55f), 0.066f, "»", "DESLIZAR", false, width, height);
+        DrawPreviewButton(new Vector2(0.30f, 0.52f), 0.066f, "↻", "RECARREGAR", false, width, height);
+        DrawPreviewButton(new Vector2(0.08f, 0.43f), 0.066f, "◆", "GRANADA", false, width, height);
+        DrawPreviewButton(new Vector2(0.19f, 0.43f), 0.066f, "↑", "PULAR", false, width, height);
+        GUI.color = old;
 
         HandlePointer(evt, width, height);
         GUI.EndGroup();
