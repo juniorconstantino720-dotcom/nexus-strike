@@ -239,7 +239,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.color = new Color(1f, 0.42f, 0.035f, 1f);
         GUI.DrawTexture(play, Texture2D.whiteTexture);
         GUI.color = old;
-        playStyle.fontSize = Mathf.Clamp(Mathf.Min(w, h) / 18, 22, 34);
+        playStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w, h) / 18f), 22, 34);
         if (GUI.Button(play, "▶   JOGAR", playStyle))
             StartMatch();
     }
