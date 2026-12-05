@@ -265,7 +265,11 @@ jobs:
           open(path, "w", encoding="utf-8").write(data)
           print(f"UnityFramework ajustado em {len(config_ids)} configurações: sem provisioning profile.")
           PY
-          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" IPHONEOS_DEPLOYMENT_TARGET=16.0 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive 2>&1 | tee "$GITHUB_WORKSPACE/build/ios/xcode-archive.log"
+          if ! xcodebuild -quiet -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" IPHONEOS_DEPLOYMENT_TARGET=16.0 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive > "$GITHUB_WORKSPACE/build/ios/xcode-archive.log" 2>&1; then
+            echo "::error::Falha no archive do Xcode. Últimas 250 linhas:"
+            tail -n 250 "$GITHUB_WORKSPACE/build/ios/xcode-archive.log"
+            exit 1
+          fi
           test -d "$ARCHIVE_PATH/Products/Applications"
           APP_PATH="$(find "$ARCHIVE_PATH/Products/Applications" -maxdepth 1 -type d -name '*.app' -print -quit)"
           test -n "$APP_PATH"
@@ -282,7 +286,11 @@ jobs:
           <key>compileBitcode</key><false/>
           </dict></plist>
           EOF
-          xcodebuild -exportArchive -archivePath "$ARCHIVE_PATH" -exportPath "$EXPORT_DIR" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" 2>&1 | tee "$GITHUB_WORKSPACE/build/ios/xcode-export.log"
+          if ! xcodebuild -quiet -exportArchive -archivePath "$ARCHIVE_PATH" -exportPath "$EXPORT_DIR" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" > "$GITHUB_WORKSPACE/build/ios/xcode-export.log" 2>&1; then
+            echo "::error::Falha na exportação/assinatura do IPA. Últimas 250 linhas:"
+            tail -n 250 "$GITHUB_WORKSPACE/build/ios/xcode-export.log"
+            exit 1
+          fi
           IPA_PATH="$(find "$EXPORT_DIR" -maxdepth 1 -type f -name '*.ipa' -print -quit)"
           test -n "$IPA_PATH"
           cp "$IPA_PATH" "$GITHUB_WORKSPACE/NEXUS-STRIKE.ipa"
