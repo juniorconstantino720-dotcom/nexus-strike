@@ -20,6 +20,48 @@ public static class NexusVisualTheme
     private static Texture2D solid;
     private static Texture2D stripe;
     private static Texture2D gradient;
+    private static Texture2D rounded;
+    private static Texture2D orangeGradient;
+
+    public static Texture2D OrangeGradient
+    {
+        get
+        {
+            if (orangeGradient == null)
+            {
+                orangeGradient = Make(2, 64, (x, y) =>
+                    Color.Lerp(new Color(0.88f, 0.25f, 0.035f, 1f),
+                               new Color(1f, 0.58f, 0.12f, 1f), y / 63f));
+                orangeGradient.wrapMode = TextureWrapMode.Clamp;
+                orangeGradient.filterMode = FilterMode.Bilinear;
+            }
+            return orangeGradient;
+        }
+    }
+
+    private static Texture2D Rounded
+    {
+        get
+        {
+            if (rounded == null)
+            {
+                const int size = 64;
+                rounded = Make(size, size, (x, y) =>
+                {
+                    float px = Mathf.Abs((x + 0.5f) / size * 2f - 1f);
+                    float py = Mathf.Abs((y + 0.5f) / size * 2f - 1f);
+                    float radius = 0.20f;
+                    float dx = Mathf.Max(0f, px - (1f - radius));
+                    float dy = Mathf.Max(0f, py - (1f - radius));
+                    float outside = Mathf.Sqrt(dx * dx + dy * dy) - radius;
+                    return new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - outside * size));
+                });
+                rounded.wrapMode = TextureWrapMode.Clamp;
+                rounded.filterMode = FilterMode.Bilinear;
+            }
+            return rounded;
+        }
+    }
 
     public static Texture2D Solid
     {
@@ -74,19 +116,23 @@ public static class NexusVisualTheme
         return texture;
     }
 
-    /// <summary>Draws a slanted-edged panel used across menus and HUD.</summary>
+    /// <summary>Draws a rounded tactical glass panel with a soft luminous edge.</summary>
     public static void DrawAngularPanel(Rect rect, Color fill, Color edge, float slant = 12f)
     {
+        if (Event.current.type != EventType.Repaint)
+            return;
         Color previous = GUI.color;
+        GUI.color = new Color(edge.r, edge.g, edge.b, edge.a * 0.30f);
+        GUI.DrawTexture(new Rect(rect.x - 2f, rect.y - 2f, rect.width + 4f, rect.height + 4f), Rounded);
         GUI.color = edge;
-        GUI.DrawTexture(rect, Solid);
-        Rect inner = new Rect(rect.x + 3f, rect.y + 3f, rect.width - 6f, rect.height - 6f);
+        GUI.DrawTexture(rect, Rounded);
+        Rect inner = new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width - 3f, rect.height - 3f);
         GUI.color = fill;
-        GUI.DrawTexture(inner, Solid);
-
-        GUI.color = Yellow;
-        GUI.DrawTexture(new Rect(rect.x, rect.y, Mathf.Max(2f, slant), 3f), Solid);
-        GUI.DrawTexture(new Rect(rect.xMax - slant, rect.yMax - 3f, slant, 3f), Solid);
+        GUI.DrawTexture(inner, Rounded);
+        GUI.color = new Color(Cyan.r, Cyan.g, Cyan.b, 0.72f);
+        GUI.DrawTexture(new Rect(rect.x + 12f, rect.y + 2f, Mathf.Max(3f, slant), 1.5f), Solid);
+        GUI.color = new Color(edge.r, edge.g, edge.b, 0.55f);
+        GUI.DrawTexture(new Rect(rect.xMax - slant - 8f, rect.yMax - 3.5f, Mathf.Max(3f, slant), 1.5f), Solid);
         GUI.color = previous;
     }
 
