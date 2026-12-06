@@ -242,43 +242,48 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     }
     private void DrawTeamColumn(float width, float top, float height, float bottomBarHeight)
     {
-        float columnWidth = Mathf.Clamp(width * 0.19f, 118f, 190f);
-        float available = height - top - bottomBarHeight - 20f;
+        float columnWidth = Mathf.Clamp(width * 0.21f, 148f, 190f);
+        float available = height - top - bottomBarHeight - 16f;
         float x = 10f;
-        float y = top + Mathf.Max(8f, available * 0.18f);
-        Rect panel = new Rect(x, y, columnWidth, Mathf.Min(available * 0.66f, 270f));
-        NexusVisualTheme.DrawAngularPanel(panel, new Color(0.025f, 0.065f, 0.095f, 0.88f),
+        float y = top + 10f;
+        float panelHeight = Mathf.Min(available - 8f, 218f);
+        Rect panel = new Rect(x, y, columnWidth, panelHeight);
+        NexusVisualTheme.DrawAngularPanel(panel, new Color(0.025f, 0.065f, 0.095f, 0.92f),
             new Color(0.20f, 0.55f, 0.65f, 0.72f), 12f);
-        GUI.Label(new Rect(panel.x + 12f, panel.y + 7f, panel.width - 24f, 24f), "EQUIPE",
-            NexusVisualTheme.Label(15, NexusVisualTheme.Cyan, TextAnchor.MiddleLeft));
-        float slotTop = panel.y + 38f;
-        float slotGap = 8f;
-        float slotHeight = Mathf.Clamp((panel.height - 82f - slotGap * 3f) / 4f, 42f, 52f);
+        GUI.Label(new Rect(panel.x + 10f, panel.y + 5f, panel.width - 20f, 23f), "EQUIPE",
+            NexusVisualTheme.Label(14, NexusVisualTheme.Cyan, TextAnchor.MiddleLeft));
+        float slotSize = Mathf.Min(58f, (panel.width - 30f) * 0.5f);
+        float gridWidth = slotSize * 2f + 8f;
+        float gridX = panel.x + (panel.width - gridWidth) * 0.5f;
+        float gridY = panel.y + 32f;
         for (int i = 0; i < 4; i++)
         {
-            Rect slot = new Rect(panel.x + 9f, slotTop + i * (slotHeight + slotGap),
-                panel.width - 18f, slotHeight);
+            int col = i % 2;
+            int row = i / 2;
+            Rect slot = new Rect(gridX + col * (slotSize + 8f), gridY + row * (slotSize + 8f),
+                slotSize, slotSize);
             NexusVisualTheme.DrawAngularPanel(slot, new Color(0.035f, 0.09f, 0.12f, 0.92f),
-                new Color(0.15f, 0.34f, 0.42f, 0.62f), 8f);
-            Rect avatar = new Rect(slot.x + 5f, slot.y + 4f, slotHeight - 8f, slotHeight - 8f);
+                new Color(0.15f, 0.34f, 0.42f, 0.62f), 7f);
+            Rect avatar = new Rect(slot.x + (slot.width - 34f) * 0.5f, slot.y + 3f, 34f, 34f);
             if (avatarFrameTexture == null) avatarFrameTexture = CreateAvatarFrame();
             GUI.DrawTexture(avatar, avatarFrameTexture);
             GUI.Label(avatar, i == 0 ? "1" : "+",
-                NexusVisualTheme.Label(i == 0 ? 16 : 22, i == 0 ? Color.white : NexusVisualTheme.Cyan,
+                NexusVisualTheme.Label(i == 0 ? 15 : 20, i == 0 ? Color.white : NexusVisualTheme.Cyan,
                     TextAnchor.MiddleCenter));
-            GUI.Label(new Rect(avatar.xMax + 7f, slot.y + 4f, slot.width - avatar.width - 18f, slot.height - 8f),
+            GUI.Label(new Rect(slot.x + 1f, slot.yMax - 17f, slot.width - 2f, 14f),
                 i == 0 ? "VOCÊ" : "CONVIDAR",
-                NexusVisualTheme.Label(11, i == 0 ? NexusVisualTheme.Text : NexusVisualTheme.Muted,
-                    TextAnchor.MiddleLeft));
+                NexusVisualTheme.Label(8, i == 0 ? NexusVisualTheme.Text : NexusVisualTheme.Muted,
+                    TextAnchor.MiddleCenter));
             if (i > 0 && GUI.Button(slot, GUIContent.none, GUIStyle.none))
                 notice = "Convites de equipe  /  EM BREVE";
         }
-        Rect invite = new Rect(panel.x + 9f, panel.yMax - 37f, panel.width - 18f, 29f);
-        if (GUI.Button(invite, "＋  CONVIDAR", navSelected))
+        Rect invite = new Rect(panel.x + 9f, panel.yMax - 39f, panel.width - 18f, 31f);
+        if (GUI.Button(invite, "＋  CONVIDAR AMIGOS", navSelected))
             notice = "Convites de equipe  /  EM BREVE";
-        GUI.Label(new Rect(panel.x + 8f, panel.yMax + 7f, panel.width - 16f, 22f),
-            "●  OFFLINE", NexusVisualTheme.Label(11, NexusVisualTheme.Red, TextAnchor.MiddleLeft));
+        GUI.Label(new Rect(panel.x + 8f, panel.yMax + 5f, panel.width - 16f, 20f),
+            "●  OFFLINE", NexusVisualTheme.Label(10, NexusVisualTheme.Red, TextAnchor.MiddleLeft));
     }
+
     private void DrawBottomStatus(float width, float height, float barHeight)
     {
         Color previous = GUI.color;
