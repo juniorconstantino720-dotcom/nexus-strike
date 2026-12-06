@@ -330,12 +330,13 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             {
                 int a = i * (tubeSegments + 1) + j;
                 int b = a + tubeSegments + 1;
+                // Wind outward so the ring remains visible with back-face culling.
                 triangles[triangle++] = a;
-                triangles[triangle++] = b;
-                triangles[triangle++] = a + 1;
                 triangles[triangle++] = a + 1;
                 triangles[triangle++] = b;
+                triangles[triangle++] = a + 1;
                 triangles[triangle++] = b + 1;
+                triangles[triangle++] = b;
             }
         }
 
