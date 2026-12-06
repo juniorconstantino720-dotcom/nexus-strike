@@ -217,7 +217,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float currencyRight = mail.x - 8f;
         Rect gems = new Rect(currencyRight - 88f, 13f, 84f, 40f);
         Rect credits = new Rect(gems.x - 94f, 13f, 90f, 40f);
-        NexusVisualTheme.DrawAngularPanel(credits, new Color(0.025f, 0.065f, 095f, 0.92f),
+        NexusVisualTheme.DrawAngularPanel(credits, new Color(0.025f, 0.065f, 0.095f, 0.92f),
             new Color(0.50f, 0.39f, 0.15f, 0.78f), 8f);
         GUI.Label(credits, "◆  MOEDAS  +", NexusVisualTheme.Label(10, NexusVisualTheme.DeepYellow, TextAnchor.MiddleCenter));
         if (GUI.Button(credits, GUIContent.none, GUIStyle.none)) { tab = Tab.Store; notice = "Saldo de moedas será conectado à economia do jogo."; }
