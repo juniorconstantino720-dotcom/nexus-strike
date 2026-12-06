@@ -367,6 +367,12 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUIUtility.ScaleAroundPivot(new Vector2(pulse, pulse), play.center);
         NexusVisualTheme.DrawAngularPanel(play, new Color(0.94f, 0.42f, 0.12f, 1f),
             new Color(1f, 0.70f, 0.35f, 1f), 14f);
+        GUI.color = Color.white;
+        GUI.DrawTexture(play, NexusVisualTheme.OrangeGradient);
+        float sheenX = Mathf.Lerp(play.x - play.width * 0.55f, play.xMax, Mathf.Repeat(Time.unscaledTime * 0.22f, 1f));
+        GUI.color = new Color(1f, 1f, 1f, 0.20f);
+        GUI.DrawTexture(new Rect(sheenX, play.y + 4f, Mathf.Max(14f, play.width * 0.09f), play.height - 8f), Texture2D.whiteTexture);
+        GUI.color = Color.white;
         GUI.Label(new Rect(play.x, play.y + 5f, play.width, 38f), "▶  JOGAR",
             NexusVisualTheme.Label(27, Color.white, TextAnchor.MiddleCenter));
         GUI.Label(new Rect(play.x, play.y + 42f, play.width, 20f), "BUSCAR PARTIDA",
