@@ -25,12 +25,22 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     private Texture2D backdropTexture;
     private Material backdropMaterial;
     private bool shown;
+    private bool presentationActive = true;
     private float phase;
     private float userYaw;
     private bool touchDragging;
     private Vector2 lastTouchPosition;
 
     public bool IsShown => shown;
+
+    public void SetPresentationActive(bool active)
+    {
+        presentationActive = active;
+        if (ambientParticles == null)
+            return;
+        if (active && shown) ambientParticles.Play();
+        else ambientParticles.Pause();
+    }
 
     public void Show()
     {
@@ -326,7 +336,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
 
     private void Update()
     {
-        if (!shown || pivot == null)
+        if (!shown || !presentationActive || pivot == null)
             return;
 
         phase += Time.unscaledDeltaTime;
