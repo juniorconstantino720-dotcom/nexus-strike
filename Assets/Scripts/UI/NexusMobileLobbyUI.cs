@@ -8,7 +8,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class NexusMobileLobbyUI : MonoBehaviour
 {
-    private enum Tab { Play, Weapons, Characters, Events, Store, Pass, Profile, Settings }
+    private enum Tab { Play, Weapons, Characters, Events, Store, Pass, Missions, Profile, Settings }
 
     private NexusLobbyUI owner;
     private NexusAccountService account;
@@ -134,6 +134,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             else if (tab == Tab.Events) DrawEvents(0f, contentHeight, contentWidth);
             else if (tab == Tab.Store) DrawStore(0f, contentHeight, contentWidth);
             else if (tab == Tab.Pass) DrawBattlePass(0f, contentHeight, contentWidth);
+            else if (tab == Tab.Missions) DrawMissions(0f, contentHeight, contentWidth);
             else if (tab == Tab.Profile) DrawProfile(0f, contentHeight, contentWidth);
             else DrawSettings(0f, contentHeight, contentWidth);
             GUI.EndGroup();
@@ -213,6 +214,17 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float right = width - 10f;
         Rect settings = new Rect(right - actionSize, 10f, actionSize, actionSize);
         Rect mail = new Rect(settings.x - actionGap - actionSize, 10f, actionSize, actionSize);
+        float currencyRight = mail.x - 8f;
+        Rect gems = new Rect(currencyRight - 88f, 13f, 84f, 40f);
+        Rect credits = new Rect(gems.x - 94f, 13f, 90f, 40f);
+        NexusVisualTheme.DrawAngularPanel(credits, new Color(0.025f, 0.065f, 095f, 0.92f),
+            new Color(0.50f, 0.39f, 0.15f, 0.78f), 8f);
+        GUI.Label(credits, "◆  MOEDAS  +", NexusVisualTheme.Label(10, NexusVisualTheme.DeepYellow, TextAnchor.MiddleCenter));
+        if (GUI.Button(credits, GUIContent.none, GUIStyle.none)) { tab = Tab.Store; notice = "Saldo de moedas será conectado à economia do jogo."; }
+        NexusVisualTheme.DrawAngularPanel(gems, new Color(0.025f, 0.065f, 0.095f, 0.92f),
+            new Color(0.12f, 0.48f, 0.65f, 0.78f), 8f);
+        GUI.Label(gems, "◆  GEMAS  +", NexusVisualTheme.Label(10, NexusVisualTheme.Cyan, TextAnchor.MiddleCenter));
+        if (GUI.Button(gems, GUIContent.none, GUIStyle.none)) { tab = Tab.Store; notice = "Loja de gemas será conectada à economia do jogo."; }
         DrawHeaderButton(mail, "✉", "CORREIO", () => notice = "CORREIO  /  Nenhuma mensagem nova.");
         DrawHeaderButton(settings, "⚙", "CONFIG", () => tab = Tab.Settings);
     }
@@ -275,7 +287,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.color = previous;
         string[] labels = { "ARMAS", "PERSONAGENS", "LOJA", "EVENTOS", "MISSÕES" };
         string[] icons = { "⚔", "♟", "◆", "✦", "☷" };
-        Tab[] tabs = { Tab.Weapons, Tab.Characters, Tab.Store, Tab.Events, Tab.Pass };
+        Tab[] tabs = { Tab.Weapons, Tab.Characters, Tab.Store, Tab.Events, Tab.Missions };
         float gap = 8f;
         float side = 10f;
         float itemWidth = (width - side * 2f - gap * 4f) / 5f;
@@ -388,6 +400,17 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 modeSelectionOpen = false;
             }
         }
+    }
+
+    private void DrawMissions(float top, float bottom, float width)
+    {
+        float cardWidth = Mathf.Min(width - 32f, 620f);
+        DrawBigCard(new Rect(16f, top + 8f, cardWidth, bottom * 0.38f),
+            "◎", "MISSÕES DIÁRIAS",
+            "Complete objetivos de combate para acompanhar sua progressão.", "");
+        DrawBigCard(new Rect(16f, top + bottom * 0.42f, cardWidth, bottom * 0.34f),
+            "★", "RECOMPENSAS",
+            "As missões e recompensas serão exibidas aqui quando o sistema de tarefas estiver conectado.", "");
     }
 
     private void DrawEvents(float top, float bottom, float width)
