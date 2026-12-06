@@ -85,6 +85,18 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             SetLayerRecursively(model, LobbyLayer);
 
+            // One shadowless cyan directional rim light keeps the operator readable
+            // without introducing expensive real-time shadow maps on mobile.
+            GameObject rimLightObject = new GameObject("NEXUS_Lobby_Rim_Light");
+            rimLightObject.transform.SetParent(pivot, false);
+            rimLightObject.transform.localRotation = Quaternion.Euler(18f, 145f, 0f);
+            Light rimLight = rimLightObject.AddComponent<Light>();
+            rimLight.type = LightType.Directional;
+            rimLight.color = NexusVisualTheme.Cyan;
+            rimLight.intensity = 0.72f;
+            rimLight.shadows = LightShadows.None;
+            rimLight.cullingMask = 1 << LobbyLayer;
+
             MonoBehaviour[] behaviours = model.GetComponentsInChildren<MonoBehaviour>();
             for (int i = 0; i < behaviours.Length; i++)
             {
