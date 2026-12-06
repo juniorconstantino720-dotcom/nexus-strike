@@ -24,6 +24,11 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     private bool cameraStateCaptured;
     private Texture2D backdropTexture;
     private Material backdropMaterial;
+    private Mesh pedestalRingMesh;
+    private Material pedestalBaseMaterial;
+    private Material pedestalRingMaterial;
+    private Material pedestalShadowMaterial;
+    private Material particleMaterial;
     private bool shown;
     private bool presentationActive = true;
     private float phase;
@@ -225,7 +230,10 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         shape.scale = new Vector3(7f, 3.8f, 0.1f);
         Shader particleShader = Shader.Find("Sprites/Default");
         if (particleShader != null)
-            ambientParticles.GetComponent<ParticleSystemRenderer>().material = new Material(particleShader);
+        {
+            particleMaterial = new Material(particleShader);
+            ambientParticles.GetComponent<ParticleSystemRenderer>().material = particleMaterial;
+        }
     }
     private void CreatePedestal(Camera camera)
     {
@@ -252,7 +260,8 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         pedestalAccent.transform.localScale = Vector3.one;
         MeshFilter ringFilter = pedestalAccent.AddComponent<MeshFilter>();
         MeshRenderer ringRenderer = pedestalAccent.AddComponent<MeshRenderer>();
-        ringFilter.sharedMesh = CreatePedestalRingMesh();
+        pedestalRingMesh = CreatePedestalRingMesh();
+        ringFilter.sharedMesh = pedestalRingMesh;
 
         floorShadow = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         floorShadow.name = "NEXUS_Lobby_Floor_Shadow";
@@ -268,33 +277,33 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             lit = Shader.Find("Standard");
         if (lit != null)
         {
-            Material baseMaterial = new Material(lit);
-            baseMaterial.name = "NEXUS_Lobby_Pedestal_Material";
-            if (baseMaterial.HasProperty("_BaseColor"))
-                baseMaterial.SetColor("_BaseColor", new Color(0.025f, 0.045f, 0.065f, 1f));
-            else if (baseMaterial.HasProperty("_Color"))
-                baseMaterial.SetColor("_Color", new Color(0.025f, 0.045f, 0.065f, 1f));
-            pedestal.GetComponent<MeshRenderer>().sharedMaterial = baseMaterial;
+            pedestalBaseMaterial = new Material(lit);
+            pedestalBaseMaterial.name = "NEXUS_Lobby_Pedestal_Material";
+            if (pedestalBaseMaterial.HasProperty("_BaseColor"))
+                pedestalBaseMaterial.SetColor("_BaseColor", new Color(0.025f, 0.045f, 0.065f, 1f));
+            else if (pedestalBaseMaterial.HasProperty("_Color"))
+                pedestalBaseMaterial.SetColor("_Color", new Color(0.025f, 0.045f, 0.065f, 1f));
+            pedestal.GetComponent<MeshRenderer>().sharedMaterial = pedestalBaseMaterial;
 
-            Material ringMaterial = new Material(lit);
-            ringMaterial.name = "NEXUS_Lobby_Pedestal_Cyan_Ring_Material";
-            if (ringMaterial.HasProperty("_BaseColor"))
-                ringMaterial.SetColor("_BaseColor", NexusVisualTheme.Cyan);
-            else if (ringMaterial.HasProperty("_Color"))
-                ringMaterial.SetColor("_Color", NexusVisualTheme.Cyan);
-            if (ringMaterial.HasProperty("_EmissionColor"))
+            pedestalRingMaterial = new Material(lit);
+            pedestalRingMaterial.name = "NEXUS_Lobby_Pedestal_Cyan_Ring_Material";
+            if (pedestalRingMaterial.HasProperty("_BaseColor"))
+                pedestalRingMaterial.SetColor("_BaseColor", NexusVisualTheme.Cyan);
+            else if (pedestalRingMaterial.HasProperty("_Color"))
+                pedestalRingMaterial.SetColor("_Color", NexusVisualTheme.Cyan);
+            if (pedestalRingMaterial.HasProperty("_EmissionColor"))
             {
-                ringMaterial.EnableKeyword("_EMISSION");
-                ringMaterial.SetColor("_EmissionColor", NexusVisualTheme.Cyan * 1.8f);
+                pedestalRingMaterial.EnableKeyword("_EMISSION");
+                pedestalRingMaterial.SetColor("_EmissionColor", NexusVisualTheme.Cyan * 1.8f);
             }
-            ringRenderer.sharedMaterial = ringMaterial;
+            ringRenderer.sharedMaterial = pedestalRingMaterial;
 
-            Material shadowMaterial = new Material(lit);
-            shadowMaterial.name = "NEXUS_Lobby_Floor_Shadow_Material";
+            pedestalShadowMaterial = new Material(lit);
+            pedestalShadowMaterial.name = "NEXUS_Lobby_Floor_Shadow_Material";
             Color shadow = new Color(0.005f, 0.025f, 0.04f, 0.48f);
-            if (shadowMaterial.HasProperty("_BaseColor")) shadowMaterial.SetColor("_BaseColor", shadow);
-            else if (shadowMaterial.HasProperty("_Color")) shadowMaterial.SetColor("_Color", shadow);
-            floorShadow.GetComponent<MeshRenderer>().sharedMaterial = shadowMaterial;
+            if (pedestalShadowMaterial.HasProperty("_BaseColor")) pedestalShadowMaterial.SetColor("_BaseColor", shadow);
+            else if (pedestalShadowMaterial.HasProperty("_Color")) pedestalShadowMaterial.SetColor("_Color", shadow);
+            floorShadow.GetComponent<MeshRenderer>().sharedMaterial = pedestalShadowMaterial;
         }
     }
 
@@ -377,6 +386,16 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             Destroy(backdropMaterial);
         if (backdropTexture != null)
             Destroy(backdropTexture);
+        if (pedestalRingMesh != null)
+            Destroy(pedestalRingMesh);
+        if (pedestalBaseMaterial != null)
+            Destroy(pedestalBaseMaterial);
+        if (pedestalRingMaterial != null)
+            Destroy(pedestalRingMaterial);
+        if (pedestalShadowMaterial != null)
+            Destroy(pedestalShadowMaterial);
+        if (particleMaterial != null)
+            Destroy(particleMaterial);
 
         pivot = null;
         model = null;
@@ -387,6 +406,11 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         ambientParticles = null;
         backdropMaterial = null;
         backdropTexture = null;
+        pedestalRingMesh = null;
+        pedestalBaseMaterial = null;
+        pedestalRingMaterial = null;
+        pedestalShadowMaterial = null;
+        particleMaterial = null;
 
         if (cameraStateCaptured && lobbyCamera != null)
         {
