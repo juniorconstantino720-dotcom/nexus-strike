@@ -7,15 +7,15 @@ using UnityEngine;
 /// </summary>
 public static class NexusVisualTheme
 {
-    public static readonly Color Yellow = new Color(1f, 0.82f, 0.08f, 1f);
-    public static readonly Color DeepYellow = new Color(0.95f, 0.58f, 0.03f, 1f);
-    public static readonly Color Red = new Color(0.93f, 0.12f, 0.10f, 1f);
-    public static readonly Color Ink = new Color(0.035f, 0.03f, 0.025f, 0.94f);
-    public static readonly Color Panel = new Color(0.07f, 0.065f, 0.05f, 0.92f);
-    public static readonly Color PanelLight = new Color(0.12f, 0.11f, 0.08f, 0.94f);
-    public static readonly Color Text = new Color(0.97f, 0.96f, 0.88f, 1f);
-    public static readonly Color Muted = new Color(0.72f, 0.70f, 0.58f, 1f);
-    public static readonly Color Cyan = new Color(0.25f, 0.92f, 0.85f, 1f);
+    public static readonly Color Yellow = new Color(0.94f, 0.525f, 0.122f, 1f);
+    public static readonly Color DeepYellow = new Color(1f, 0.827f, 0.302f, 1f);
+    public static readonly Color Red = new Color(1f, 0.302f, 0.302f, 1f);
+    public static readonly Color Ink = new Color(0.063f, 0.102f, 0.149f, 0.96f);
+    public static readonly Color Panel = new Color(0.063f, 0.102f, 0.149f, 0.94f);
+    public static readonly Color PanelLight = new Color(0.114f, 0.188f, 0.267f, 0.96f);
+    public static readonly Color Text = new Color(0.94f, 0.97f, 0.98f, 1f);
+    public static readonly Color Muted = new Color(0.61f, 0.72f, 0.78f, 1f);
+    public static readonly Color Cyan = new Color(0.208f, 0.878f, 0.816f, 1f);
 
     private static Texture2D solid;
     private static Texture2D stripe;
