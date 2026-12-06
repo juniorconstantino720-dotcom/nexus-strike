@@ -22,6 +22,9 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     private Material backdropMaterial;
     private bool shown;
     private float phase;
+    private float userYaw;
+    private bool touchDragging;
+    private Vector2 lastTouchPosition;
 
     public bool IsShown => shown;
 
@@ -267,9 +270,56 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     {
         if (!shown || pivot == null)
             return;
+
         phase += Time.unscaledDeltaTime;
+        if (Input.touchCount > 0)
+        {
+            Touch touch = Input.GetTouch(0);
+            if (touch.phase == TouchPhase.Began)
+            {
+                touchDragging = IsOperatorTouch(touch.position);
+                lastTouchPosition = touch.position;
+            }
+            else if (touchDragging && (touch.phase == TouchPhase.Moved || touch.phase == TouchPhase.Stationary))
+            {
+                userYaw += (touch.position.x - lastTouchPosition.x) * 0.35f;
+                lastTouchPosition = touch.position;
+            }
+            else if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+            {
+                touchDragging = false;
+            }
+        }
+#if UNITY_EDITOR || UNITY_STANDALONE
+        else
+        {
+            if (Input.GetMouseButtonDown(0))
+            {
+                touchDragging = IsOperatorTouch(Input.mousePosition);
+                lastTouchPosition = Input.mousePosition;
+            }
+            else if (touchDragging && Input.GetMouseButton(0))
+            {
+                Vector2 pointer = Input.mousePosition;
+                userYaw += (pointer.x - lastTouchPosition.x) * 0.35f;
+                lastTouchPosition = pointer;
+            }
+            else if (Input.GetMouseButtonUp(0))
+            {
+                touchDragging = false;
+            }
+        }
+#endif
         pivot.localRotation = Quaternion.Euler(
-            0f, 180f + Mathf.Sin(phase * 0.55f) * 5f, Mathf.Sin(phase * 0.7f) * 0.6f);
+            0f, 180f + Mathf.Sin(phase * 0.55f) * 5f + userYaw,
+            Mathf.Sin(phase * 0.7f) * 0.6f);
+    }
+
+    private static bool IsOperatorTouch(Vector2 position)
+    {
+        float x = position.x / Mathf.Max(1f, Screen.width);
+        float y = position.y / Mathf.Max(1f, Screen.height);
+        return x >= 0.20f && x <= 0.73f && y >= 0.12f && y <= 0.92f;
     }
 
     private void OnDestroy()
