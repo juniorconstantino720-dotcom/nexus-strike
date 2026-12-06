@@ -429,32 +429,39 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float x = 10f;
         float y = top + 10f;
         float panelHeight = Mathf.Min(available - 8f, 218f);
+        panelHeight = Mathf.Max(178f, panelHeight);
         Rect panel = new Rect(x, y, columnWidth, panelHeight);
         NexusVisualTheme.DrawAngularPanel(panel, new Color(0.025f, 0.065f, 0.095f, 0.94f),
             new Color(0.20f, 0.55f, 0.65f, 0.78f), 12f);
-        GUI.Label(new Rect(panel.x + 10f, panel.y + 5f, panel.width - 20f, 23f), "EQUIPE",
+        GUI.Label(new Rect(panel.x + 10f, panel.y + 3f, panel.width - 20f, 22f), "EQUIPE",
             NexusVisualTheme.Label(14, NexusVisualTheme.Cyan, TextAnchor.MiddleLeft));
-        float slotSize = Mathf.Min(58f, (panel.width - 30f) * 0.5f);
-        float gridWidth = slotSize * 2f + 8f;
+
+        float inviteHeight = 48f;
+        float gridGap = panelHeight < 200f ? 6f : 8f;
+        float slotSize = Mathf.Min(58f, (panel.width - 30f) * 0.5f,
+            (panel.height - 26f - inviteHeight - gridGap - 2f) * 0.5f);
+        slotSize = Mathf.Max(48f, slotSize);
+        float gridWidth = slotSize * 2f + gridGap;
         float gridX = panel.x + (panel.width - gridWidth) * 0.5f;
-        float gridY = panel.y + 32f;
+        float gridY = panel.y + 26f;
         for (int i = 0; i < 4; i++)
         {
             int col = i % 2;
             int row = i / 2;
-            Rect slot = new Rect(gridX + col * (slotSize + 8f), gridY + row * (slotSize + 8f),
+            Rect slot = new Rect(gridX + col * (slotSize + gridGap), gridY + row * (slotSize + gridGap),
                 slotSize, slotSize);
             NexusVisualTheme.DrawAngularPanel(slot, new Color(0.035f, 0.09f, 0.12f, 0.94f),
                 new Color(0.15f, 0.34f, 0.42f, 0.68f), 7f);
-            Rect avatar = new Rect(slot.x + (slot.width - 38f) * 0.5f, slot.y + 2f, 38f, 38f);
+            float avatarSize = Mathf.Min(38f, slotSize - 10f);
+            Rect avatar = new Rect(slot.center.x - avatarSize * 0.5f, slot.y + 2f, avatarSize, avatarSize);
             if (avatarFrameTexture == null) avatarFrameTexture = CreateAvatarFrame();
             GUI.DrawTexture(avatar, avatarFrameTexture);
             GUI.Label(avatar, i == 0 ? "1" : "+",
                 NexusVisualTheme.Label(i == 0 ? 16 : 21, i == 0 ? Color.white : NexusVisualTheme.Cyan,
                     TextAnchor.MiddleCenter));
-            GUI.Label(new Rect(slot.x + 1f, slot.yMax - 16f, slot.width - 2f, 13f),
+            GUI.Label(new Rect(slot.x + 1f, slot.yMax - 15f, slot.width - 2f, 12f),
                 i == 0 ? "VOCÊ" : "VAGA",
-                NexusVisualTheme.Label(11, i == 0 ? NexusVisualTheme.Text : NexusVisualTheme.Muted,
+                NexusVisualTheme.Label(10, i == 0 ? NexusVisualTheme.Text : NexusVisualTheme.Muted,
                     TextAnchor.MiddleCenter));
             if (i > 0 && GUI.Button(slot, GUIContent.none, GUIStyle.none))
             {
@@ -462,7 +469,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 if (Application.isMobilePlatform) Handheld.Vibrate();
             }
         }
-        Rect invite = new Rect(panel.x + 9f, panel.yMax - 52f, panel.width - 18f, 48f);
+
+        Rect invite = new Rect(panel.x + 9f, panel.yMax - inviteHeight - 3f,
+            panel.width - 18f, inviteHeight);
         if (GUI.Button(invite, "＋  CONVIDAR AMIGOS", navSelected))
         {
             notice = "Convites de equipe  /  EM BREVE";
@@ -471,6 +480,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.Label(new Rect(panel.x + 8f, panel.yMax + 5f, panel.width - 16f, 20f),
             "●  OFFLINE", NexusVisualTheme.Label(11, NexusVisualTheme.Red, TextAnchor.MiddleLeft));
     }
+
 
     private void DrawBottomStatus(float width, float height, float barHeight)
     {
@@ -561,8 +571,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.Label(new Rect(modeCard.x + 50f, modeCard.y + 25f, modeCard.width - 60f, 17f),
             mode == 0 ? "CONTRA BOTS" : mode == 1 ? "SQUAD  /  CONTRA IA" : "ONLINE  /  EM BREVE",
             NexusVisualTheme.Label(12, NexusVisualTheme.Muted, TextAnchor.MiddleLeft, false));
-        GUI.Label(new Rect(modeCard.x + 10f, modeCard.yMax - 16f, modeCard.width - 20f, 12f),
-            "ESCOLHER MODO  ›", NexusVisualTheme.Label(11, NexusVisualTheme.Cyan, TextAnchor.MiddleLeft, false));
+        if (cardHeight >= 62f)
+            GUI.Label(new Rect(modeCard.x + 10f, modeCard.yMax - 16f, modeCard.width - 20f, 12f),
+                "ESCOLHER MODO  ›", NexusVisualTheme.Label(11, NexusVisualTheme.Cyan, TextAnchor.MiddleLeft, false));
         if (GUI.Button(modeCard, GUIContent.none, GUIStyle.none))
             modeSelectionOpen = !modeSelectionOpen;
 
