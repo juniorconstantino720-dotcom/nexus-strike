@@ -105,6 +105,8 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void OnGUI()
     {
         EnsureStyles();
+        if (character != null)
+            character.SetPresentationActive(tab == Tab.Play);
         Rect safe = Screen.safeArea;
         float safeY = Screen.height - safe.yMax;
         GUI.BeginGroup(new Rect(safe.x, safeY, safe.width, safe.height));
