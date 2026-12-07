@@ -401,19 +401,57 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
     private void DrawScoreboard()
     {
-        float w = Screen.width;
-        float h = Screen.height;
         Rect rect = NexusHUDLayout.GetRect("score");
-        float minScoreWidth = Screen.width * 0.30f;
-        if (rect.width < minScoreWidth)
-        {
-            float center = rect.center.x;
-            rect.width = minScoreWidth;
-            rect.x = Mathf.Clamp(center - rect.width * 0.5f, 0f, Screen.width - rect.width);
-        }
-        rect.height = Mathf.Max(rect.height, Screen.height * 0.11f);
-
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
         NexusNetClient net = NexusNetClient.Instance;
+
+        if (mobile)
+        {
+            // Mobile HUD: floating information only, without a large opaque card.
+            rect.width = Mathf.Max(rect.width, Screen.width * 0.30f);
+            rect.x = Mathf.Clamp(rect.center.x - rect.width * 0.5f, 8f, Screen.width - rect.width - 8f);
+            GUIStyle timeStyle = new GUIStyle(themeTitle)
+            {
+                fontSize = Mathf.Clamp(Screen.height / 22, 17, 26),
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            GUIStyle scoreStyle = new GUIStyle(themeSmall)
+            {
+                fontSize = Mathf.Clamp(Screen.height / 31, 13, 19),
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+
+            string timer = "";
+            string score = "";
+            if (net != null && net.IsConnected)
+            {
+                int seconds = Mathf.CeilToInt(net.TimeLeft);
+                timer = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
+                score = net.Kills + " : " + net.Deaths;
+            }
+            else if (squadMode != null && squadMode.IsActive)
+            {
+                timer = "SQUAD";
+                score = (squadMode.AliveAllies + 1) + "  :  " + squadMode.AliveEnemies;
+            }
+            else if (match != null && match.IsRunning)
+            {
+                int seconds = Mathf.CeilToInt(match.TimeLeft);
+                timer = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
+                score = match.PlayerScore + "  :  " + match.EnemyScore;
+            }
+
+            if (!string.IsNullOrEmpty(timer))
+            {
+                GUI.Label(new Rect(rect.x, Mathf.Max(4f, rect.y), rect.width, 27f), timer, timeStyle);
+                GUI.Label(new Rect(rect.x, Mathf.Max(27f, rect.y + 23f), rect.width, 23f), score, scoreStyle);
+            }
+            return;
+        }
+
+        rect.height = Mathf.Max(rect.height, Screen.height * 0.11f);
         NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 14f);
         if (net != null && net.IsConnected)
         {
@@ -438,8 +476,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         if (match == null || !match.IsRunning)
             return;
 
-        int seconds = Mathf.CeilToInt(match.TimeLeft);
-        string time = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
+        int secondsLeft = Mathf.CeilToInt(match.TimeLeft);
+        string time = (secondsLeft / 60).ToString("00") + ":" + (secondsLeft % 60).ToString("00");
         GUI.Label(new Rect(rect.x, rect.y, rect.width, rect.height * 0.48f), time, themeTitle);
         GUI.Label(new Rect(rect.x, rect.y + rect.height * 0.47f, rect.width, rect.height * 0.5f),
             match.PlayerScore + "  :  " + match.EnemyScore, themeTitle);
@@ -459,7 +497,45 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         if (health == null)
             return;
 
-        Rect rect = MobilePanel(NexusHUDLayout.GetRect("health"));
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
+        Rect rect = NexusHUDLayout.GetRect("health");
+        if (mobile)
+        {
+            // Compact health/armor readout: bars and values only, no enclosing panel.
+            float x = Mathf.Clamp(rect.x, 8f, Screen.width * 0.35f);
+            float y = Mathf.Clamp(rect.y, 8f, Screen.height - 52f);
+            float width = Mathf.Clamp(Mathf.Max(rect.width, Screen.width * 0.22f), 150f, Screen.width * 0.32f);
+            float rowHeight = 17f;
+            GUIStyle valueStyle = new GUIStyle(themeSmall)
+            {
+                fontSize = Mathf.Clamp(Screen.height / 43, 10, 14),
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft
+            };
+            Rect hpText = new Rect(x, y, 54f, rowHeight);
+            Rect hpBar = new Rect(x + 58f, y + 5f, width - 58f, 7f);
+            Rect armorText = new Rect(x, y + rowHeight + 3f, 62f, rowHeight);
+            Rect armorBar = new Rect(x + 66f, y + rowHeight + 8f, width - 66f, 7f);
+
+            GUI.Label(hpText, health.CurrentHealth + "/" + health.MaxHealth, valueStyle);
+            GUI.color = new Color(0.015f, 0.025f, 0.03f, 0.68f);
+            GUI.DrawTexture(hpBar, Texture2D.whiteTexture);
+            float hpRatio = health.MaxHealth > 0 ? Mathf.Clamp01(health.CurrentHealth / (float)health.MaxHealth) : 0f;
+            GUI.color = hpRatio > 0.35f ? new Color(0.20f, 0.92f, 0.62f, 0.96f) : new Color(1f, 0.28f, 0.20f, 0.98f);
+            GUI.DrawTexture(new Rect(hpBar.x, hpBar.y, hpBar.width * hpRatio, hpBar.height), Texture2D.whiteTexture);
+
+            GUI.color = Color.white;
+            GUI.Label(armorText, health.CurrentArmor + "/" + health.MaxArmor, valueStyle);
+            GUI.color = new Color(0.015f, 0.025f, 0.03f, 0.68f);
+            GUI.DrawTexture(armorBar, Texture2D.whiteTexture);
+            float armorRatio = health.MaxArmor > 0 ? Mathf.Clamp01(health.CurrentArmor / (float)health.MaxArmor) : 0f;
+            GUI.color = new Color(0.28f, 0.70f, 1f, 0.98f);
+            GUI.DrawTexture(new Rect(armorBar.x, armorBar.y, armorBar.width * armorRatio, armorBar.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            return;
+        }
+
+        rect = MobilePanel(rect);
         NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 10f);
         GUI.Label(new Rect(rect.x + 8f, rect.y + 1f, rect.width - 16f, rect.height * 0.30f),
             "VIDA  " + health.CurrentHealth + " / " + health.MaxHealth, themeSmall);
@@ -651,46 +727,77 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private void DrawBuyMenu()
     {
         if (economy == null) economy = NexusMatchEconomy.Instance;
-        float width = Mathf.Min(440f, Screen.width * 0.90f);
-        float height = Mathf.Min(420f, Screen.height * 0.90f);
+        bool mobile = Application.isMobilePlatform || Screen.width < 900;
+        float width = mobile ? Mathf.Min(Screen.width * 0.76f, 760f) : Mathf.Min(440f, Screen.width * 0.90f);
+        float height = mobile ? Mathf.Min(Screen.height * 0.88f, 460f) : Mathf.Min(420f, Screen.height * 0.90f);
+        width = Mathf.Max(width, mobile ? Mathf.Min(520f, Screen.width - 24f) : 0f);
+        height = Mathf.Max(height, mobile ? Mathf.Min(300f, Screen.height - 20f) : 0f);
         Rect panel = new Rect((Screen.width - width) * 0.5f,
             (Screen.height - height) * 0.5f, width, height);
-        GUI.Box(panel, GUIContent.none);
-        GUI.Label(new Rect(panel.x + 14f, panel.y + 12f, panel.width - 28f, 38f),
-            "ARSENAL / COMPRA", panelText);
-        int credits = economy != null ? economy.Credits : 0;
-        GUI.Label(new Rect(panel.x + 16f, panel.y + 49f, panel.width - 32f, 24f),
-            "CREDITOS  $" + credits, small);
 
-        float gap = 8f;
+        Color previous = GUI.color;
+        if (mobile)
+        {
+            GUI.color = new Color(0.005f, 0.012f, 0.018f, 0.62f);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = previous;
+            NexusVisualTheme.DrawAngularPanel(panel, new Color(0.025f, 0.075f, 0.085f, 0.97f),
+                new Color(0.22f, 0.82f, 0.82f, 0.95f), 12f);
+        }
+        else
+        {
+            GUI.Box(panel, GUIContent.none);
+        }
+
+        GUIStyle titleStyle = new GUIStyle(panelText)
+        {
+            fontSize = mobile ? Mathf.Clamp(Screen.height / 19, 18, 26) : panelText.fontSize
+        };
+        GUIStyle creditStyle = new GUIStyle(small)
+        {
+            fontSize = mobile ? Mathf.Clamp(Screen.height / 30, 13, 18) : small.fontSize,
+            fontStyle = FontStyle.Bold
+        };
+        GUI.Label(new Rect(panel.x + 14f, panel.y + 8f, panel.width - 28f, 36f),
+            "ARSENAL / COMPRA", titleStyle);
+        int credits = economy != null ? economy.Credits : 0;
+        GUI.Label(new Rect(panel.x + 16f, panel.y + 43f, panel.width - 32f, 23f),
+            "CREDITOS  $" + credits, creditStyle);
+
+        float gap = mobile ? 10f : 8f;
         float x1 = panel.x + 14f;
         float x2 = panel.x + panel.width * 0.5f + 4f;
         float buttonW = (panel.width - 36f) * 0.5f;
-        float buttonH = 44f;
-        float y = panel.y + 82f;
+        float buttonH = mobile ? Mathf.Clamp((panel.height - 126f) / 4.2f, 42f, 58f) : 44f;
+        GUIStyle buyButtonStyle = new GUIStyle(actionButton)
+        {
+            fontSize = mobile ? Mathf.Clamp(Screen.height / 27, 14, 21) : actionButton.fontSize,
+            alignment = TextAnchor.MiddleCenter,
+            wordWrap = true
+        };
+        float y = panel.y + 70f;
 
-        // Weapons first - the core CS/Standoff buy decision.
-        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "RIFLE  $500", actionButton))
+        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "RIFLE  $500", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseWeapon(0), "RIFLE");
-        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "SNIPER  $1200", actionButton))
+        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "SNIPER  $1200", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseWeapon(2), "SNIPER");
 
         y += buttonH + gap;
-        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "COLETE  $650", actionButton))
+        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "COLETE  $650", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseArmor(), "COLETE");
-        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "MUNICAO  $250", actionButton))
+        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "MUNICAO  $250", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseAmmo(), "MUNICAO");
 
         y += buttonH + gap;
-        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "FRAG  $300", actionButton))
+        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "FRAG  $300", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseGrenade(NexusGrenadeType.Frag), "FRAG");
-        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "FLASH  $200", actionButton))
+        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "FLASH  $200", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseGrenade(NexusGrenadeType.Flash), "FLASH");
 
         y += buttonH + gap;
-        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "SMOKE  $300", actionButton))
+        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "SMOKE  $300", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseGrenade(NexusGrenadeType.Smoke), "SMOKE");
-        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "FECHAR", actionButton))
+        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "FECHAR", buyButtonStyle))
         {
             showBuyMenu = false;
             buyNotice = "";
@@ -700,7 +807,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         }
 
         if (!string.IsNullOrEmpty(buyNotice))
-            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 24f, panel.width - 28f, 20f), buyNotice, small);
+            GUI.Label(new Rect(panel.x + 14f, panel.yMax - 24f, panel.width - 28f, 20f), buyNotice, creditStyle);
+        GUI.color = previous;
     }
 
     private static string Purchase(bool success, string item)
