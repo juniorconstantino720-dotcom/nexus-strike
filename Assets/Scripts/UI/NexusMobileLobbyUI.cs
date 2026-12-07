@@ -27,6 +27,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private Tab tab = Tab.Play;
     private int mode = 0; // 0 = DM, 1 = Squad, 2 = Online
     private string notice = "";
+    private bool mailHasNew;
 
     private static readonly string[] ModeNames = { "TEAM DM", "COUNTER SQUAD", "ONLINE" };
     private static readonly string[] ModeDesc =
@@ -326,9 +327,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         Rect profile=new Rect(8*z,5*z,Mathf.Min(260*z,width*.38f),height-10*z);NexusVisualTheme.DrawAngularPanel(profile,new Color(.012f,.055f,.068f,.88f),new Color(.12f,.62f,.68f,.66f),9*z);
         Rect avatar=new Rect(profile.x+6*z,profile.y+4*z,42*z,42*z);if(avatarFrameTexture==null)avatarFrameTexture=CreateAvatarFrame();GUI.DrawTexture(avatar,avatarFrameTexture);GUI.Label(avatar,playerName.Substring(0,1).ToUpperInvariant(),NexusVisualTheme.Label(Mathf.RoundToInt(18*z),Color.white,TextAnchor.MiddleCenter));
         float tx=avatar.xMax+7*z,tw=Mathf.Max(50*z,profile.xMax-tx-6*z);
-        GUI.Label(new Rect(tx,profile.y+1*z,tw,17*z),playerName.ToUpperInvariant(),FitLabel(playerName.ToUpperInvariant(),tw,Mathf.RoundToInt(14*z),11,NexusVisualTheme.Text,TextAnchor.MiddleLeft));
+        string displayName=playerName.Length>14?playerName.Substring(0,11)+"...":playerName;GUI.Label(new Rect(tx,profile.y+1*z,tw,17*z),displayName.ToUpperInvariant(),FitLabel(displayName.ToUpperInvariant(),tw,Mathf.RoundToInt(14*z),11,NexusVisualTheme.Text,TextAnchor.MiddleLeft));
         GUI.Label(new Rect(tx,profile.y+17*z,tw,13*z),"NÍVEL "+NexusAccountProgression.Level+" / "+NexusAccountProgression.RankName,NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleLeft,false));
-        GUI.Label(new Rect(tx,profile.y+29*z,tw,11*z),NexusAccountProgression.XPIntoLevel+" / "+NexusAccountProgression.XPForNextLevel+" XP",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft,false));
+        GUI.Label(new Rect(tx,profile.y+29*z,tw,11*z),NexusAccountProgression.XPIntoLevel+" / "+NexusAccountProgression.XPForNextLevel+" XP",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft,false));
         Rect xp=new Rect(tx,profile.yMax-5*z,tw,3*z);GUI.color=new Color(.20f,.30f,.32f,1);GUI.DrawTexture(xp,Texture2D.whiteTexture);GUI.color=NexusVisualTheme.Cyan;GUI.DrawTexture(new Rect(xp.x,xp.y,xp.width*Mathf.Clamp01(NexusAccountProgression.LevelProgress),xp.height),Texture2D.whiteTexture);GUI.color=previous;
         if(GUI.Button(profile,GUIContent.none,GUIStyle.none)){tab=Tab.Profile;if(Application.isMobilePlatform)Handheld.Vibrate();}
         float size=48*z,gap=6*z,right=width-8*z;Rect settings=new Rect(right-size,6*z,size,height-12*z),mail=new Rect(settings.x-size-gap,settings.y,size,settings.height);
@@ -351,7 +352,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
         string[] labels={"ARMAS","PERSONAGENS","EVENTOS","LOJA","PASSE"};Tab[] tabs={Tab.Weapons,Tab.Characters,Tab.Events,Tab.Store,Tab.Pass};
         float bw=80*z,bh=48*z,gap=Mathf.Max(1*z,Mathf.Min(4*z,(height-top-bottomBarHeight-10*z-bh*5)/4f)),x=8*z,y=top+4*z;
-        for(int i=0;i<5;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-11*z,r.y+2*z,22*z,22*z),i,selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-19*z,r.width-4*z,16*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),10,selected?Color.white:NexusVisualTheme.Muted,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];if(Application.isMobilePlatform)Handheld.Vibrate();}}
+        for(int i=0;i<5;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-11*z,r.y+2*z,22*z,22*z),i,selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-19*z,r.width-4*z,16*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(11*z),selected?Color.white:NexusVisualTheme.Muted,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];if(Application.isMobilePlatform)Handheld.Vibrate();}}
     }
 
     private void DrawBottomStatus(float width,float height,float barHeight)
@@ -402,7 +403,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 new Color(0.035f, 0.08f, 0.11f, locked ? 0.72f : 0.96f),
                 locked ? new Color(0.28f, 0.40f, 0.45f, 0.55f) : NexusVisualTheme.Cyan, 8f);
             GUI.Label(new Rect(option.x + 10f, option.y, option.width - 20f, option.height),
-                options[i], FitLabel(options[i], option.width - 24f, 13, 10,
+                options[i], FitLabel(options[i], option.width - 24f, Mathf.RoundToInt(14*z), Mathf.RoundToInt(11*z),
                     locked ? NexusVisualTheme.Muted : (mode == i ? NexusVisualTheme.Cyan : NexusVisualTheme.Text),
                     TextAnchor.MiddleLeft));
             if (!locked && GUI.Button(option, GUIContent.none, GUIStyle.none))
@@ -433,7 +434,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             "Novas operações, desafios e recompensas serão exibidos aqui.", "");
         DrawBigCard(new Rect(16f, top + bottom * 0.44f, Mathf.Min(width - 32f, 620f), bottom * 0.36f),
             "!", "PRÓXIMO EVENTO",
-            "Calendário de eventos  /  EM BREVE", "");
+            "Calendário de eventos  /  EM BREVE", "VER MISSÕES", () => tab = Tab.Missions);
     }
 
     private void DrawBattlePass(float top, float bottom, float width)
@@ -589,7 +590,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             editingHud = false;
 
         GUI.Label(new Rect(x + 14f, headerY + 32f, contentW - 28f, 22f),
-            "TOQUE EM UM ITEM PARA SELECIONAR  /  ARRASTE PARA MOVER  •  USE O CANTO PARA REDIMENSIONAR",
+            "TOQUE EM UM ITEM PARA SELECIONAR  /  ARRASTE PARA MOVER  /  USE O CANTO PARA REDIMENSIONAR",
             tiny);
 
         float actionHeight = compact ? 42f : 50f;
