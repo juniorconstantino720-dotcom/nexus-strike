@@ -1,14 +1,14 @@
 using UnityEngine;
 
 /// <summary>
-/// Shared NEXUS STRIKE visual language: yellow/black/red angular panels,
+/// Shared NEXUS STRIKE visual language: graphite/olive/cyan tactical panels,
 /// bold diagonal accents and procedural textures for IMGUI screens.
 /// Inspired by the reference gameplay UI shown in the playlist covers.
 /// </summary>
 public static class NexusVisualTheme
 {
-    public static readonly Color Yellow = new Color(0.96f, 0.72f, 0.20f, 1f);
-    public static readonly Color DeepYellow = new Color(0.96f, 0.40f, 0.12f, 1f);
+    public static readonly Color Yellow = new Color(0.43f, 0.58f, 0.36f, 1f);
+    public static readonly Color DeepYellow = new Color(0.29f, 0.40f, 0.28f, 1f);
     public static readonly Color Red = new Color(1f, 0.302f, 0.302f, 1f);
     public static readonly Color Ink = new Color(0.008f, 0.028f, 0.038f, 0.96f);
     public static readonly Color Panel = new Color(0.018f, 0.060f, 0.075f, 0.94f);
@@ -30,8 +30,8 @@ public static class NexusVisualTheme
             if (orangeGradient == null)
             {
                 orangeGradient = Make(2, 64, (x, y) =>
-                    Color.Lerp(new Color(0.88f, 0.25f, 0.035f, 1f),
-                               new Color(1f, 0.58f, 0.12f, 1f), y / 63f));
+                    Color.Lerp(new Color(0.12f, 0.25f, 0.18f, 1f),
+                               new Color(0.32f, 0.49f, 0.30f, 1f), y / 63f));
                 orangeGradient.wrapMode = TextureWrapMode.Clamp;
                 orangeGradient.filterMode = FilterMode.Bilinear;
             }

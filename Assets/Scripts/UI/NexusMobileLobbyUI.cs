@@ -84,7 +84,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         };
         nav.normal.textColor = NexusVisualTheme.Muted;
         navSelected = new GUIStyle(nav);
-        navSelected.normal.textColor = NexusVisualTheme.Yellow;
+        navSelected.normal.textColor = NexusVisualTheme.Cyan;
 
         playStyle = new GUIStyle(GUI.skin.button)
         {
@@ -108,43 +108,86 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         EnsureStyles();
         if (character != null)
             character.SetPresentationActive(tab == Tab.Play);
+
         Rect safe = Screen.safeArea;
         float safeY = Screen.height - safe.yMax;
         GUI.BeginGroup(new Rect(safe.x, safeY, safe.width, safe.height));
         float w = safe.width;
         float h = safe.height;
-        bool portrait = h > w;
-        float uiScale = Mathf.Clamp(Screen.dpi > 0f ? Screen.dpi / 160f : (Application.isMobilePlatform ? 2.5f : 1f), 1f, 3f);
+        float uiScale = Mathf.Clamp(Screen.dpi > 0f ? Screen.dpi / 160f :
+            (Application.isMobilePlatform ? 2.5f : 1f), 1f, 3f);
         float topH = Mathf.Clamp(h * 0.16f, 58f * uiScale, 72f * uiScale);
         float bottomH = 30f * uiScale;
         string playerName = account != null ? account.Username : "OPERADOR";
         if (string.IsNullOrEmpty(playerName)) playerName = "OPERADOR";
 
-        DrawHeader(w, topH, playerName);
-        DrawTeamColumn(w, topH, h, bottomH);
-
-        float contentHeight = Mathf.Max(100f, h - topH - bottomH - 14f);
-        if (tab != Tab.Play)
+        if (tab == Tab.Play)
         {
-            float contentX = w * 0.205f;
-            float contentWidth = Mathf.Max(180f, w * 0.50f);
-            GUI.BeginGroup(new Rect(contentX, topH + 6f, contentWidth, contentHeight));
-            if (tab == Tab.Weapons) DrawWeapons(0f, contentHeight, contentWidth);
-            else if (tab == Tab.Characters) DrawOperators(0f, contentHeight, contentWidth);
-            else if (tab == Tab.Events) DrawEvents(0f, contentHeight, contentWidth);
-            else if (tab == Tab.Store) DrawStore(0f, contentHeight, contentWidth);
-            else if (tab == Tab.Pass) DrawBattlePass(0f, contentHeight, contentWidth);
-            else if (tab == Tab.Missions) DrawMissions(0f, contentHeight, contentWidth);
-            else if (tab == Tab.Profile) DrawProfile(0f, contentHeight, contentWidth);
-            else DrawSettings(0f, contentHeight, contentWidth);
-            GUI.EndGroup();
+            DrawHeader(w, topH, playerName);
+            DrawTeamColumn(w, topH, h, bottomH);
+            DrawPlay(topH + 6f, h - bottomH - 4f, w);
+            DrawBottomStatus(w, h, bottomH);
         }
-        // Keep the mode selector and primary PLAY action visible on every lobby tab.
-        DrawPlay(topH + 6f, h - bottomH - 4f, w);
+        else
+        {
+            DrawFullScreenPage(w, h, uiScale);
+        }
 
-        DrawBottomStatus(w, h, bottomH);
         if (!string.IsNullOrEmpty(notice))
-            GUI.Label(new Rect(100f, h - bottomH - 24f, Mathf.Max(120f, w - 220f), 20f), notice, subtitle);
+            GUI.Label(new Rect(16f, h - 26f, Mathf.Max(120f, w - 32f), 20f), notice, subtitle);
+        GUI.EndGroup();
+    }
+
+    private void DrawFullScreenPage(float width, float height, float uiScale)
+    {
+        Color previous = GUI.color;
+        GUI.color = new Color(0.008f, 0.020f, 0.025f, 0.99f);
+        GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
+        GUI.color = previous;
+
+        float headerHeight = Mathf.Clamp(height * 0.15f, 58f * uiScale, 78f * uiScale);
+        GUI.color = new Color(0.018f, 0.050f, 0.055f, 0.98f);
+        GUI.DrawTexture(new Rect(0f, 0f, width, headerHeight), Texture2D.whiteTexture);
+        GUI.color = previous;
+
+        Rect back = new Rect(12f * uiScale, (headerHeight - 42f * uiScale) * 0.5f,
+            92f * uiScale, 42f * uiScale);
+        NexusVisualTheme.DrawAngularPanel(back, NexusVisualTheme.Panel,
+            new Color(0.28f, 0.48f, 0.40f, 0.85f), 7f * uiScale);
+        GUI.Label(back, "‹  VOLTAR", NexusVisualTheme.Label(
+            Mathf.RoundToInt(13f * uiScale), NexusVisualTheme.Text, TextAnchor.MiddleCenter));
+        if (GUI.Button(back, GUIContent.none, GUIStyle.none))
+        {
+            tab = Tab.Play;
+            editingHud = false;
+            modeSelectionOpen = false;
+            GUI.FocusControl(null);
+            if (Application.isMobilePlatform) Handheld.Vibrate();
+            return;
+        }
+
+        string pageTitle = tab == Tab.Weapons ? "ARSENAL" :
+            tab == Tab.Characters ? "OPERADORES" :
+            tab == Tab.Events ? "EVENTOS DE OPERAÇÃO" :
+            tab == Tab.Store ? "LOJA" :
+            tab == Tab.Pass ? "PASSE DE BATALHA" :
+            tab == Tab.Missions ? "MISSÕES" :
+            tab == Tab.Profile ? "PERFIL DO OPERADOR" : "CONFIGURAÇÕES";
+        GUI.Label(new Rect(back.xMax + 12f * uiScale, 0f,
+            Mathf.Max(80f, width - back.xMax - 24f * uiScale), headerHeight),
+            pageTitle, NexusVisualTheme.Label(Mathf.Clamp(
+                Mathf.RoundToInt(20f * uiScale), 18, 30), NexusVisualTheme.Text, TextAnchor.MiddleLeft));
+
+        float bodyHeight = Mathf.Max(100f, height - headerHeight);
+        GUI.BeginGroup(new Rect(0f, headerHeight, width, bodyHeight));
+        if (tab == Tab.Weapons) DrawWeapons(0f, bodyHeight, width);
+        else if (tab == Tab.Characters) DrawOperators(0f, bodyHeight, width);
+        else if (tab == Tab.Events) DrawEvents(0f, bodyHeight, width);
+        else if (tab == Tab.Store) DrawStore(0f, bodyHeight, width);
+        else if (tab == Tab.Pass) DrawBattlePass(0f, bodyHeight, width);
+        else if (tab == Tab.Missions) DrawMissions(0f, bodyHeight, width);
+        else if (tab == Tab.Profile) DrawProfile(0f, bodyHeight, width);
+        else DrawSettings(0f, bodyHeight, width);
         GUI.EndGroup();
     }
 

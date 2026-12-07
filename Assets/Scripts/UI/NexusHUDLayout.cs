@@ -152,86 +152,147 @@ public static class NexusHUDLayout
         PlayerPrefs.Save();
     }
 
+    private static Texture2D circleTexture;
+
+    private static Texture2D CircleTexture
+    {
+        get
+        {
+            if (circleTexture != null) return circleTexture;
+            const int size = 64;
+            circleTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            circleTexture.name = "NEXUS_HUD_Editor_Circle";
+            circleTexture.hideFlags = HideFlags.HideAndDontSave;
+            circleTexture.wrapMode = TextureWrapMode.Clamp;
+            Color[] pixels = new Color[size * size];
+            Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float distance = Vector2.Distance(new Vector2(x, y), center) / (size * 0.5f);
+                float alpha = 1f - Mathf.SmoothStep(0.94f, 1f, distance);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+            }
+            circleTexture.SetPixels(pixels);
+            circleTexture.Apply(false, true);
+            return circleTexture;
+        }
+    }
+
+    private static bool IsTouchControl(string id)
+    {
+        return id == "joystick" || id == "fire" || id == "aim" || id == "jump" ||
+            id == "reload" || id == "crouch" || id == "switch" || id == "grenade" ||
+            id == "grenadeType" || id == "slide";
+    }
+
+    private static Rect EditorRect(Item item, float width, float height)
+    {
+        Rect rect = new Rect(item.rect.x * width, item.rect.y * height,
+            item.rect.width * width, item.rect.height * height);
+        if (IsTouchControl(item.id))
+        {
+            Vector2 center = rect.center;
+            rect.width *= NexusMobileControls.ControlScale;
+            rect.height *= NexusMobileControls.ControlScale;
+            rect.center = center;
+        }
+        return rect;
+    }
+
     public static void DrawEditor(Rect viewport)
     {
         GUI.BeginGroup(viewport);
         float width = viewport.width;
         float height = viewport.height;
         Event evt = Event.current;
-
-        GUIStyle hint = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = Mathf.Clamp(Screen.height / 76, 11, 15),
-            alignment = TextAnchor.MiddleCenter,
-            wordWrap = true
-        };
-        hint.normal.textColor = new Color(0.74f, 0.86f, 0.90f);
-
         Color old = GUI.color;
-        GUI.color = new Color(0.018f, 0.032f, 0.050f, 1f);
+
+        GUI.color = new Color(0.012f, 0.025f, 0.030f, 1f);
         GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
-        GUI.color = new Color(0.08f, 0.17f, 0.23f, 0.42f);
-        GUI.DrawTexture(new Rect(0f, height * 0.48f, width, height * 0.02f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.16f, 0.28f, 0.27f, 0.30f);
+        for (int x = 0; x < width; x += 28)
+            GUI.DrawTexture(new Rect(x, 0f, 1f, height), Texture2D.whiteTexture);
+        for (int y = 0; y < height; y += 28)
+            GUI.DrawTexture(new Rect(0f, y, width, 1f), Texture2D.whiteTexture);
+        GUI.color = new Color(0.35f, 0.56f, 0.50f, 0.45f);
+        GUI.DrawTexture(new Rect(width * 0.5f, 0f, 1f, height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(0f, height * 0.5f, width, 1f), Texture2D.whiteTexture);
         GUI.color = old;
 
-        GUI.Label(new Rect(6f, 3f, width - 12f, 22f),
-            "PREVIA DA PARTIDA  |  TOQUE E ARRASTE OS CONTROLES", hint);
-
-        GUIStyle itemStyle = new GUIStyle(GUI.skin.box)
+        GUIStyle micro = new GUIStyle(GUI.skin.label)
         {
-            fontSize = Mathf.Clamp(Screen.height / 78, 10, 14),
-            fontStyle = FontStyle.Bold,
+            fontSize = Mathf.Clamp(Screen.height / 105, 8, 11),
             alignment = TextAnchor.MiddleCenter,
-            wordWrap = true,
-            padding = new RectOffset(3, 3, 2, 2)
+            fontStyle = FontStyle.Bold
         };
-        GUIStyle selectedStyle = new GUIStyle(itemStyle)
+        micro.normal.textColor = new Color(0.75f, 0.84f, 0.81f, 0.88f);
+        GUI.Label(new Rect(4f, 2f, width - 8f, 16f),
+            "PRÉVIA DE COMBATE  •  TOQUE PARA SELECIONAR", micro);
+        GUIStyle selectedLabel = new GUIStyle(micro)
         {
-            fontSize = Mathf.Clamp(Screen.height / 68, 11, 16)
+            fontSize = Mathf.Clamp(Screen.height / 78, 10, 14)
         };
+        selectedLabel.normal.textColor = Color.white;
 
         for (int i = 0; i < Data.items.Count; i++)
         {
             Item item = Data.items[i];
-            Rect rect = new Rect(item.rect.x * width, item.rect.y * height,
-                item.rect.width * width, item.rect.height * height);
+            Rect rect = EditorRect(item, width, height);
             bool selected = item.id == selectedId;
-            bool touchControl = item.id == "joystick" || item.id == "fire" ||
-                item.id == "aim" || item.id == "jump" || item.id == "reload" ||
-                item.id == "crouch" || item.id == "switch" || item.id == "grenade" ||
-                item.id == "grenadeType" || item.id == "slide";
+            bool touchControl = IsTouchControl(item.id);
+            Color tint = selected ? new Color(0.20f, 0.88f, 0.82f, 0.92f) :
+                new Color(0.57f, 0.72f, 0.68f, 0.43f);
 
             if (touchControl)
             {
-                Vector2 center = rect.center;
-                rect.width *= NexusMobileControls.ControlScale;
-                rect.height *= NexusMobileControls.ControlScale;
-                rect.center = center;
+                GUI.color = new Color(0.02f, 0.05f, 0.06f, selected ? 0.88f : 0.58f);
+                GUI.DrawTexture(rect, CircleTexture);
+                GUI.color = tint;
+                float ring = Mathf.Max(2f, Mathf.Min(rect.width, rect.height) * 0.045f);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, ring), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.x, rect.yMax - ring, rect.width, ring), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, ring, rect.height), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.xMax - ring, rect.y, ring, rect.height), Texture2D.whiteTexture);
+                string glyph = item.id == "joystick" ? "MOVE" :
+                    item.id == "fire" ? "FIRE" : item.id == "aim" ? "ADS" :
+                    item.id == "jump" ? "JUMP" : item.id == "reload" ? "R" :
+                    item.id == "crouch" ? "C" : item.id == "switch" ? "SWAP" :
+                    item.id == "grenade" ? "G" : item.id == "grenadeType" ? "TYPE" : "SLIDE";
+                GUI.color = selected ? Color.white : new Color(0.88f, 0.94f, 0.91f, 0.84f);
+                GUI.Label(rect, glyph, selectedLabel);
             }
-
-            Color fill = selected
-                ? new Color(1f, 0.72f, 0.08f, 0.82f)
-                : touchControl
-                    ? new Color(0.04f, 0.35f, 0.43f, 0.72f)
-                    : new Color(0.08f, 0.16f, 0.22f, 0.86f);
-            GUI.color = selected ? NexusVisualTheme.Yellow : new Color(0.34f, 0.84f, 0.90f, 0.95f);
-            GUI.DrawTexture(new Rect(rect.x - 2f, rect.y - 2f, rect.width + 4f, rect.height + 4f),
-                Texture2D.whiteTexture);
-            GUI.color = fill;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = old;
-            GUI.Label(rect, item.title, selected ? selectedStyle : itemStyle);
+            else
+            {
+                GUI.color = selected ? new Color(0.10f, 0.36f, 0.34f, 0.86f) :
+                    new Color(0.08f, 0.15f, 0.16f, 0.52f);
+                GUI.DrawTexture(rect, Texture2D.whiteTexture);
+                GUI.color = tint;
+                float edge = selected ? 2.5f : 1f;
+                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, edge), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.x, rect.yMax - edge, rect.width, edge), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, edge, rect.height), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.xMax - edge, rect.y, edge, rect.height), Texture2D.whiteTexture);
+                string label = item.id == "score" ? "SCORE / TIME" :
+                    item.id == "health" ? "HP / ARMOR" : item.id == "ammo" ? "AMMO" :
+                    item.id == "minimap" ? "MAP" : item.id == "killfeed" ? "FEED" : "CROSSHAIR";
+                GUI.color = selected ? Color.white : new Color(0.82f, 0.90f, 0.88f, 0.78f);
+                GUI.Label(rect, label, micro);
+            }
 
             if (selected)
             {
-                float handleSize = Mathf.Clamp(Mathf.Min(width, height) * 0.075f, 24f, 38f);
-                Rect handle = new Rect(rect.xMax - handleSize, rect.yMax - handleSize,
-                    handleSize, handleSize);
-                GUI.color = new Color(1f, 0.82f, 0.08f, 1f);
-                GUI.DrawTexture(handle, Texture2D.whiteTexture);
-                GUI.color = Color.black;
-                GUI.Label(handle, "↘", NexusVisualTheme.Button(16));
-                GUI.color = old;
+                Rect tag = new Rect(rect.x, Mathf.Max(18f, rect.y - 19f),
+                    Mathf.Clamp(rect.width + 42f, 74f, 190f), 17f);
+                GUI.color = new Color(0.05f, 0.13f, 0.13f, 0.96f);
+                GUI.DrawTexture(tag, Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                GUI.Label(tag, item.title, selectedLabel);
+                float handleSize = Mathf.Clamp(Mathf.Min(width, height) * 0.055f, 14f, 22f);
+                Rect handle = new Rect(rect.xMax - handleSize * 0.5f,
+                    rect.yMax - handleSize * 0.5f, handleSize, handleSize);
+                GUI.color = new Color(0.22f, 0.92f, 0.82f, 1f);
+                GUI.DrawTexture(handle, CircleTexture);
             }
         }
 
