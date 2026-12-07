@@ -235,7 +235,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         }
         else
         {
-            Rect shopRect = new Rect(Screen.width - 108f, 8f, 46f, 34f);
+            Rect shopRect = new Rect(Screen.width - 136f, 8f, 58f, 48f);
             if (GUI.Button(shopRect, "$", actionButton))
             {
                 showBuyMenu = true;
@@ -243,7 +243,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
-            if (GUI.Button(new Rect(Screen.width - 54f, 8f, 46f, 34f), "||", actionButton))
+            if (GUI.Button(new Rect(Screen.width - 68f, 8f, 58f, 48f), "Ⅱ", actionButton))
             {
                 showPause = true;
                 Time.timeScale = 0f;
