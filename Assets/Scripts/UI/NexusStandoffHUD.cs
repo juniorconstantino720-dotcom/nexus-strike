@@ -515,7 +515,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             Rect hpText = new Rect(x, y, 54f, rowHeight);
             Rect hpBar = new Rect(x + 58f, y + 5f, width - 58f, 7f);
             Rect armorText = new Rect(x, y + rowHeight + 3f, 62f, rowHeight);
-            Rect armorBar = new Rect(x + 66f, y + rowHeight + 8f, width - 66f, 7f);
+            Rect mobileArmorBar = new Rect(x + 66f, y + rowHeight + 8f, width - 66f, 7f);
 
             GUI.Label(hpText, health.CurrentHealth + "/" + health.MaxHealth, valueStyle);
             GUI.color = new Color(0.015f, 0.025f, 0.03f, 0.68f);
@@ -527,10 +527,10 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             GUI.color = Color.white;
             GUI.Label(armorText, health.CurrentArmor + "/" + health.MaxArmor, valueStyle);
             GUI.color = new Color(0.015f, 0.025f, 0.03f, 0.68f);
-            GUI.DrawTexture(armorBar, Texture2D.whiteTexture);
-            float armorRatio = health.MaxArmor > 0 ? Mathf.Clamp01(health.CurrentArmor / (float)health.MaxArmor) : 0f;
+            GUI.DrawTexture(mobileArmorBar, Texture2D.whiteTexture);
+            float mobileArmorRatio = health.MaxArmor > 0 ? Mathf.Clamp01(health.CurrentArmor / (float)health.MaxArmor) : 0f;
             GUI.color = new Color(0.28f, 0.70f, 1f, 0.98f);
-            GUI.DrawTexture(new Rect(armorBar.x, armorBar.y, armorBar.width * armorRatio, armorBar.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(mobileArmorBar.x, mobileArmorBar.y, mobileArmorBar.width * mobileArmorRatio, mobileArmorBar.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
             return;
         }
