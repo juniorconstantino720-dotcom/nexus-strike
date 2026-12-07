@@ -12,7 +12,12 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     private GameObject backdrop;
     private GameObject pedestal;
     private GameObject pedestalAccent;
+    private GameObject pedestalWarmAccent;
     private GameObject floorShadow;
+    private GameObject keyLight;
+    private GameObject rimLight;
+    private GameObject fillLight;
+    private Material pedestalWarmMaterial;
     private ParticleSystem ambientParticles;
     private Transform pivot;
     private Vector3 cameraBasePosition;
@@ -74,10 +79,11 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         // Render only the lobby backdrop and operator. The match arena is no
         // longer visible behind menus, settings, or the HUD editor.
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(0.045f, 0.105f, 0.18f, 1f);
+        camera.backgroundColor = new Color(0.018f, 0.075f, 0.095f, 1f);
         camera.cullingMask = 1 << LobbyLayer;
         CreateBackdrop(camera);
         CreatePedestal(camera);
+        CreateLobbyLighting(camera);
         CreateAmbientParticles(camera);
 
         if (prefab != null)
@@ -150,8 +156,8 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         backdropTexture.filterMode = FilterMode.Bilinear;
 
         Color[] pixels = new Color[texWidth * texHeight];
-        Color upper = new Color(0.105f, 0.22f, 0.36f, 1f);
-        Color lower = new Color(0.035f, 0.095f, 0.17f, 1f);
+        Color upper = new Color(0.035f, 0.13f, 0.16f, 1f);
+        Color lower = new Color(0.012f, 0.055f, 0.075f, 1f);
         Vector2 haloCenter = new Vector2(0.52f, 0.48f);
         for (int y = 0; y < texHeight; y++)
         {
@@ -162,11 +168,11 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
                 Color c = Color.Lerp(lower, upper, t);
 
                 float glow = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(nx, t), haloCenter) * 2.35f);
-                c += new Color(0.045f, 0.13f, 0.17f, 0f) * glow;
+                c += new Color(0.025f, 0.11f, 0.13f, 0f) * glow;
 
                 float haloRadius = Vector2.Distance(new Vector2(nx, t), haloCenter);
                 float haloRing = Mathf.Exp(-Mathf.Pow((haloRadius - 0.27f) * 13f, 2f));
-                c += new Color(0.035f, 0.18f, 0.19f, 0f) * haloRing;
+                c += new Color(0.025f, 0.15f, 0.17f, 0f) * haloRing;
 
                 float diagonalA = nx + t * 0.42f;
                 float diagonalB = nx + t * 0.42f;
@@ -262,6 +268,15 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         MeshRenderer ringRenderer = pedestalAccent.AddComponent<MeshRenderer>();
         pedestalRingMesh = CreatePedestalRingMesh();
         ringFilter.sharedMesh = pedestalRingMesh;
+        pedestalWarmAccent = new GameObject("NEXUS_Lobby_Pedestal_Orange_Ring");
+        pedestalWarmAccent.layer = LobbyLayer;
+        pedestalWarmAccent.transform.SetParent(camera.transform, false);
+        pedestalWarmAccent.transform.localPosition = new Vector3(0f, -1.382f, 3.38f);
+        pedestalWarmAccent.transform.localRotation = Quaternion.identity;
+        pedestalWarmAccent.transform.localScale = Vector3.one * 0.82f;
+        MeshFilter warmFilter = pedestalWarmAccent.AddComponent<MeshFilter>();
+        MeshRenderer warmRenderer = pedestalWarmAccent.AddComponent<MeshRenderer>();
+        warmFilter.sharedMesh = pedestalRingMesh;
 
         floorShadow = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         floorShadow.name = "NEXUS_Lobby_Floor_Shadow";
@@ -297,6 +312,13 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
                 pedestalRingMaterial.SetColor("_EmissionColor", NexusVisualTheme.Cyan * 1.8f);
             }
             ringRenderer.sharedMaterial = pedestalRingMaterial;
+            pedestalWarmMaterial = new Material(lit);
+            pedestalWarmMaterial.name = "NEXUS_Lobby_Pedestal_Orange_Ring_Material";
+            Color warmColor = new Color(1f, 0.34f, 0.10f, 1f);
+            if (pedestalWarmMaterial.HasProperty("_BaseColor")) pedestalWarmMaterial.SetColor("_BaseColor", warmColor);
+            else if (pedestalWarmMaterial.HasProperty("_Color")) pedestalWarmMaterial.SetColor("_Color", warmColor);
+            if (pedestalWarmMaterial.HasProperty("_EmissionColor")) { pedestalWarmMaterial.EnableKeyword("_EMISSION"); pedestalWarmMaterial.SetColor("_EmissionColor", warmColor * 1.2f); }
+            warmRenderer.sharedMaterial = pedestalWarmMaterial;
 
             pedestalShadowMaterial = new Material(lit);
             pedestalShadowMaterial.name = "NEXUS_Lobby_Floor_Shadow_Material";
@@ -305,6 +327,18 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             else if (pedestalShadowMaterial.HasProperty("_Color")) pedestalShadowMaterial.SetColor("_Color", shadow);
             floorShadow.GetComponent<MeshRenderer>().sharedMaterial = pedestalShadowMaterial;
         }
+    }
+
+    private void CreateLobbyLighting(Camera camera)
+    {
+        keyLight = CreateLobbyLight(camera, "NEXUS_Lobby_Key_Light", new Color(.88f,.95f,1f), 1.25f, new Vector3(0f,1.5f,.8f), new Vector3(24f,0f,0f));
+        rimLight = CreateLobbyLight(camera, "NEXUS_Lobby_Cyan_Rim_Light", new Color(.12f,.82f,1f), 1.35f, new Vector3(0f,1.2f,5f), new Vector3(18f,180f,0f));
+        fillLight = CreateLobbyLight(camera, "NEXUS_Lobby_Fill_Light", new Color(1f,.62f,.40f), .28f, new Vector3(-1.8f,.4f,1.2f), new Vector3(8f,28f,0f));
+    }
+    private GameObject CreateLobbyLight(Camera camera,string objectName,Color color,float intensity,Vector3 localPosition,Vector3 localEuler)
+    {
+        GameObject go=new GameObject(objectName);go.layer=LobbyLayer;go.transform.SetParent(camera.transform,false);go.transform.localPosition=localPosition;go.transform.localRotation=Quaternion.Euler(localEuler);
+        Light light=go.AddComponent<Light>();light.type=LightType.Directional;light.color=color;light.intensity=intensity;light.shadows=LightShadows.None;light.cullingMask=1<<LobbyLayer;return go;
     }
 
     private static Mesh CreatePedestalRingMesh()
@@ -376,8 +410,11 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             Destroy(backdrop);
         if (pedestal != null)
             Destroy(pedestal);
-        if (pedestalAccent != null)
-            Destroy(pedestalAccent);
+        if (pedestalAccent != null) Destroy(pedestalAccent);
+        if (pedestalWarmAccent != null) Destroy(pedestalWarmAccent);
+        if (keyLight != null) Destroy(keyLight);
+        if (rimLight != null) Destroy(rimLight);
+        if (fillLight != null) Destroy(fillLight);
         if (floorShadow != null)
             Destroy(floorShadow);
         if (ambientParticles != null)
@@ -392,6 +429,8 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             Destroy(pedestalBaseMaterial);
         if (pedestalRingMaterial != null)
             Destroy(pedestalRingMaterial);
+        if (pedestalWarmMaterial != null)
+            Destroy(pedestalWarmMaterial);
         if (pedestalShadowMaterial != null)
             Destroy(pedestalShadowMaterial);
         if (particleMaterial != null)
@@ -402,6 +441,8 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         backdrop = null;
         pedestal = null;
         pedestalAccent = null;
+        pedestalWarmAccent = null;
+        keyLight = null; rimLight = null; fillLight = null;
         floorShadow = null;
         ambientParticles = null;
         backdropMaterial = null;
@@ -409,6 +450,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         pedestalRingMesh = null;
         pedestalBaseMaterial = null;
         pedestalRingMaterial = null;
+        pedestalWarmMaterial = null;
         pedestalShadowMaterial = null;
         particleMaterial = null;
 
@@ -423,19 +465,22 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     }
     private void PositionInFrontOf(Camera camera)
     {
-        if (pivot == null || camera == null)
-            return;
-
-        Vector3 target = camera.transform.position + camera.transform.forward * 3.25f +
-                         Vector3.down * 0.78f;
-        pivot.position = target;
-        pivot.rotation = Quaternion.Euler(0f, camera.transform.eulerAngles.y + 180f, 0f);
-        float scale = Mathf.Clamp(camera.fieldOfView / 55f * 1.48f, 1.35f, 1.78f);
-        pivot.localScale = Vector3.one * scale;
+        if(pivot==null||camera==null||model==null)return;
+        pivot.position=camera.transform.position+camera.transform.forward*3.25f+Vector3.down*.60f;
+        pivot.rotation=Quaternion.Euler(0f,camera.transform.eulerAngles.y+150f,0f);
+        Renderer[] renderers=model.GetComponentsInChildren<Renderer>();
+        if(renderers.Length==0){pivot.localScale=Vector3.one*1.45f;return;}
+        Bounds bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
+        float visibleHeight=2f*Mathf.Tan(camera.fieldOfView*.5f*Mathf.Deg2Rad)*3.25f;
+        float scale=Mathf.Clamp(visibleHeight*.60f/Mathf.Max(.1f,bounds.size.y),.8f,2.2f);
+        pivot.localScale=Vector3.one*scale;
+        bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
+        float pedestalTop=camera.transform.TransformPoint(new Vector3(0f,-1.425f,3.38f)).y;
+        pivot.position+=Vector3.up*(pedestalTop-bounds.min.y);
     }
 
 
-    private void Update()
+        private void Update()
     {
         if (!shown || !presentationActive || pivot == null)
             return;
@@ -489,7 +534,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         pivot.localScale = Vector3.one * Mathf.Clamp((lobbyCamera != null ? lobbyCamera.fieldOfView / 55f : 1f) * 1.48f, 1.35f, 1.78f) * breathing;
         pivot.localRotation = Quaternion.Euler(
             Mathf.Sin(phase * 0.42f) * 0.45f,
-            180f + Mathf.Sin(phase * 0.55f) * 5f + userYaw,
+            150f + Mathf.Sin(phase * 0.55f) * 3f + userYaw,
             Mathf.Sin(phase * 0.7f) * 0.6f);
     }
 
