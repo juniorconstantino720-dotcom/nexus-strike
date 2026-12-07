@@ -13,13 +13,16 @@ public static class NexusMobileControls
     // Live-adjustable HUD/button size. Persisted so the player sets it once.
     public static float ControlScale { get; private set; } = 1.28f;
     public static float HudScale { get; private set; } = 1f;
+    public static float ControlOpacity { get; private set; } = 0.34f;
     private const string ControlScaleKey = "NEXUS_CONTROL_SCALE";
     private const string HudScaleKey = "NEXUS_HUD_SCALE";
+    private const string ControlOpacityKey = "NEXUS_CONTROL_OPACITY";
 
     static NexusMobileControls()
     {
         ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 1.28f), 1.15f, 1.65f);
         HudScale = Mathf.Clamp(PlayerPrefs.GetFloat(HudScaleKey, 1f), 0.75f, 1.35f);
+        ControlOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(ControlOpacityKey, 0.34f), 0.16f, 0.62f);
     }
 
     public static void AdjustControlScale(float delta)
@@ -33,6 +36,13 @@ public static class NexusMobileControls
     {
         HudScale = Mathf.Clamp(HudScale + delta, 0.75f, 1.35f);
         PlayerPrefs.SetFloat(HudScaleKey, HudScale);
+        PlayerPrefs.Save();
+    }
+
+    public static void AdjustControlOpacity(float delta)
+    {
+        ControlOpacity = Mathf.Clamp(ControlOpacity + delta, 0.16f, 0.62f);
+        PlayerPrefs.SetFloat(ControlOpacityKey, ControlOpacity);
         PlayerPrefs.Save();
     }
 
@@ -249,10 +259,10 @@ public static class NexusMobileControls
     {
         // Controls stay readable while allowing the combat scene to remain visible underneath.
         Color disc = primary
-            ? new Color(1f, 0.82f, 0.08f, pressed ? 0.66f : 0.20f)
-            : new Color(0.03f, 0.05f, 0.06f, pressed ? 0.56f : 0.22f);
+            ? new Color(1f, 0.82f, 0.08f, pressed ? Mathf.Clamp(ControlOpacity * 2.1f, 0.48f, 0.90f) : ControlOpacity * 0.48f)
+            : new Color(0.03f, 0.05f, 0.06f, pressed ? Mathf.Clamp(ControlOpacity * 1.8f, 0.42f, 0.82f) : ControlOpacity * 0.62f);
         DrawDisc(center, diameter * 1.12f,
-            new Color(1f, 0.82f, 0.08f, pressed ? 0.78f : 0.30f));
+            new Color(1f, 0.82f, 0.08f, pressed ? 0.88f : ControlOpacity * 0.90f));
         DrawDisc(center, diameter, disc);
 
         GUIStyle symbolStyle = SymbolStyle();
@@ -283,7 +293,7 @@ public static class NexusMobileControls
         GUIStyle minus = SymbolStyle();
         minus.fontSize = 18;
         GUIStyle caption = CaptionStyle();
-        caption.fontSize = 12;
+        caption.fontSize = 11;
         caption.alignment = TextAnchor.MiddleCenter;
 
         float step = Mathf.Clamp(area.height, 28f, 44f);
@@ -292,7 +302,7 @@ public static class NexusMobileControls
         if (GUI.Button(new Rect(area.x, area.y, step, step), "-", minus))
             AdjustControlScale(-0.05f);
         GUI.Label(new Rect(area.x + step, area.y, third - step * 2f, step),
-            "BOTAO " + Mathf.RoundToInt(ControlScale * 100f) + "%", caption);
+            "BOTOES " + Mathf.RoundToInt(ControlScale * 100f) + "%", caption);
         if (GUI.Button(new Rect(area.x + third - step, area.y, step, step), "+", minus))
             AdjustControlScale(0.05f);
 
@@ -303,6 +313,14 @@ public static class NexusMobileControls
             "HUD " + Mathf.RoundToInt(HudScale * 100f) + "%", caption);
         if (GUI.Button(new Rect(x2 + third - step, area.y, step, step), "+", minus))
             AdjustHudScale(0.05f);
+
+        float x3 = area.x + third * 2f;
+        if (GUI.Button(new Rect(x3, area.y, step, step), "-", minus))
+            AdjustControlOpacity(-0.04f);
+        GUI.Label(new Rect(x3 + step, area.y, third - step * 2f, step),
+            "OPACIDADE " + Mathf.RoundToInt(ControlOpacity * 100f) + "%", caption);
+        if (GUI.Button(new Rect(x3 + third - step, area.y, step, step), "+", minus))
+            AdjustControlOpacity(0.04f);
     }
 
     public static void DrawControls()
@@ -336,9 +354,9 @@ public static class NexusMobileControls
             }
         }
 
-        DrawDisc(stickCenter, stickDiameter * 1.08f, new Color(1f, 0.82f, 0.08f, 0.12f));
-        DrawDisc(stickCenter, stickDiameter, new Color(0.02f, 0.035f, 0.05f, 0.46f));
-        DrawDisc(stickKnob, stickDiameter * 0.38f, new Color(1f, 0.82f, 0.08f, 0.70f));
+        DrawDisc(stickCenter, stickDiameter * 1.08f, new Color(1f, 0.82f, 0.08f, ControlOpacity * 0.36f));
+        DrawDisc(stickCenter, stickDiameter, new Color(0.02f, 0.035f, 0.05f, ControlOpacity * 1.35f));
+        DrawDisc(stickKnob, stickDiameter * 0.38f, new Color(1f, 0.82f, 0.08f, Mathf.Clamp(ControlOpacity * 1.75f, 0.35f, 0.82f)));
 
         DrawLayoutAction("grenade", ThrowGrenadeZone, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
         DrawLayoutAction("jump", JumpZone, "↑", "PULAR", false, JumpPressed(screen));
@@ -346,7 +364,7 @@ public static class NexusMobileControls
 
         Rect fire = LayoutZone("fire", FireZone);
         DrawDisc(fire.center, LayoutDiameter("fire", FireZone) * 1.16f,
-            new Color(1f, 0.82f, 0.08f, 0.38f));
+            new Color(1f, 0.82f, 0.08f, ControlOpacity * 1.12f));
         DrawAction(fire.center, LayoutDiameter("fire", FireZone), "●", "ATIRAR", true, FireHeld(screen));
 
         DrawLayoutAction("aim", AimZone, "◎", "MIRAR", false, AimHeld(screen));
