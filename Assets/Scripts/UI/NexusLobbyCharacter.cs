@@ -477,7 +477,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         operatorBaseScale=scale;
         pivot.localScale=Vector3.one*scale;
         bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
-        float pedestalTop=camera.transform.TransformPoint(new Vector3(0f,-1.425f,3.38f)).y;
+        float pedestalTop=camera.transform.TransformPoint(new Vector3(0f,-1.38f,3.38f)).y;
         pivot.position+=Vector3.up*(pedestalTop-bounds.min.y);
     }
 
