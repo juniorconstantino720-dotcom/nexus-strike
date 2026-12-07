@@ -247,10 +247,12 @@ public static class NexusMobileControls
 
     private static void DrawAction(Vector2 center, float diameter, string symbol, string caption, bool primary, bool pressed = false)
     {
+        // Controls stay readable while allowing the combat scene to remain visible underneath.
         Color disc = primary
-            ? new Color(1f, 0.82f, 0.08f, pressed ? 0.72f : 0.34f)
-            : new Color(0.03f, 0.05f, 0.06f, pressed ? 0.66f : 0.38f);
-        DrawDisc(center, diameter * 1.12f, new Color(1f, 0.82f, 0.08f, pressed ? 0.95f : 0.58f));
+            ? new Color(1f, 0.82f, 0.08f, pressed ? 0.66f : 0.20f)
+            : new Color(0.03f, 0.05f, 0.06f, pressed ? 0.56f : 0.22f);
+        DrawDisc(center, diameter * 1.12f,
+            new Color(1f, 0.82f, 0.08f, pressed ? 0.78f : 0.30f));
         DrawDisc(center, diameter, disc);
 
         GUIStyle symbolStyle = SymbolStyle();
@@ -334,9 +336,9 @@ public static class NexusMobileControls
             }
         }
 
-        DrawDisc(stickCenter, stickDiameter * 1.08f, new Color(1f, 0.82f, 0.08f, 0.22f));
-        DrawDisc(stickCenter, stickDiameter, new Color(0.02f, 0.035f, 0.05f, 0.72f));
-        DrawDisc(stickKnob, stickDiameter * 0.38f, new Color(1f, 0.82f, 0.08f, 0.86f));
+        DrawDisc(stickCenter, stickDiameter * 1.08f, new Color(1f, 0.82f, 0.08f, 0.12f));
+        DrawDisc(stickCenter, stickDiameter, new Color(0.02f, 0.035f, 0.05f, 0.46f));
+        DrawDisc(stickKnob, stickDiameter * 0.38f, new Color(1f, 0.82f, 0.08f, 0.70f));
 
         DrawLayoutAction("grenade", ThrowGrenadeZone, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
         DrawLayoutAction("jump", JumpZone, "↑", "PULAR", false, JumpPressed(screen));
@@ -344,7 +346,7 @@ public static class NexusMobileControls
 
         Rect fire = LayoutZone("fire", FireZone);
         DrawDisc(fire.center, LayoutDiameter("fire", FireZone) * 1.16f,
-            new Color(1f, 0.82f, 0.08f, 0.76f));
+            new Color(1f, 0.82f, 0.08f, 0.38f));
         DrawAction(fire.center, LayoutDiameter("fire", FireZone), "●", "ATIRAR", true, FireHeld(screen));
 
         DrawLayoutAction("aim", AimZone, "◎", "MIRAR", false, AimHeld(screen));
