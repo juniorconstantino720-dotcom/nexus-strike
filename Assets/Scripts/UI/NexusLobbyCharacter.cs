@@ -37,6 +37,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     private bool shown;
     private bool presentationActive = true;
     private float phase;
+    private float operatorBaseScale = 1.45f;
     private float userYaw;
     private bool touchDragging;
     private Vector2 lastTouchPosition;
@@ -473,6 +474,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         Bounds bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
         float visibleHeight=2f*Mathf.Tan(camera.fieldOfView*.5f*Mathf.Deg2Rad)*3.25f;
         float scale=Mathf.Clamp(visibleHeight*.60f/Mathf.Max(.1f,bounds.size.y),.8f,2.2f);
+        operatorBaseScale=scale;
         pivot.localScale=Vector3.one*scale;
         bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
         float pedestalTop=camera.transform.TransformPoint(new Vector3(0f,-1.425f,3.38f)).y;
@@ -531,7 +533,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         }
 #endif
         float breathing = 1f + Mathf.Sin(phase * 1.35f) * 0.006f;
-        pivot.localScale = Vector3.one * Mathf.Clamp((lobbyCamera != null ? lobbyCamera.fieldOfView / 55f : 1f) * 1.48f, 1.35f, 1.78f) * breathing;
+        pivot.localScale = Vector3.one * operatorBaseScale * breathing;
         pivot.localRotation = Quaternion.Euler(
             Mathf.Sin(phase * 0.42f) * 0.45f,
             150f + Mathf.Sin(phase * 0.55f) * 3f + userYaw,
