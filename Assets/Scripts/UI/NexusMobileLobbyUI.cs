@@ -28,7 +28,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private int mode = 0; // 0 = DM, 1 = Squad, 2 = Online
     private string notice = "";
 
-    private static readonly string[] ModeNames = { "TEAM DEATHMATCH", "COUNTER SQUAD", "ONLINE" };
+    private static readonly string[] ModeNames = { "TEAM DM", "COUNTER SQUAD", "ONLINE" };
     private static readonly string[] ModeDesc =
     {
         "Combate por equipes contra operadores controlados pela IA",
@@ -113,7 +113,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float w = safe.width;
         float h = safe.height;
         bool portrait = h > w;
-        float uiScale = Mathf.Clamp(Screen.dpi > 0f ? Screen.dpi / 160f : (Application.isMobilePlatform ? 1.5f : 1f), 1f, 2f);
+        float uiScale = Mathf.Clamp(Screen.dpi > 0f ? Screen.dpi / 160f : (Application.isMobilePlatform ? 2.5f : 1f), 1f, 3f);
         float topH = Mathf.Clamp(h * 0.16f, 58f * uiScale, 72f * uiScale);
         float bottomH = 44f * uiScale;
         string playerName = account != null ? account.Username : "OPERADOR";
@@ -345,14 +345,14 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     }
     private void DrawHeader(float width,float height,string playerName)
     {
-        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?1.5f:1f),1f,2f);
+        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
         Color previous=GUI.color;GUI.color=new Color(.008f,.045f,.058f,.72f);GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);GUI.color=previous;
         Rect profile=new Rect(8*z,5*z,Mathf.Min(260*z,width*.38f),height-10*z);NexusVisualTheme.DrawAngularPanel(profile,new Color(.012f,.055f,.068f,.88f),new Color(.12f,.62f,.68f,.66f),9*z);
         Rect avatar=new Rect(profile.x+6*z,profile.y+4*z,42*z,42*z);if(avatarFrameTexture==null)avatarFrameTexture=CreateAvatarFrame();GUI.DrawTexture(avatar,avatarFrameTexture);GUI.Label(avatar,playerName.Substring(0,1).ToUpperInvariant(),NexusVisualTheme.Label(Mathf.RoundToInt(18*z),Color.white,TextAnchor.MiddleCenter));
         float tx=avatar.xMax+7*z,tw=Mathf.Max(50*z,profile.xMax-tx-6*z);
         GUI.Label(new Rect(tx,profile.y+1*z,tw,17*z),playerName.ToUpperInvariant(),FitLabel(playerName.ToUpperInvariant(),tw,Mathf.RoundToInt(14*z),11,NexusVisualTheme.Text,TextAnchor.MiddleLeft));
         GUI.Label(new Rect(tx,profile.y+17*z,tw,13*z),"NÍVEL "+NexusAccountProgression.Level+" / "+NexusAccountProgression.RankName,NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleLeft,false));
-        GUI.Label(new Rect(tx,profile.y+29*z,tw,11*z),NexusAccountProgression.XPIntoLevel+" / "+NexusAccountProgression.XPForNextLevel+" XP",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft,false));
+        GUI.Label(new Rect(tx,profile.y+29*z,tw,11*z),"XP "+Mathf.RoundToInt(Mathf.Clamp01(NexusAccountProgression.LevelProgress)*100f)+"%",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft,false));
         Rect xp=new Rect(tx,profile.yMax-5*z,tw,3*z);GUI.color=new Color(.20f,.30f,.32f,1);GUI.DrawTexture(xp,Texture2D.whiteTexture);GUI.color=NexusVisualTheme.Cyan;GUI.DrawTexture(new Rect(xp.x,xp.y,xp.width*Mathf.Clamp01(NexusAccountProgression.LevelProgress),xp.height),Texture2D.whiteTexture);GUI.color=previous;
         if(GUI.Button(profile,GUIContent.none,GUIStyle.none)){tab=Tab.Profile;if(Application.isMobilePlatform)Handheld.Vibrate();}
         float size=48*z,gap=6*z,right=width-8*z;Rect settings=new Rect(right-size,6*z,size,height-12*z),mail=new Rect(settings.x-size-gap,settings.y,size,settings.height);
@@ -377,7 +377,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     }
     private void DrawTeamColumn(float width,float top,float height,float bottomBarHeight)
     {
-        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?1.5f:1f),1f,2f);
+        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
         string[] labels={"ARMAS","PERSONAGENS","EVENTOS","LOJA","PASSE"};Tab[] tabs={Tab.Weapons,Tab.Characters,Tab.Events,Tab.Store,Tab.Pass};
         float bw=80*z,bh=48*z,gap=Mathf.Max(1*z,Mathf.Min(4*z,(height-top-bottomBarHeight-10*z-bh*5)/4f)),x=8*z,y=top+4*z;
         for(int i=0;i<5;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-11*z,r.y+2*z,22*z,22*z),i,selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-19*z,r.width-4*z,16*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),10,selected?Color.white:NexusVisualTheme.Muted,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];if(Application.isMobilePlatform)Handheld.Vibrate();}}
@@ -385,7 +385,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
     private void DrawBottomStatus(float width,float height,float barHeight)
     {
-        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?1.5f:1f),1f,2f);Color old=GUI.color;GUI.color=new Color(.008f,.035f,.048f,.64f);GUI.DrawTexture(new Rect(0,height-barHeight,width,barHeight),Texture2D.whiteTexture);GUI.color=old;
+        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);Color old=GUI.color;GUI.color=new Color(.008f,.035f,.048f,.64f);GUI.DrawTexture(new Rect(0,height-barHeight,width,barHeight),Texture2D.whiteTexture);GUI.color=old;
         Rect invite=new Rect(96*z,height-barHeight+3*z,Mathf.Min(190*z,width*.36f),barHeight-6*z);DrawNavIcon(new Rect(invite.x+5*z,invite.y+3*z,25*z,25*z),1,NexusVisualTheme.Cyan);GUI.Label(new Rect(invite.x+34*z,invite.y,invite.width-38*z,invite.height),"CONVITE DE EQUIPE",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft));if(GUI.Button(invite,GUIContent.none,GUIStyle.none)){notice="Convites de equipe / EM BREVE";if(Application.isMobilePlatform)Handheld.Vibrate();}
         bool online=Application.internetReachability!=NetworkReachability.NotReachable;Rect dot=new Rect(width-104*z,height-barHeight+17*z,9*z,9*z);GUI.color=online?new Color(.20f,.82f,.34f,1f):NexusVisualTheme.Red;GUI.DrawTexture(dot,Texture2D.whiteTexture);GUI.color=old;GUI.Label(new Rect(dot.x+14*z,height-barHeight+5*z,85*z,32*z),online?"ONLINE":"OFFLINE",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),online?new Color(.48f,.94f,.55f,1f):new Color(1f,.48f,.45f,1f),TextAnchor.MiddleLeft));
     }
@@ -403,9 +403,10 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     }
     private void DrawPlay(float top,float bottom,float width)
     {
-        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?1.5f:1f),1f,2f);float rightWidth=Mathf.Clamp(width*.30f,180*z,250*z),rightX=width-rightWidth-8*z;float cardH=58*z,playH=60*z,gap=6*z,blockY=Mathf.Max(top+6*z,bottom-cardH-playH-gap-4*z);
+        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);float rightWidth=Mathf.Clamp(width*.30f,180*z,250*z),rightX=width-rightWidth-8*z;float cardH=58*z,playH=60*z,gap=6*z,blockY=Mathf.Max(top+6*z,bottom-cardH-playH-gap-4*z);
         Rect modeCard=new Rect(rightX,blockY,rightWidth,cardH);NexusVisualTheme.DrawAngularPanel(modeCard,new Color(.008f,.035f,.05f,.94f),new Color(.16f,.68f,.75f,.88f),9*z);
-        float arrowW=34*z;DrawNavIcon(new Rect(modeCard.x+7*z,modeCard.center.y-9*z,18*z,18*z),3,NexusVisualTheme.Cyan);DrawNavIcon(new Rect(modeCard.xMax-25*z,modeCard.center.y-9*z,18*z,18*z),4,NexusVisualTheme.Cyan);
+        float arrowW=34*z;DrawVectorLine(new Vector2(modeCard.x+24*z,modeCard.center.y-7*z),new Vector2(modeCard.x+14*z,modeCard.center.y),2.2f*z,NexusVisualTheme.Cyan);DrawVectorLine(new Vector2(modeCard.x+14*z,modeCard.center.y),new Vector2(modeCard.x+24*z,modeCard.center.y+7*z),2.2f*z,NexusVisualTheme.Cyan);
+        DrawVectorLine(new Vector2(modeCard.xMax-24*z,modeCard.center.y-7*z),new Vector2(modeCard.xMax-14*z,modeCard.center.y),2.2f*z,NexusVisualTheme.Cyan);DrawVectorLine(new Vector2(modeCard.xMax-14*z,modeCard.center.y),new Vector2(modeCard.xMax-24*z,modeCard.center.y+7*z),2.2f*z,NexusVisualTheme.Cyan);
         GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+5*z,modeCard.width-arrowW*2,23*z),ModeNames[mode],FitLabel(ModeNames[mode],modeCard.width-arrowW*2-4*z,Mathf.RoundToInt(15*z),14,NexusVisualTheme.Text,TextAnchor.MiddleCenter));GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+29*z,modeCard.width-arrowW*2,17*z),mode==0?"CONTRA BOTS":mode==1?"SQUAD / CONTRA IA":"ONLINE / EM BREVE",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter,false));
         Rect prev=new Rect(modeCard.x,modeCard.y,arrowW,modeCard.height),next=new Rect(modeCard.xMax-arrowW,modeCard.y,arrowW,modeCard.height);if(GUI.Button(prev,GUIContent.none,GUIStyle.none))mode=(mode+ModeNames.Length-1)%ModeNames.Length;if(GUI.Button(next,GUIContent.none,GUIStyle.none))mode=(mode+1)%ModeNames.Length;if(GUI.Button(new Rect(modeCard.x+arrowW,modeCard.y,modeCard.width-arrowW*2,modeCard.height),GUIContent.none,GUIStyle.none))modeSelectionOpen=!modeSelectionOpen;
         Rect play=new Rect(rightX,modeCard.yMax+gap,rightWidth,playH);NexusVisualTheme.DrawAngularPanel(play,new Color(.96f,.31f,.045f,1f),new Color(1f,.64f,.25f,1f),11*z);GUI.color=Color.white;GUI.DrawTexture(play,NexusVisualTheme.OrangeGradient);GUI.color=Color.white;
@@ -466,7 +467,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void DrawBattlePass(float top, float bottom, float width)
     {
         DrawBigCard(new Rect(16f, top + 8f, Mathf.Min(width - 32f, 620f), bottom * 0.48f),
-            "★", "PASSE DE BATALHA",
+            "★", "PASSE",
             "Acompanhe sua progressão, níveis e recompensas da temporada.", "");
         DrawBigCard(new Rect(16f, top + bottom * 0.52f, Mathf.Min(width - 32f, 620f), bottom * 0.30f),
             "LV", "NÍVEL " + NexusAccountProgression.Level,
