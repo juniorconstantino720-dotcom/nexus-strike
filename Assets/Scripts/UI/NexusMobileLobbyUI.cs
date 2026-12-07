@@ -293,57 +293,33 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         }
     }
 
-    private static void DrawHeaderVectorIcon(Rect rect, bool settings)
+    private static void DrawHeaderVectorIcon(Rect rect,bool settings)
     {
-        Vector2 c = rect.center + new Vector2(0f, -2f);
-        Color color = NexusVisualTheme.Text;
-        float unit = 15f;
-        float t = 2.2f;
-        if (!settings) // envelope
+        Vector2 c=rect.center;Color color=NexusVisualTheme.Text;float unit=Mathf.Min(rect.width,rect.height)*.38f;float t=Mathf.Max(2f,unit*.14f);
+        if(!settings)
         {
-            Rect frame = new Rect(c.x - 13f, c.y - 9f, 26f, 18f);
-            DrawVectorLine(new Vector2(frame.x, frame.y), new Vector2(frame.xMax, frame.y), t, color);
-            DrawVectorLine(new Vector2(frame.x, frame.y), new Vector2(frame.x, frame.yMax), t, color);
-            DrawVectorLine(new Vector2(frame.xMax, frame.y), new Vector2(frame.xMax, frame.yMax), t, color);
-            DrawVectorLine(new Vector2(frame.x, frame.yMax), new Vector2(frame.xMax, frame.yMax), t, color);
-            DrawVectorLine(new Vector2(frame.x, frame.y), c, t, color);
-            DrawVectorLine(new Vector2(frame.xMax, frame.y), c, t, color);
-        }
-        else // settings gear
-        {
-            for (int i = 0; i < 8; i++)
-            {
-                float angle = i * 45f * Mathf.Deg2Rad;
-                Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                DrawVectorLine(c + direction * 8f, c + direction * unit, 3f, color);
-            }
-            DrawIconCircle(new Rect(c.x - 8f, c.y - 8f, 16f, 16f), color);
-            Color old = GUI.color;
-            GUI.color = NexusVisualTheme.Panel;
-            if (iconCircleTexture == null) iconCircleTexture = CreateIconCircleTexture();
-            GUI.DrawTexture(new Rect(c.x - 3.5f, c.y - 3.5f, 7f, 7f), iconCircleTexture);
-            GUI.color = old;
-        }
-    }
-
-    private static void DrawCurrencyMark(Rect rect, bool gem)
-    {
-        Vector2 c = rect.center;
-        Color color = gem ? NexusVisualTheme.Cyan : NexusVisualTheme.DeepYellow;
-        if (!gem)
-        {
-            DrawIconCircle(new Rect(c.x - 8f, c.y - 8f, 16f, 16f), color);
-            DrawVectorLine(new Vector2(c.x, c.y - 5f), new Vector2(c.x, c.y + 5f), 1.8f, NexusVisualTheme.Ink);
+            Rect frame=new Rect(c.x-unit*.90f,c.y-unit*.58f,unit*1.80f,unit*1.16f);
+            DrawVectorLine(new Vector2(frame.x,frame.y),new Vector2(frame.xMax,frame.y),t,color);
+            DrawVectorLine(new Vector2(frame.x,frame.y),new Vector2(frame.x,frame.yMax),t,color);
+            DrawVectorLine(new Vector2(frame.xMax,frame.y),new Vector2(frame.xMax,frame.yMax),t,color);
+            DrawVectorLine(new Vector2(frame.x,frame.yMax),new Vector2(frame.xMax,frame.yMax),t,color);
+            DrawVectorLine(new Vector2(frame.x,frame.y),c,t,color);DrawVectorLine(new Vector2(frame.xMax,frame.y),c,t,color);
         }
         else
         {
-            DrawVectorLine(new Vector2(c.x, c.y - 9f), new Vector2(c.x + 7f, c.y), 2f, color);
-            DrawVectorLine(new Vector2(c.x + 7f, c.y), new Vector2(c.x, c.y + 9f), 2f, color);
-            DrawVectorLine(new Vector2(c.x, c.y + 9f), new Vector2(c.x - 7f, c.y), 2f, color);
-            DrawVectorLine(new Vector2(c.x - 7f, c.y), new Vector2(c.x, c.y - 9f), 2f, color);
+            for(int i=0;i<8;i++){float angle=i*45f*Mathf.Deg2Rad;Vector2 d=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));DrawVectorLine(c+d*unit*.53f,c+d*unit,t,color);}
+            DrawIconCircle(new Rect(c.x-unit*.53f,c.y-unit*.53f,unit*1.06f,unit*1.06f),color);
+            Color old=GUI.color;GUI.color=NexusVisualTheme.Panel;if(iconCircleTexture==null)iconCircleTexture=CreateIconCircleTexture();GUI.DrawTexture(new Rect(c.x-unit*.23f,c.y-unit*.23f,unit*.46f,unit*.46f),iconCircleTexture);GUI.color=old;
         }
     }
-    private void DrawHeader(float width,float height,string playerName)
+
+        private static void DrawCurrencyMark(Rect rect,bool gem)
+    {
+        Vector2 c=rect.center;float u=Mathf.Min(rect.width,rect.height)*.48f;float t=Mathf.Max(1.5f,u*.13f);Color color=gem?NexusVisualTheme.Cyan:NexusVisualTheme.DeepYellow;
+        if(!gem){DrawIconCircle(new Rect(c.x-u,c.y-u,u*2f,u*2f),color);DrawVectorLine(new Vector2(c.x,c.y-u*.6f),new Vector2(c.x,c.y+u*.6f),t,NexusVisualTheme.Ink);}
+        else{DrawVectorLine(new Vector2(c.x,c.y-u),new Vector2(c.x+u*.78f,c.y),t,color);DrawVectorLine(new Vector2(c.x+u*.78f,c.y),new Vector2(c.x,c.y+u),t,color);DrawVectorLine(new Vector2(c.x,c.y+u),new Vector2(c.x-u*.78f,c.y),t,color);DrawVectorLine(new Vector2(c.x-u*.78f,c.y),new Vector2(c.x,c.y-u),t,color);}
+    }
+        private void DrawHeader(float width,float height,string playerName)
     {
         float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
         Color previous=GUI.color;GUI.color=new Color(.008f,.045f,.058f,.72f);GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);GUI.color=previous;
@@ -352,7 +328,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float tx=avatar.xMax+7*z,tw=Mathf.Max(50*z,profile.xMax-tx-6*z);
         GUI.Label(new Rect(tx,profile.y+1*z,tw,17*z),playerName.ToUpperInvariant(),FitLabel(playerName.ToUpperInvariant(),tw,Mathf.RoundToInt(14*z),11,NexusVisualTheme.Text,TextAnchor.MiddleLeft));
         GUI.Label(new Rect(tx,profile.y+17*z,tw,13*z),"NÍVEL "+NexusAccountProgression.Level+" / "+NexusAccountProgression.RankName,NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleLeft,false));
-        GUI.Label(new Rect(tx,profile.y+29*z,tw,11*z),"XP "+Mathf.RoundToInt(Mathf.Clamp01(NexusAccountProgression.LevelProgress)*100f)+"%",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft,false));
+        GUI.Label(new Rect(tx,profile.y+29*z,tw,11*z),NexusAccountProgression.XPIntoLevel+" / "+NexusAccountProgression.XPForNextLevel+" XP",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft,false));
         Rect xp=new Rect(tx,profile.yMax-5*z,tw,3*z);GUI.color=new Color(.20f,.30f,.32f,1);GUI.DrawTexture(xp,Texture2D.whiteTexture);GUI.color=NexusVisualTheme.Cyan;GUI.DrawTexture(new Rect(xp.x,xp.y,xp.width*Mathf.Clamp01(NexusAccountProgression.LevelProgress),xp.height),Texture2D.whiteTexture);GUI.color=previous;
         if(GUI.Button(profile,GUIContent.none,GUIStyle.none)){tab=Tab.Profile;if(Application.isMobilePlatform)Handheld.Vibrate();}
         float size=48*z,gap=6*z,right=width-8*z;Rect settings=new Rect(right-size,6*z,size,height-12*z),mail=new Rect(settings.x-size-gap,settings.y,size,settings.height);
@@ -361,21 +337,16 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         NexusVisualTheme.DrawAngularPanel(gems,new Color(.015f,.06f,.075f,.78f),new Color(.12f,.48f,.65f,.55f),7*z);DrawCurrencyMark(new Rect(gems.x+3*z,gems.center.y-8*z,16*z,16*z),true);GUI.Label(new Rect(gems.x+19*z,gems.y,gems.width-20*z,gems.height),"GEMAS +",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Cyan,TextAnchor.MiddleCenter));if(GUI.Button(gems,GUIContent.none,GUIStyle.none))tab=Tab.Store;}
         DrawHeaderButton(mail,"MAIL","CORREIO",()=>notice="CORREIO / Nenhuma mensagem nova.");DrawHeaderButton(settings,"SETTINGS","CONFIG",()=>tab=Tab.Settings);
     }
-        private void DrawHeaderButton(Rect rect, string icon, string label, System.Action action)
+        private void DrawHeaderButton(Rect rect,string icon,string label,System.Action action)
     {
-        NexusVisualTheme.DrawAngularPanel(rect, new Color(0.018f, 0.043f, 0.058f, 0.96f),
-            new Color(0.38f, 0.48f, 0.52f, 0.75f), 8f);
-        DrawHeaderVectorIcon(new Rect(rect.x + 6f, rect.y + 2f, rect.width - 12f, 34f),
-            label == "CONFIG");
-        GUI.Label(new Rect(rect.x + 1f, rect.yMax - 17f, rect.width - 2f, 13f), label,
-            NexusVisualTheme.Label(11, NexusVisualTheme.Muted, TextAnchor.MiddleCenter));
-        if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
-        {
-            action();
-            if (Application.isMobilePlatform) Handheld.Vibrate();
-        }
+        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
+        NexusVisualTheme.DrawAngularPanel(rect,new Color(.018f,.043f,.058f,.88f),new Color(.38f,.58f,.62f,.65f),8*z);
+        DrawHeaderVectorIcon(new Rect(rect.x+6*z,rect.y+2*z,rect.width-12*z,rect.height-17*z),label=="CONFIG");
+        GUI.Label(new Rect(rect.x+1*z,rect.yMax-17*z,rect.width-2*z,13*z),label,NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter));
+        if(label=="CORREIO" && mailHasNew){GUI.color=NexusVisualTheme.Red;GUI.DrawTexture(new Rect(rect.xMax-9*z,rect.y+2*z,7*z,7*z),Texture2D.whiteTexture);GUI.color=Color.white;}
+        if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){action();if(Application.isMobilePlatform)Handheld.Vibrate();}
     }
-    private void DrawTeamColumn(float width,float top,float height,float bottomBarHeight)
+        private void DrawTeamColumn(float width,float top,float height,float bottomBarHeight)
     {
         float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
         string[] labels={"ARMAS","PERSONAGENS","EVENTOS","LOJA","PASSE"};Tab[] tabs={Tab.Weapons,Tab.Characters,Tab.Events,Tab.Store,Tab.Pass};
@@ -468,7 +439,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void DrawBattlePass(float top, float bottom, float width)
     {
         DrawBigCard(new Rect(16f, top + 8f, Mathf.Min(width - 32f, 620f), bottom * 0.48f),
-            "★", "PASSE",
+            "P", "PASSE",
             "Acompanhe sua progressão, níveis e recompensas da temporada.", "");
         DrawBigCard(new Rect(16f, top + bottom * 0.52f, Mathf.Min(width - 32f, 620f), bottom * 0.30f),
             "LV", "NÍVEL " + NexusAccountProgression.Level,
@@ -544,7 +515,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             "LOJA DE OPERAÇÃO",
             "Skins de armas, uniformes e itens cosméticos. Loja em atualização futura.", "");
         DrawBigCard(new Rect(x, top + Mathf.Min(bottom * 0.52f, 170f), cardW, Mathf.Min(bottom * 0.28f, 96f)),
-            "◆", "CRÉDITOS",
+            "C", "CRÉDITOS",
             "Seus créditos ficam disponíveis aqui quando a loja for ativada.", "");
     }
 
@@ -618,7 +589,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             editingHud = false;
 
         GUI.Label(new Rect(x + 14f, headerY + 32f, contentW - 28f, 22f),
-            "TOQUE EM UM ITEM PARA SELECIONAR  •  ARRASTE PARA MOVER  •  USE O CANTO PARA REDIMENSIONAR",
+            "TOQUE EM UM ITEM PARA SELECIONAR  /  ARRASTE PARA MOVER  •  USE O CANTO PARA REDIMENSIONAR",
             tiny);
 
         float actionHeight = compact ? 42f : 50f;
