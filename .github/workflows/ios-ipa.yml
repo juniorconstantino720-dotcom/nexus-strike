@@ -22,8 +22,29 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        timeout-minutes: 15
         with:
-          lfs: true
+          fetch-depth: 1
+          lfs: false
+
+      - name: Baixar assets Git LFS com tentativas
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          git lfs version
+          git lfs install --local
+          for attempt in 1 2 3; do
+            echo "Git LFS download attempt $attempt/3"
+            if git lfs pull; then
+              echo "Git LFS assets downloaded successfully."
+              exit 0
+            fi
+            echo "::warning::Git LFS download failed on attempt $attempt."
+            git lfs logs last || true
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          echo "::error::Git LFS failed after 3 attempts."
+          exit 1
 
       - name: Cache Library do Unity
         uses: actions/cache@v5
