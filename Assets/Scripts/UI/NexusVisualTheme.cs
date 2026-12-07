@@ -7,15 +7,15 @@ using UnityEngine;
 /// </summary>
 public static class NexusVisualTheme
 {
-    public static readonly Color Yellow = new Color(0.94f, 0.525f, 0.122f, 1f);
-    public static readonly Color DeepYellow = new Color(1f, 0.827f, 0.302f, 1f);
+    public static readonly Color Yellow = new Color(0.96f, 0.72f, 0.20f, 1f);
+    public static readonly Color DeepYellow = new Color(0.96f, 0.40f, 0.12f, 1f);
     public static readonly Color Red = new Color(1f, 0.302f, 0.302f, 1f);
-    public static readonly Color Ink = new Color(0.063f, 0.102f, 0.149f, 0.96f);
-    public static readonly Color Panel = new Color(0.063f, 0.102f, 0.149f, 0.94f);
-    public static readonly Color PanelLight = new Color(0.114f, 0.188f, 0.267f, 0.96f);
+    public static readonly Color Ink = new Color(0.008f, 0.028f, 0.038f, 0.96f);
+    public static readonly Color Panel = new Color(0.018f, 0.060f, 0.075f, 0.94f);
+    public static readonly Color PanelLight = new Color(0.035f, 0.095f, 0.112f, 0.96f);
     public static readonly Color Text = new Color(0.94f, 0.97f, 0.98f, 1f);
-    public static readonly Color Muted = new Color(0.61f, 0.72f, 0.78f, 1f);
-    public static readonly Color Cyan = new Color(0.208f, 0.878f, 0.816f, 1f);
+    public static readonly Color Muted = new Color(0.68f, 0.79f, 0.82f, 1f);
+    public static readonly Color Cyan = new Color(0.12f, 0.84f, 0.90f, 1f);
 
     private static Texture2D solid;
     private static Texture2D stripe;
@@ -96,8 +96,8 @@ public static class NexusVisualTheme
             if (gradient == null)
             {
                 gradient = Make(4, 64, (x, y) =>
-                    Color.Lerp(new Color(0.12f, 0.08f, 0.20f, 1f),
-                        new Color(1f, 0.52f, 0.18f, 1f), y / 63f));
+                    Color.Lerp(new Color(0.012f, 0.055f, 0.075f, 1f),
+                        new Color(0.035f, 0.13f, 0.16f, 1f), y / 63f));
             }
             return gradient;
         }
