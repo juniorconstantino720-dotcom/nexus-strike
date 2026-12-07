@@ -482,13 +482,11 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
         float iconSize = Mathf.Min(rect.height * 0.52f, 62f);
         Rect iconRect = new Rect(rect.x + 14f, rect.y + (rect.height - iconSize) * 0.5f, iconSize, iconSize);
-        Color old = GUI.color;
-        GUI.color = NexusVisualTheme.Yellow;
-        GUI.DrawTexture(iconRect, Texture2D.whiteTexture);
-        GUI.color = NexusVisualTheme.Ink;
-        GUI.Label(iconRect, heading.Contains("EVENT") ? "E" : heading.Contains("PASSE") ? "P" : "N", NexusVisualTheme.Label(Mathf.Clamp(Mathf.RoundToInt(iconSize * 0.45f), 16, 28),
-            NexusVisualTheme.Ink, TextAnchor.MiddleCenter));
-        GUI.color = old;
+        int iconKind = heading.Contains("EVENT") || heading.Contains("MISS") ? 2 :
+            heading.Contains("PASSE") || heading.Contains("RECOMP") ? 4 :
+            heading.Contains("LOJA") ? 3 :
+            heading.Contains("ARMA") || heading.Contains("AKM") || heading.Contains("PISTOLA") ? 0 : 1;
+        DrawNavIcon(iconRect, iconKind, NexusVisualTheme.Cyan);
 
         float textX = iconRect.xMax + 14f;
         float textW = rect.width - (textX - rect.x) - 14f;
