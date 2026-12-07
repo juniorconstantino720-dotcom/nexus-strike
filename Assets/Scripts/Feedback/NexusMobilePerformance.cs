@@ -31,11 +31,11 @@ public static class NexusMobilePerformance
         int memoryMb = SystemInfo.systemMemorySize;
         int cores = SystemInfo.processorCount;
 
-        float renderScale = 0.8f;
+        float renderScale = 0.84f;
         if (memoryMb > 0 && memoryMb < 3000)
-            renderScale = 0.7f;
+            renderScale = 0.74f;
         else if (cores > 0 && cores <= 4)
-            renderScale = 0.72f;
+            renderScale = 0.77f;
 
         if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp)
             urp.renderScale = Mathf.Clamp(renderScale, 0.6f, 1f);
