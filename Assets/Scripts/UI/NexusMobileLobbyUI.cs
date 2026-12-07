@@ -415,16 +415,17 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     }
         private void DrawModeSelection(Rect anchor, float width, float bottom)
     {
-        float panelWidth = Mathf.Min(300f, width - 24f);
-        float panelHeight = 156f;
-        Rect panel = new Rect(Mathf.Clamp(anchor.x - 4f, 8f, width - panelWidth - 8f),
-            Mathf.Max(8f, anchor.y - panelHeight - 6f), panelWidth, panelHeight);
+        float z = Mathf.Clamp(Screen.dpi > 0f ? Screen.dpi / 160f : (Application.isMobilePlatform ? 2.5f : 1f), 1f, 3f);
+        float panelWidth = Mathf.Min(300f * z, width - 24f * z);
+        float panelHeight = 156f * z;
+        Rect panel = new Rect(Mathf.Clamp(anchor.x - 4f * z, 8f * z, width - panelWidth - 8f * z),
+            Mathf.Max(8f * z, anchor.y - panelHeight - 6f * z), panelWidth, panelHeight);
         NexusVisualTheme.DrawAngularPanel(panel, new Color(0.008f, 0.022f, 0.035f, 0.99f),
             NexusVisualTheme.Cyan, 12f);
         string[] options = { "TEAM DEATHMATCH  /  DM", "COUNTER SQUAD  /  EM BREVE", "ONLINE  /  EM BREVE" };
         for (int i = 0; i < options.Length; i++)
         {
-            Rect option = new Rect(panel.x + 8f, panel.y + 6f + i * 49f, panel.width - 16f, 44f);
+            Rect option = new Rect(panel.x + 8f * z, panel.y + 6f * z + i * 49f * z, panel.width - 16f * z, 44f * z);
             bool locked = i > 0;
             NexusVisualTheme.DrawAngularPanel(option,
                 new Color(0.035f, 0.08f, 0.11f, locked ? 0.72f : 0.96f),
@@ -447,17 +448,17 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     {
         float cardWidth = Mathf.Min(width - 32f, 620f);
         DrawBigCard(new Rect(16f, top + 8f, cardWidth, bottom * 0.38f),
-            "◎", "MISSÕES DIÁRIAS",
+            "M", "MISSÕES DIÁRIAS",
             "Complete objetivos de combate para acompanhar sua progressão.", "");
         DrawBigCard(new Rect(16f, top + bottom * 0.42f, cardWidth, bottom * 0.34f),
-            "★", "RECOMPENSAS",
+            "R", "RECOMPENSAS",
             "As missões e recompensas serão exibidas aqui quando o sistema de tarefas estiver conectado.", "");
     }
 
     private void DrawEvents(float top, float bottom, float width)
     {
         DrawBigCard(new Rect(16f, top + 8f, Mathf.Min(width - 32f, 620f), bottom * 0.40f),
-            "✦", "EVENTOS DE OPERAÇÃO",
+            "E", "EVENTOS DE OPERAÇÃO",
             "Novas operações, desafios e recompensas serão exibidos aqui.", "");
         DrawBigCard(new Rect(16f, top + bottom * 0.44f, Mathf.Min(width - 32f, 620f), bottom * 0.36f),
             "!", "PRÓXIMO EVENTO",
