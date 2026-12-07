@@ -158,7 +158,6 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             editingHud = false;
             modeSelectionOpen = false;
             GUI.FocusControl(null);
-            return;
         }
 
         string pageTitle = tab == Tab.Weapons ? "ARSENAL" :
@@ -550,7 +549,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             editingHud = false;
 
         GUI.Label(new Rect(x + 14f, headerY + 32f, contentW - 28f, 22f),
-            "SELECIONE UM CONTROLE  •  ARRASTE PARA POSICIONAR  •  AJUSTE TAMANHO E OPACIDADE",
+            "SELECIONE UM CONTROLE  •  ARRASTE PARA POSICIONAR  •  USE A ALÇA PARA REDIMENSIONAR",
             tiny);
 
         float actionHeight = compact ? 42f : 50f;
