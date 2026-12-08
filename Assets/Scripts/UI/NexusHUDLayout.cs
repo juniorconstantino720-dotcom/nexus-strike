@@ -51,7 +51,7 @@ public static class NexusHUDLayout
         new Item("reload", "RECARREGAR", new Rect(0.32f, 0.58f, 0.12f, 0.12f)),
         new Item("crouch", "AGACHAR", new Rect(0.85f, 0.12f, 0.12f, 0.12f)),
         new Item("switch", "TROCAR ARMA", new Rect(0.85f, 0.39f, 0.12f, 0.12f)),
-        new Item("grenade", "GRANADA", new Rect(0.01f, 0.52f, 0.12f, 0.12f)),
+        new Item("grenade", "GRANADA", new Rect(0.34f, 0.68f, 0.10f, 0.10f)),
         new Item("grenadeType", "TIPO GRANADA", new Rect(0.475f, 0.245f, 0.11f, 0.11f)),
         new Item("slide", "DESLIZAR", new Rect(0.63f, 0.36f, 0.12f, 0.12f))
     };
