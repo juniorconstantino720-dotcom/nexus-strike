@@ -613,6 +613,29 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             }
             y += buttonHeight + (compact ? 3f : 12f);
 
+            if (!compact)
+            {
+                GUI.Label(new Rect(x + 14f, y, contentW - 28f, 20f), "SENSIBILIDADE ADS", cardBody);
+                y += 20f;
+                float adsSensitivity = NexusMobileControls.AimLookSensitivity;
+                adsSensitivity = GUI.HorizontalSlider(
+                    new Rect(x + 14f, y, contentW - 28f, 28f),
+                    adsSensitivity, 0.02f, 0.25f);
+                y += 28f;
+                GUI.Label(new Rect(x + 14f, y, contentW - 28f, 18f),
+                    "ADS  " + adsSensitivity.ToString("0.00"), subtitle);
+                y += 22f;
+                if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, 42f),
+                    "SALVAR SENSIBILIDADE ADS", navSelected))
+                {
+                    NexusMobileControls.SetAimLookSensitivity(adsSensitivity);
+                    PlayerPrefs.SetFloat("NEXUS_TOUCH_ADS_SENS", adsSensitivity);
+                    PlayerPrefs.Save();
+                    notice = "Sensibilidade ADS salva.";
+                }
+                y += 52f;
+            }
+
             NexusVisualTheme.DrawAngularPanel(
                 new Rect(x + 14f, y, contentW - 28f, rowHeight),
                 new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
