@@ -392,7 +392,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
         NexusVisualTheme.DrawAngularPanel(rect,new Color(.018f,.043f,.058f,.88f),new Color(.38f,.58f,.62f,.65f),8*z);
         DrawHeaderVectorIcon(new Rect(rect.x+6*z,rect.y+2*z,rect.width-12*z,rect.height-17*z),label=="CONFIG");
-        GUI.Label(new Rect(rect.x+1*z,rect.yMax-17*z,rect.width-2*z,13*z),label,NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter));
+        GUI.Label(new Rect(rect.x+1*z,rect.yMax-17*z,rect.width-2*z,13*z),label,FitLabel(label,rect.width-4*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(7*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter));
         if(label=="CORREIO" && mailHasNew){GUI.color=NexusVisualTheme.Red;GUI.DrawTexture(new Rect(rect.xMax-9*z,rect.y+2*z,7*z,7*z),Texture2D.whiteTexture);GUI.color=Color.white;}
         if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){action();if(Application.isMobilePlatform)Handheld.Vibrate();}
     }
@@ -402,7 +402,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         string[] labels={"JOGAR","ARMAS","PERSONAGENS","EVENTOS","LOJA"};Tab[] tabs={Tab.Play,Tab.Weapons,Tab.Characters,Tab.Events,Tab.Store};
         int[] iconKinds={4,0,1,3,2};
         float bw=80*z,bh=48*z,gap=Mathf.Max(1*z,Mathf.Min(4*z,(height-top-bottomBarHeight-10*z-bh*5)/4f)),x=8*z,y=top+4*z;
-        for(int i=0;i<5;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-11*z,r.y+2*z,22*z,22*z),iconKinds[i],selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-19*z,r.width-4*z,16*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(11*z),selected?Color.white:NexusVisualTheme.Muted,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];if(Application.isMobilePlatform)Handheld.Vibrate();}}
+        for(int i=0;i<5;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-11*z,r.y+2*z,22*z,22*z),iconKinds[i],selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-19*z,r.width-4*z,16*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(7*z),selected?Color.white:NexusVisualTheme.Muted,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];if(Application.isMobilePlatform)Handheld.Vibrate();}}
     }
 
     private void DrawBottomStatus(float width,float height,float barHeight)
@@ -513,7 +513,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
         float textX = iconRect.xMax + 14f;
         float textW = rect.width - (textX - rect.x) - 14f;
-        GUI.Label(new Rect(textX, rect.y + 10f, textW, 30f), heading, cardTitle);
+        GUI.Label(new Rect(textX, rect.y + 10f, textW, 30f), heading, FitLabel(heading, textW, cardTitle.fontSize, 14, NexusVisualTheme.Cyan, TextAnchor.MiddleLeft));
         GUI.Label(new Rect(textX, rect.y + 40f, textW, rect.height - 50f), body, cardBody);
 
         if (!string.IsNullOrEmpty(action))
@@ -588,7 +588,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         {
             float y = contentTop + 8f;
             GUI.Label(new Rect(x + 14f, y, contentW - 164f, 28f), "CONFIGURAÇÕES", cardTitle);
-            if (GUI.Button(new Rect(x + contentW - 142f, y - 1f, 128f, 34f), "SAIR DA CONTA", nav))
+            if (GUI.Button(new Rect(x + contentW - 142f, y - 1f, 128f, 44f), "SAIR DA CONTA", FitLabel("SAIR DA CONTA", 124f, nav.fontSize, 10, nav.normal.textColor, TextAnchor.MiddleCenter)))
                 SignOut();
             y += compact ? 24f : 38f;
 
