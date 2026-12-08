@@ -254,25 +254,25 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         if (shader == null)
             return;
 
-        Material pink = new Material(shader);
-        pink.color = new Color(0.86f, 0.24f, 0.64f);
-        Material purple = new Material(shader);
-        purple.color = new Color(0.42f, 0.16f, 0.68f);
+        Material polymer = new Material(shader);
+        polymer.color = new Color(0.075f, 0.090f, 0.098f);
         Material metal = new Material(shader);
-        metal.color = new Color(0.12f, 0.11f, 0.14f);
+        metal.color = new Color(0.20f, 0.23f, 0.24f);
+        Material accent = new Material(shader);
+        accent.color = new Color(0.055f, 0.24f, 0.25f);
 
         Renderer[] existing = root.GetComponentsInChildren<Renderer>(true);
         for (int i = 0; i < existing.Length; i++)
-            existing[i].material = (i % 3 == 0) ? purple : pink;
+            existing[i].material = (i % 3 == 0) ? metal : polymer;
 
         MakeDetail(root.transform, "DETAIL_Rail", new Vector3(0f, 0.09f, 0.30f),
             new Vector3(0.115f, 0.022f, 0.52f), metal);
         MakeDetail(root.transform, "DETAIL_Scope", new Vector3(0f, 0.16f, 0.24f),
             new Vector3(0.085f, 0.07f, 0.24f), metal);
         MakeDetail(root.transform, "DETAIL_ScopeLens", new Vector3(0f, 0.16f, 0.37f),
-            new Vector3(0.075f, 0.055f, 0.018f), purple);
+            new Vector3(0.075f, 0.055f, 0.018f), accent);
         MakeDetail(root.transform, "DETAIL_Magazine", new Vector3(0f, -0.17f, 0.12f),
-            new Vector3(0.075f, 0.22f, 0.09f), purple);
+            new Vector3(0.075f, 0.22f, 0.09f), polymer);
         MakeDetail(root.transform, "DETAIL_Muzzle", new Vector3(0f, 0.01f, 0.66f),
             new Vector3(0.055f, 0.055f, 0.12f), metal);
         MakeDetail(root.transform, "DETAIL_Grip", new Vector3(0f, -0.13f, -0.02f),
