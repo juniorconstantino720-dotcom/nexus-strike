@@ -5,9 +5,16 @@ using UnityEngine.InputSystem;
 public static class NexusMobileControls
 {
     public static float LookSensitivity = 0.11f;
+    public static float AimLookSensitivity = 0.065f;
+
     public static void SetLookSensitivity(float value)
     {
         LookSensitivity = Mathf.Clamp(value, 0.03f, 0.30f);
+    }
+
+    public static void SetAimLookSensitivity(float value)
+    {
+        AimLookSensitivity = Mathf.Clamp(value, 0.02f, 0.25f);
     }
 
     // Live-adjustable HUD/button size. Persisted so the player sets it once.
@@ -23,6 +30,8 @@ public static class NexusMobileControls
         ControlScale = Mathf.Clamp(PlayerPrefs.GetFloat(ControlScaleKey, 1.28f), 1.15f, 1.65f);
         HudScale = Mathf.Clamp(PlayerPrefs.GetFloat(HudScaleKey, 1f), 0.75f, 1.35f);
         ControlOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(ControlOpacityKey, 0.34f), 0.16f, 0.62f);
+        LookSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("NEXUS_TOUCH_SENS", 0.11f), 0.03f, 0.30f);
+        AimLookSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("NEXUS_TOUCH_ADS_SENS", 0.065f), 0.02f, 0.25f);
     }
 
     public static void AdjustControlScale(float delta)
@@ -137,13 +146,17 @@ public static class NexusMobileControls
             return Vector2.zero;
 
         Vector2 result = Vector2.zero;
+        float sensitivity = AimHeld(screen) ? AimLookSensitivity : LookSensitivity;
         foreach (var touch in screen.touches)
         {
             if (!touch.press.isPressed)
                 continue;
             Vector2 start = touch.startPosition.ReadValue();
-            if (Contains(LookZone, start) && !IsButtonZone(start))
-                result += touch.delta.ReadValue() * LookSensitivity;
+            bool startedOnFire = ContainsButton(LayoutZone("fire", FireZone), start);
+            // A finger that begins on FIRE can keep shooting while its drag also
+            // controls camera look; other action buttons remain isolated.
+            if (Contains(LookZone, start) && (!IsButtonZone(start) || startedOnFire))
+                result += touch.delta.ReadValue() * sensitivity;
         }
         return result;
     }
