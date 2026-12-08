@@ -20,12 +20,17 @@ public class FPSWeapon : MonoBehaviour
     [SerializeField] private float movingSpread = 0.18f;
     [SerializeField] private float recoilPitch = 1.15f;
     [SerializeField] private float recoilYaw = 0.28f;
+    [SerializeField] private float spreadPerShot = 0.035f;
+    [SerializeField] private float maxSpreadBloom = 0.22f;
+    [SerializeField] private float spreadRecovery = 0.42f;
 
     private float nextShot;
     private float reloadUntil;
     private float tracerOffAt;
     private float muzzleOffAt;
     private float weaponKick;
+    private float spreadBloom;
+    private float nextHitHapticAt;
     private bool reloading;
     private Vector3 restLocalPosition;
     private FPSPlayerController playerController;
@@ -104,6 +109,7 @@ private void ResolvePlayerController()
             BeginReload();
 
         weaponKick = Mathf.MoveTowards(weaponKick, 0f, 0.48f * Time.deltaTime);
+        spreadBloom = Mathf.MoveTowards(spreadBloom, 0f, spreadRecovery * Time.deltaTime);
         transform.localPosition = restLocalPosition - Vector3.forward * weaponKick;
 
         if (tracer != null && tracer.enabled && Time.time >= tracerOffAt)
@@ -139,7 +145,7 @@ private void ResolvePlayerController()
         NexusGameFeel.Shake(0.16f);
 
         bool aiming = playerController != null && playerController.IsAiming;
-        float spread = aiming ? aimSpread : hipSpread;
+        float spread = (aiming ? aimSpread : hipSpread) + spreadBloom;
         if (playerController != null && playerController.IsMoving)
         {
             float movementMultiplier = playerController.IsCrouching ? 0.35f :
@@ -147,6 +153,7 @@ private void ResolvePlayerController()
                 (playerController.IsSprinting ? 1.5f : 1f));
             spread += movingSpread * movementMultiplier;
         }
+        spreadBloom = Mathf.Min(maxSpreadBloom, spreadBloom + spreadPerShot);
         Quaternion spreadRotation = Quaternion.Euler(
             Random.Range(-spread, spread), Random.Range(-spread, spread), 0f);
         Vector3 direction = spreadRotation * aimCamera.transform.forward;
@@ -176,6 +183,11 @@ private void ResolvePlayerController()
                     if (target.health < healthBefore)
                     {
                         HitConfirmed?.Invoke();
+                        if (Application.isMobilePlatform && Time.unscaledTime >= nextHitHapticAt)
+                        {
+                            Handheld.Vibrate();
+                            nextHitHapticAt = Time.unscaledTime + 0.14f;
+                        }
                         NexusStandoffHUD.AddKillMarker(headshot);
                         NexusGameAudio.PlayFlesh(hit.point);
                         NexusGameFeel.Shake(0.05f);
