@@ -587,7 +587,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         if (!editingHud)
         {
             float y = contentTop + 8f;
-            GUI.Label(new Rect(x + 14f, y, contentW - 164f, 28f), "CONFIGURACOES", cardTitle);
+            GUI.Label(new Rect(x + 14f, y, contentW - 164f, 28f), "CONFIGURAÇÕES", cardTitle);
             if (GUI.Button(new Rect(x + contentW - 142f, y - 1f, 128f, 34f), "SAIR DA CONTA", nav))
                 SignOut();
             y += compact ? 24f : 38f;
@@ -619,6 +619,19 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             NexusMobileControls.DrawSizeControls(
                 new Rect(x + 22f, y + 2f, contentW - 44f, rowHeight - 4f));
             y += rowHeight + (compact ? 3f : 12f);
+
+            if (!compact)
+            {
+                bool showFps = PlayerPrefs.GetInt("NEXUS_SHOW_FPS", 0) == 1;
+                if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, 44f),
+                    showFps ? "CONTADOR DE FPS: LIGADO" : "CONTADOR DE FPS: DESLIGADO",
+                    showFps ? navSelected : nav))
+                {
+                    PlayerPrefs.SetInt("NEXUS_SHOW_FPS", showFps ? 0 : 1);
+                    PlayerPrefs.Save();
+                }
+                y += 54f;
+            }
 
             float editorButtonHeight = compact ? 32f : 62f;
             if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, editorButtonHeight),
