@@ -155,7 +155,10 @@ public class NexusBotMatchSpawner : MonoBehaviour
         if (slot == null || slot.spawnPoint == null || botPrefab == null)
             return;
 
-        Vector3 position = ResolveGroundPosition(slot.spawnPoint.position);
+        int pointCount = Mathf.Max(1, spawnPoints != null ? spawnPoints.Length : 1);
+        int spawnIndex = (slot.serial - 1) % pointCount;
+        int spawnCycle = (slot.serial - 1) / pointCount;
+        Vector3 position = ResolveSpawnPosition(slot.spawnPoint, spawnIndex, spawnCycle);
         GameObject bot = Instantiate(botPrefab, position, slot.spawnPoint.rotation);
         bot.name = "NEXUS_Enemy_" + slot.serial.ToString("00");
         EnsureBotComponents(bot, 1);
@@ -179,7 +182,7 @@ public class NexusBotMatchSpawner : MonoBehaviour
             if (point == null)
                 continue;
 
-            Vector3 position = ResolveGroundPosition(point.position);
+            Vector3 position = ResolveSpawnPosition(point, i % points.Length, i / points.Length);
             GameObject bot = Instantiate(botPrefab, position, point.rotation);
             bot.name = namePrefix + "_" + (i + 1).ToString("00");
             EnsureBotComponents(bot, teamId);
@@ -188,6 +191,37 @@ public class NexusBotMatchSpawner : MonoBehaviour
         }
 
         Debug.Log("[NEXUS STRIKE] Spawned " + spawned + " member(s) for team " + teamId + ".", this);
+    }
+
+    private static Vector3 ResolveSpawnPosition(Transform spawnPoint, int spawnIndex, int spawnCycle)
+    {
+        if (spawnPoint == null)
+            return Vector3.zero;
+
+        Vector3 basePosition = ResolveGroundPosition(spawnPoint.position);
+        if (spawnCycle <= 0)
+            return basePosition;
+
+        // More bots than markers must not be instantiated on top of each other.
+        // Keep the first wave on its authored markers and distribute overflow
+        // around the corresponding marker, checking the character capsule.
+        float radius = 1.25f * spawnCycle;
+        float startAngle = (spawnIndex * 47f + spawnCycle * 23f) * Mathf.Deg2Rad;
+        for (int attempt = 0; attempt < 12; attempt++)
+        {
+            float angle = startAngle + attempt * 30f * Mathf.Deg2Rad;
+            Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+            Vector3 candidate = ResolveGroundPosition(basePosition + offset);
+
+            Vector3 lower = candidate + Vector3.up * 0.34f;
+            Vector3 upper = candidate + Vector3.up * 1.52f;
+            if (!Physics.CheckCapsule(lower, upper, 0.25f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return candidate;
+        }
+
+        // Preserve the authored location as a last resort if every offset is blocked.
+        return basePosition;
     }
 
     private static Vector3 ResolveGroundPosition(Vector3 requestedPosition)
