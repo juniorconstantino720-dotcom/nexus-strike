@@ -4,6 +4,8 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class NexusBotAI : MonoBehaviour
 {
+    private static readonly float[] ObstacleSteeringAngles =
+        { 0f, -30f, 30f, -60f, 60f, -100f, 100f, 145f, -145f, 180f };
     [Header("Targeting")]
     [SerializeField] private float detectionRange = 42f;
     [SerializeField] private float attackRange = 22f;
@@ -300,13 +302,11 @@ private Vector3 AvoidObstacles(Vector3 direction)
         direction.Normalize();
         Vector3 origin = transform.position + Vector3.up * 0.9f;
         float checkDistance = Mathf.Max(0.6f, obstacleCheckDistance);
-        float[] candidateAngles = { 0f, -30f, 30f, -60f, 60f, -100f, 100f, 145f, -145f, 180f };
-
         // Test a short steering fan instead of reversing blindly when both
         // immediate sides are blocked. This helps bots escape corners and crates.
-        for (int i = 0; i < candidateAngles.Length; i++)
+        for (int i = 0; i < ObstacleSteeringAngles.Length; i++)
         {
-            Vector3 candidate = Quaternion.AngleAxis(candidateAngles[i], Vector3.up) * direction;
+            Vector3 candidate = Quaternion.AngleAxis(ObstacleSteeringAngles[i], Vector3.up) * direction;
             if (!Physics.SphereCast(origin, 0.28f, candidate, out RaycastHit hit,
                 checkDistance, obstacleMask, QueryTriggerInteraction.Ignore))
                 return candidate;
