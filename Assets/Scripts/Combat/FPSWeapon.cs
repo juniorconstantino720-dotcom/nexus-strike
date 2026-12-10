@@ -165,7 +165,7 @@ private void ResolvePlayerController()
         {
             endPoint = hit.point;
             FPSDamageable target = hit.collider.GetComponentInParent<FPSDamageable>();
-            CreateImpact(hit, target != null);
+            bool fleshHit = false;
             if (target != null && target.health > 0)
             {
                 int ownerTeam = NexusTeamMember.ResolveTeam(transform.root.gameObject);
@@ -182,6 +182,7 @@ private void ResolvePlayerController()
 
                     if (target.health < healthBefore)
                     {
+                        fleshHit = true;
                         HitConfirmed?.Invoke();
                         if (Application.isMobilePlatform && Time.unscaledTime >= nextHitHapticAt)
                         {
@@ -189,7 +190,6 @@ private void ResolvePlayerController()
                             nextHitHapticAt = Time.unscaledTime + 0.14f;
                         }
                         NexusStandoffHUD.AddKillMarker(headshot);
-                        NexusGameAudio.PlayFlesh(hit.point);
                         NexusGameFeel.Shake(0.05f);
 
                         if (healthBefore > 0 && target.health <= 0 && targetTeam != ownerTeam)
@@ -211,6 +211,7 @@ private void ResolvePlayerController()
                     }
                 }
             }
+            CreateImpact(hit, fleshHit);
         }
 
         ShowTracer(origin, endPoint);
