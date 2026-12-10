@@ -61,6 +61,11 @@ public sealed class NexusMeleeWeapon : MonoBehaviour
         target.TakeDamage(damage);
         if (target.health < before)
         {
+            NexusImpactFx.Spawn(hit.point, hit.normal);
+            NexusGameAudio.PlayFlesh(hit.point);
+            NexusGameFeel.Shake(0.12f);
+            if (Application.isMobilePlatform)
+                Handheld.Vibrate();
             NexusStandoffHUD.AddKillMarker(false);
             if (before > 0 && target.health <= 0)
             {
