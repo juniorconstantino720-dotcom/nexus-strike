@@ -121,7 +121,15 @@ public static class NexusMobileControls
             if (!Contains(LayoutZone("joystick", MoveZone), start))
                 continue;
             Vector2 current = touch.position.ReadValue();
-            return Vector2.ClampMagnitude((current - start) / Mathf.Max(1f, radius), 1f);
+            Vector2 input = Vector2.ClampMagnitude((current - start) / Mathf.Max(1f, radius), 1f);
+            const float deadZone = 0.08f;
+            float magnitude = input.magnitude;
+            if (magnitude <= deadZone)
+                return Vector2.zero;
+
+            // Rescale after the dead zone so full stick travel still reaches 1.
+            float adjustedMagnitude = Mathf.InverseLerp(deadZone, 1f, magnitude);
+            return input.normalized * adjustedMagnitude;
         }
         return Vector2.zero;
     }
