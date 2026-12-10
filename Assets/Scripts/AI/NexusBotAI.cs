@@ -293,21 +293,26 @@ private void AcquireTarget()
 
 private Vector3 AvoidObstacles(Vector3 direction)
     {
-        Vector3 origin = transform.position + Vector3.up * 0.9f;
-        if (!Physics.SphereCast(origin, 0.28f, direction, out RaycastHit hit,
-            obstacleCheckDistance, obstacleMask, QueryTriggerInteraction.Ignore))
-            return direction;
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f)
+            return Vector3.zero;
 
-        Vector3 left = Quaternion.AngleAxis(-55f, Vector3.up) * direction;
-        Vector3 right = Quaternion.AngleAxis(55f, Vector3.up) * direction;
-        RaycastHit sideHit;
-        bool leftBlocked = Physics.SphereCast(origin, 0.28f, left, out sideHit,
-            obstacleCheckDistance * 0.8f, obstacleMask, QueryTriggerInteraction.Ignore);
-        bool rightBlocked = Physics.SphereCast(origin, 0.28f, right, out sideHit,
-            obstacleCheckDistance * 0.8f, obstacleMask, QueryTriggerInteraction.Ignore);
-        if (!leftBlocked) return left;
-        if (!rightBlocked) return right;
-        return -direction;
+        direction.Normalize();
+        Vector3 origin = transform.position + Vector3.up * 0.9f;
+        float checkDistance = Mathf.Max(0.6f, obstacleCheckDistance);
+        float[] candidateAngles = { 0f, -30f, 30f, -60f, 60f, -100f, 100f, 145f, -145f, 180f };
+
+        // Test a short steering fan instead of reversing blindly when both
+        // immediate sides are blocked. This helps bots escape corners and crates.
+        for (int i = 0; i < candidateAngles.Length; i++)
+        {
+            Vector3 candidate = Quaternion.AngleAxis(candidateAngles[i], Vector3.up) * direction;
+            if (!Physics.SphereCast(origin, 0.28f, candidate, out RaycastHit hit,
+                checkDistance, obstacleMask, QueryTriggerInteraction.Ignore))
+                return candidate;
+        }
+
+        return Vector3.zero;
     }
 
 private bool HasSightTo(FPSDamageable candidate)
