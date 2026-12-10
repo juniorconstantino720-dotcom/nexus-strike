@@ -72,6 +72,25 @@ public class FPSPlayerController : MonoBehaviour
     public bool IsSliding => sliding;
     public bool IsMoving => planarVelocity.sqrMagnitude > 0.04f;
 
+    private void OnValidate()
+    {
+        walkSpeed = Mathf.Clamp(walkSpeed, 0.5f, 12f);
+        sprintSpeed = Mathf.Clamp(sprintSpeed, walkSpeed, 16f);
+        silentWalkSpeed = Mathf.Clamp(silentWalkSpeed, 0.25f, walkSpeed);
+        crouchSpeed = Mathf.Clamp(crouchSpeed, 0.25f, walkSpeed);
+        jumpHeight = Mathf.Clamp(jumpHeight, 0f, 3.5f);
+        gravity = Mathf.Clamp(gravity, -40f, -5f);
+        acceleration = Mathf.Clamp(acceleration, 1f, 40f);
+        mouseSensitivity = Mathf.Clamp(mouseSensitivity, 0.005f, 0.5f);
+        gamepadLookSensitivity = Mathf.Clamp(gamepadLookSensitivity, 20f, 300f);
+        maxLookAngle = Mathf.Clamp(maxLookAngle, 45f, 89f);
+        airControl = Mathf.Clamp01(airControl);
+        coyoteTime = Mathf.Clamp(coyoteTime, 0f, 0.3f);
+        jumpBufferTime = Mathf.Clamp(jumpBufferTime, 0f, 0.3f);
+        slideDuration = Mathf.Clamp(slideDuration, 0.2f, 1.2f);
+        slideCooldown = Mathf.Clamp(slideCooldown, 0.25f, 3f);
+    }
+
     private void Awake()
     {
         Instance = this;
