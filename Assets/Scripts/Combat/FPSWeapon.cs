@@ -41,6 +41,14 @@ public class FPSWeapon : MonoBehaviour
     public event System.Action ShotFired;
     public event System.Action HitConfirmed;
     public bool IsReloading => reloading;
+
+    public void ResetShotHandling()
+    {
+        // A weapon swap should not carry the previous weapon's recoil bloom.
+        spreadBloom = 0f;
+        weaponKick = 0f;
+        transform.localPosition = restLocalPosition;
+    }
     public float ReloadRemaining => reloading ? Mathf.Max(0f, reloadUntil - Time.time) : 0f;
 
 private void Awake()
