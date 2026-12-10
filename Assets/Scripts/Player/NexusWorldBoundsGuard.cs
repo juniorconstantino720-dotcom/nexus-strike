@@ -12,6 +12,13 @@ public sealed class NexusWorldBoundsGuard : MonoBehaviour
     private CharacterController characterController;
     private Vector3 lastSafePosition;
 
+    private void OnValidate()
+    {
+        horizontalLimit = Mathf.Max(1f, horizontalLimit);
+        safeInteriorLimit = Mathf.Clamp(safeInteriorLimit, 1f, Mathf.Max(1f, horizontalLimit - 0.5f));
+        maximumHeight = Mathf.Max(minimumHeight + 1f, maximumHeight);
+    }
+
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
