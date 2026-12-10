@@ -15,7 +15,8 @@ public static class NexusMobilePerformance
     private static void Boot()
     {
         QualitySettings.vSyncCount = 0;
-        QualitySettings.antiAliasing = 4;
+        // Keep desktop quality unchanged while reducing mobile MSAA cost.
+        QualitySettings.antiAliasing = Application.isMobilePlatform ? 2 : 4;
         Application.targetFrameRate = TargetFrameRate;
 
         if (!Application.isMobilePlatform)
