@@ -10,6 +10,7 @@ public class NexusBotAI : MonoBehaviour
     [SerializeField] private float fireInterval = 0.9f;
     [SerializeField] private int damagePerShot = 8;
     [SerializeField] private LayerMask obstacleMask = ~0;
+    [SerializeField, Min(0.5f)] private float targetMemoryDuration = 3.5f;
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 3.4f;
@@ -20,6 +21,9 @@ public class NexusBotAI : MonoBehaviour
 
     private CharacterController controller;
     private FPSDamageable target;
+    private Vector3 lastKnownTargetPosition;
+    private float lastKnownTargetAt = -100f;
+    private bool hasLastKnownTarget;
     private float nextShot;
     private float flashUntil;
     public bool IsFlashed => Time.time < flashUntil;
@@ -106,6 +110,7 @@ private float wanderUntil;
         flashUntil = Mathf.Max(flashUntil, Time.time + Mathf.Max(0.1f, duration));
         target = null;
         hasHeardNoise = false;
+        hasLastKnownTarget = false;
         retargetAt = flashUntil + Random.Range(0f, 0.35f);
     }
 
@@ -134,6 +139,11 @@ private void Update()
         // triggers an immediate replacement scan.
         bool targetInvalid = target != null &&
             (!target.gameObject.activeInHierarchy || target.health <= 0);
+        if (targetInvalid)
+        {
+            target = null;
+            hasLastKnownTarget = false;
+        }
         if (Time.time >= retargetAt || targetInvalid)
         {
             AcquireTarget();
@@ -143,7 +153,16 @@ private void Update()
         Vector3 desired = Vector3.zero;
         if (target != null)
         {
-            Vector3 toTarget = target.transform.position - transform.position;
+            bool targetVisible = HasLineOfSight();
+            if (targetVisible)
+            {
+                lastKnownTargetPosition = target.transform.position;
+                lastKnownTargetAt = Time.time;
+                hasLastKnownTarget = true;
+            }
+
+            Vector3 targetPosition = targetVisible ? target.transform.position : lastKnownTargetPosition;
+            Vector3 toTarget = targetPosition - transform.position;
             toTarget.y = 0f;
             float distance = toTarget.magnitude;
             if (distance > 0.01f)
@@ -166,7 +185,24 @@ private void Update()
 
                 Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
-                if (distance <= attackRange && HasLineOfSight()) TryShoot();
+                if (distance <= attackRange && targetVisible) TryShoot();
+            }
+        }
+        else if (hasLastKnownTarget && Time.time - lastKnownTargetAt <= targetMemoryDuration)
+        {
+            Vector3 toLastKnown = lastKnownTargetPosition - transform.position;
+            toLastKnown.y = 0f;
+            if (toLastKnown.magnitude > 1.4f)
+            {
+                Vector3 direction = toLastKnown.normalized;
+                desired = AvoidObstacles(direction) * investigateSpeedMultiplier;
+                Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
+            }
+            else
+            {
+                hasLastKnownTarget = false;
+                wanderUntil = Time.time + 1.2f;
             }
         }
         else if (hasHeardNoise && Time.time < investigateUntil)
@@ -245,9 +281,12 @@ private void AcquireTarget()
             chosen = candidate;
         }
 
+        target = chosen;
         if (chosen != null)
         {
-            target = chosen;
+            lastKnownTargetPosition = chosen.transform.position;
+            lastKnownTargetAt = Time.time;
+            hasLastKnownTarget = true;
             hasHeardNoise = false;
         }
     }
@@ -328,6 +367,7 @@ private void HearNoise(NexusNoiseSystem.NoiseEvent noise)
             hasHeardNoise = true;
             investigateUntil = Time.time + investigateDuration;
             target = null;
+            hasLastKnownTarget = false;
         }
     }
 }
