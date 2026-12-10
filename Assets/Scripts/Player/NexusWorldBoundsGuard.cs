@@ -12,6 +12,45 @@ public sealed class NexusWorldBoundsGuard : MonoBehaviour
     private CharacterController characterController;
     private Vector3 lastSafePosition;
 
+    private void EnsureBoundaryWalls()
+    {
+        if (boundaryRoot != null)
+            return;
+
+        boundaryRoot = GameObject.Find("NEXUS_InvisibleWorldBoundary");
+        if (boundaryRoot != null)
+            return;
+
+        boundaryRoot = new GameObject("NEXUS_InvisibleWorldBoundary");
+
+        // Physical, renderer-free barriers stop players and bots at the playable
+        // perimeter. The LateUpdate recovery below remains a safety net.
+        const float thickness = 2f;
+        float edge = horizontalLimit + thickness * 0.5f;
+        float wallHeight = Mathf.Max(10f, maximumHeight - minimumHeight + 20f);
+        float centerY = (maximumHeight + minimumHeight) * 0.5f;
+        float span = horizontalLimit * 2f + thickness * 2f;
+
+        CreateBoundaryWall("North", new Vector3(0f, centerY, edge),
+            new Vector3(span, wallHeight, thickness));
+        CreateBoundaryWall("South", new Vector3(0f, centerY, -edge),
+            new Vector3(span, wallHeight, thickness));
+        CreateBoundaryWall("East", new Vector3(edge, centerY, 0f),
+            new Vector3(thickness, wallHeight, span));
+        CreateBoundaryWall("West", new Vector3(-edge, centerY, 0f),
+            new Vector3(thickness, wallHeight, span));
+    }
+
+    private static void CreateBoundaryWall(string wallName, Vector3 position, Vector3 size)
+    {
+        GameObject wall = new GameObject(wallName);
+        wall.transform.SetParent(boundaryRoot.transform, false);
+        wall.transform.localPosition = position;
+
+        BoxCollider collider = wall.AddComponent<BoxCollider>();
+        collider.size = size;
+    }
+
     private void OnValidate()
     {
         horizontalLimit = Mathf.Max(1f, horizontalLimit);
@@ -19,9 +58,12 @@ public sealed class NexusWorldBoundsGuard : MonoBehaviour
         maximumHeight = Mathf.Max(minimumHeight + 1f, maximumHeight);
     }
 
+    private static GameObject boundaryRoot;
+
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
+        EnsureBoundaryWalls();
         lastSafePosition = transform.position;
 
         // Never keep an invalid initial position as the recovery point.
