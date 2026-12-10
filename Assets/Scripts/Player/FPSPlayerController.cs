@@ -177,9 +177,12 @@ public class FPSPlayerController : MonoBehaviour
             moveInput += NexusMobileControls.ReadMove(screen);
         moveInput = Vector2.ClampMagnitude(moveInput, 1f);
 
-        // Standard FPS layout: Shift sprints, crouch is the quiet move, Alt slides.
-        // Mobile sprints by pushing the left stick past 75%.
-        silentWalking = false;
+        // Analog mobile input now supports a genuine low-noise walking pace.
+        // Keyboard players retain the familiar full-speed WASD movement.
+        silentWalking = !crouching && !sliding &&
+                        moveInput.sqrMagnitude > 0.01f &&
+                        moveInput.magnitude <= 0.45f &&
+                        screen != null;
         sprinting = !crouching && !sliding && moveInput.y > 0.15f &&
                     ((keyboard != null && keyboard.leftShiftKey.isPressed) ||
                      (pad != null && pad.leftStickButton.isPressed) ||
