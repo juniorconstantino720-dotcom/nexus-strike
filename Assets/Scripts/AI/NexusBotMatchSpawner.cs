@@ -276,20 +276,28 @@ public class NexusBotMatchSpawner : MonoBehaviour
 
     private void ResolveSpawnPoints()
     {
-        if (spawnPoints != null && spawnPoints.Length > 0)
-            return;
-
-        Transform[] all = FindObjectsByType<Transform>(FindObjectsSortMode.None);
         List<Transform> found = new List<Transform>();
-        foreach (Transform item in all)
+        if (spawnPoints != null)
         {
-            if (item != null && item.name.StartsWith("Bot_Spawn_"))
-                found.Add(item);
+            for (int i = 0; i < spawnPoints.Length; i++)
+            {
+                if (spawnPoints[i] != null)
+                    found.Add(spawnPoints[i]);
+            }
+        }
+
+        if (found.Count == 0)
+        {
+            Transform[] all = FindObjectsByType<Transform>(FindObjectsSortMode.None);
+            foreach (Transform item in all)
+            {
+                if (item != null && item.name.StartsWith("Bot_Spawn_"))
+                    found.Add(item);
+            }
         }
 
         found.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-        if (found.Count > 0)
-            spawnPoints = found.ToArray();
+        spawnPoints = found.ToArray();
     }
 
     private void CleanupDestroyedReferences()
