@@ -50,6 +50,24 @@ private float wanderUntil;
     private float nextStrafeAt;
     private FPSDamageable selfDamageable;
 
+    private void OnValidate()
+    {
+        detectionRange = Mathf.Clamp(detectionRange, 5f, 100f);
+        attackRange = Mathf.Clamp(attackRange, 3f, detectionRange);
+        fireInterval = Mathf.Clamp(fireInterval, 0.25f, 3f);
+        damagePerShot = Mathf.Clamp(damagePerShot, 1, 30);
+        targetMemoryDuration = Mathf.Clamp(targetMemoryDuration, 0.5f, 10f);
+        moveSpeed = Mathf.Clamp(moveSpeed, 0.5f, 7f);
+        turnSpeed = Mathf.Clamp(turnSpeed, 1f, 20f);
+        gravity = Mathf.Clamp(gravity, -40f, -5f);
+        stoppingDistance = Mathf.Clamp(stoppingDistance, 2f, attackRange);
+        obstacleCheckDistance = Mathf.Clamp(obstacleCheckDistance, 0.5f, 5f);
+        strafeInterval = Mathf.Clamp(strafeInterval, 0.35f, 4f);
+        hearingSensitivity = Mathf.Clamp(hearingSensitivity, 0.1f, 3f);
+        investigateSpeedMultiplier = Mathf.Clamp(investigateSpeedMultiplier, 0.25f, 1.5f);
+        investigateDuration = Mathf.Clamp(investigateDuration, 0.5f, 12f);
+    }
+
     private void Awake()
     {
         EnsureComponents();
