@@ -153,6 +153,7 @@ public static class NexusHUDLayout
     }
 
     private static Texture2D circleTexture;
+    private static Texture2D circleRingTexture;
 
     private static Texture2D CircleTexture
     {
@@ -176,6 +177,35 @@ public static class NexusHUDLayout
             circleTexture.SetPixels(pixels);
             circleTexture.Apply(false, true);
             return circleTexture;
+        }
+    }
+
+    // Circular outline for touch controls. Rectangular edge strips made the
+    // mobile HUD preview look like oversized square buttons.
+    private static Texture2D CircleRingTexture
+    {
+        get
+        {
+            if (circleRingTexture != null) return circleRingTexture;
+            const int size = 64;
+            circleRingTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            circleRingTexture.name = "NEXUS_HUD_Editor_Circle_Ring";
+            circleRingTexture.hideFlags = HideFlags.HideAndDontSave;
+            circleRingTexture.wrapMode = TextureWrapMode.Clamp;
+            Color[] pixels = new Color[size * size];
+            Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float distance = Vector2.Distance(new Vector2(x, y), center) / (size * 0.5f);
+                float outer = 1f - Mathf.SmoothStep(0.94f, 1f, distance);
+                float inner = Mathf.SmoothStep(0.82f, 0.90f, distance);
+                float alpha = outer * inner;
+                pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+            }
+            circleRingTexture.SetPixels(pixels);
+            circleRingTexture.Apply(false, true);
+            return circleRingTexture;
         }
     }
 
@@ -249,11 +279,7 @@ public static class NexusHUDLayout
                 GUI.color = new Color(0.02f, 0.05f, 0.06f, selected ? 0.88f : 0.58f);
                 GUI.DrawTexture(rect, CircleTexture);
                 GUI.color = tint;
-                float ring = Mathf.Max(2f, Mathf.Min(rect.width, rect.height) * 0.045f);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, ring), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - ring, rect.width, ring), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, ring, rect.height), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.xMax - ring, rect.y, ring, rect.height), Texture2D.whiteTexture);
+                GUI.DrawTexture(rect, CircleRingTexture);
                 string glyph = item.id == "joystick" ? "MOVE" :
                     item.id == "fire" ? "FIRE" : item.id == "aim" ? "ADS" :
                     item.id == "jump" ? "JUMP" : item.id == "reload" ? "R" :
