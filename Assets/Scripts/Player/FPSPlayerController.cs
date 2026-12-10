@@ -186,7 +186,7 @@ public class FPSPlayerController : MonoBehaviour
         sprinting = !crouching && !sliding && moveInput.y > 0.15f &&
                     ((keyboard != null && keyboard.leftShiftKey.isPressed) ||
                      (pad != null && pad.leftStickButton.isPressed) ||
-                     (screen != null && moveInput.y > 0.75f));
+                     (screen != null && moveInput.magnitude > 0.75f));
 
         bool slidePressed = (keyboard != null && keyboard.leftAltKey.wasPressedThisFrame) ||
                             (pad != null && pad.rightStickButton.wasPressedThisFrame) ||
