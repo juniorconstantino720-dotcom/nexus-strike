@@ -51,6 +51,25 @@ public class FPSWeapon : MonoBehaviour
     }
     public float ReloadRemaining => reloading ? Mathf.Max(0f, reloadUntil - Time.time) : 0f;
 
+private void OnValidate()
+{
+    magazineSize = Mathf.Clamp(magazineSize, 1, 200);
+    ammo = Mathf.Clamp(ammo, 0, magazineSize);
+    reserveAmmo = Mathf.Clamp(reserveAmmo, 0, 1000);
+    damage = Mathf.Clamp(damage, 1, 250);
+    fireRate = Mathf.Clamp(fireRate, 0.055f, 2f);
+    range = Mathf.Clamp(range, 5f, 500f);
+    reloadDuration = Mathf.Clamp(reloadDuration, 0.35f, 8f);
+    hipSpread = Mathf.Clamp(hipSpread, 0f, 8f);
+    aimSpread = Mathf.Clamp(aimSpread, 0f, hipSpread);
+    movingSpread = Mathf.Clamp(movingSpread, 0f, 8f);
+    recoilPitch = Mathf.Clamp(recoilPitch, 0f, 5f);
+    recoilYaw = Mathf.Clamp(recoilYaw, 0f, 2f);
+    spreadPerShot = Mathf.Clamp(spreadPerShot, 0f, 0.5f);
+    maxSpreadBloom = Mathf.Clamp(maxSpreadBloom, 0f, 3f);
+    spreadRecovery = Mathf.Clamp(spreadRecovery, 0.05f, 5f);
+}
+
 private void Awake()
 {
     if (aimCamera == null)
