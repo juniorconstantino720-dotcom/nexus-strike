@@ -21,6 +21,7 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
     private string winner = "";
     private NexusBotMatchSpawner botSpawner;
     private NexusPlayerHealth playerHealth;
+    private Coroutine returnToLobbyRoutine;
 
     public int PlayerScore => playerScore;
     public int EnemyScore => enemyScore;
@@ -52,6 +53,8 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (returnToLobbyRoutine != null)
+            StopCoroutine(returnToLobbyRoutine);
         if (playerHealth != null)
             playerHealth.Died -= OnPlayerDied;
         if (Instance == this)
@@ -81,6 +84,12 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
 
     public void Restart()
     {
+        if (returnToLobbyRoutine != null)
+        {
+            StopCoroutine(returnToLobbyRoutine);
+            returnToLobbyRoutine = null;
+        }
+
         ResolveReferences();
         if (botSpawner == null)
         {
@@ -111,6 +120,12 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
 
     public void StopMatchToLobby()
     {
+        if (returnToLobbyRoutine != null)
+        {
+            StopCoroutine(returnToLobbyRoutine);
+            returnToLobbyRoutine = null;
+        }
+
         running = false;
         winner = string.Empty;
         timeLeft = 0f;
@@ -163,12 +178,29 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
 
         // Gameplay loop closure: automatically return to the lobby so the
         // player can pick another mode instead of being stuck in a dead match.
-        StartCoroutine(ReturnToLobbyAfter(4.5f));
+        if (returnToLobbyRoutine != null)
+            StopCoroutine(returnToLobbyRoutine);
+        returnToLobbyRoutine = StartCoroutine(ReturnToLobbyAfter(4.5f));
     }
 
     private System.Collections.IEnumerator ReturnToLobbyAfter(float delay)
     {
         yield return new WaitForSecondsRealtime(delay);
+        returnToLobbyRoutine = null;
+
+        // A new deathmatch or another mode may have started during the result banner.
+        // Never pull the player out of an active match because of an old finish timer.
+        if (running)
+            yield break;
+
+        NexusSquadMatchController squad = FindObjectOfType<NexusSquadMatchController>();
+        if (squad != null && squad.IsActive)
+            yield break;
+
+        NexusSquadRoundManager round = FindObjectOfType<NexusSquadRoundManager>();
+        if (round != null && round.IsRoundActive)
+            yield break;
+
         NexusLobbyUI lobby = NexusLobbyUI.Instance;
         if (lobby != null && !lobby.IsVisible)
             lobby.ReturnToLobby();
