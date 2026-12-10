@@ -228,6 +228,7 @@ public sealed class NexusWeaponSystem : MonoBehaviour
                 weapon.reserveAmmo = Mathf.Max(0, reserveBySlot[index]);
                 weapon.fireRate = profile.fireRate;
                 weapon.range = profile.range;
+                weapon.ResetShotHandling();
             }
         }
         if (melee != null)
