@@ -76,6 +76,9 @@ public class FPSPlayerController : MonoBehaviour
     {
         Instance = this;
         controller = GetComponent<CharacterController>();
+        if (GetComponent<NexusWorldBoundsGuard>() == null)
+            gameObject.AddComponent<NexusWorldBoundsGuard>();
+
         standingHeight = controller.height;
         standingCenter = controller.center;
 
