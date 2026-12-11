@@ -172,6 +172,7 @@ public static class NexusMobileControls
     public static bool FireHeld(Touchscreen screen) => IsHeld(screen, LayoutZone("fire", FireZone));
     public static bool AimHeld(Touchscreen screen) => IsHeld(screen, LayoutZone("aim", AimZone));
     public static bool JumpPressed(Touchscreen screen) => WasPressed(screen, LayoutZone("jump", JumpZone));
+    public static bool JumpHeld(Touchscreen screen) => IsHeld(screen, LayoutZone("jump", JumpZone));
     public static bool CrouchPressed(Touchscreen screen) => WasPressed(screen, LayoutZone("crouch", CrouchZone));
     public static bool ReloadPressed(Touchscreen screen) => WasPressed(screen, LayoutZone("reload", ReloadZone));
     public static bool SwitchWeaponPressed(Touchscreen screen) => WasPressed(screen, LayoutZone("switch", SwitchZone));
@@ -280,10 +281,12 @@ public static class NexusMobileControls
     {
         // Controls stay readable while allowing the combat scene to remain visible underneath.
         Color disc = primary
-            ? new Color(1f, 0.82f, 0.08f, pressed ? Mathf.Clamp(ControlOpacity * 2.1f, 0.48f, 0.90f) : ControlOpacity * 0.48f)
+            ? new Color(1f, 0.34f, 0.13f, pressed ? Mathf.Clamp(ControlOpacity * 2.1f, 0.48f, 0.90f) : ControlOpacity * 0.56f)
             : new Color(0.03f, 0.05f, 0.06f, pressed ? Mathf.Clamp(ControlOpacity * 1.8f, 0.42f, 0.82f) : ControlOpacity * 0.62f);
+        // Cyan outer ring and orange primary action match the approved palette;
+        // avoid the distracting yellow treatment on the combat controls.
         DrawDisc(center, diameter * 1.12f,
-            new Color(1f, 0.82f, 0.08f, pressed ? 0.88f : ControlOpacity * 0.90f));
+            new Color(0.08f, 0.78f, 0.88f, pressed ? 0.88f : ControlOpacity * 0.90f));
         DrawDisc(center, diameter, disc);
 
         GUIStyle symbolStyle = SymbolStyle();
