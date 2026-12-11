@@ -224,7 +224,7 @@ public class FPSPlayerController : MonoBehaviour
                         moveInput.sqrMagnitude > 0.01f &&
                         moveInput.magnitude <= 0.45f &&
                         screen != null;
-        sprinting = !crouching && !sliding && moveInput.y > 0.15f &&
+        sprinting = !crouching && !sliding && !aiming && moveInput.y > 0.15f &&
                     ((keyboard != null && keyboard.leftShiftKey.isPressed) ||
                      (pad != null && pad.leftStickButton.isPressed) ||
                      (screen != null && moveInput.magnitude > 0.75f));
@@ -232,8 +232,8 @@ public class FPSPlayerController : MonoBehaviour
         bool slidePressed = (keyboard != null && keyboard.leftAltKey.wasPressedThisFrame) ||
                             (pad != null && pad.rightStickButton.wasPressedThisFrame) ||
                             NexusMobileControls.SlidePressed(screen);
-        if (slidePressed && !sliding && controller.isGrounded && Time.time >= nextSlideAt &&
-            planarVelocity.sqrMagnitude > 1f)
+        if (slidePressed && sprinting && !crouching && !sliding && controller.isGrounded &&
+            Time.time >= nextSlideAt && planarVelocity.sqrMagnitude > 1f)
         {
             sliding = true;
             slideUntil = Time.time + slideDuration;
