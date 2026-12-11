@@ -196,6 +196,15 @@ public static class NexusFPSPlaymodeSmokeTest
         Require(economy.PurchaseGrenade(NexusGrenadeType.Flash) &&
             grenades.GetCount(NexusGrenadeType.Flash) == 2,
             "Flash grenade purchase did not update inventory.");
+        Require(grenades.AddGrenade(NexusGrenadeType.Flash, 1) &&
+            !grenades.AddGrenade(NexusGrenadeType.Flash, 1) &&
+            grenades.GetCount(NexusGrenadeType.Flash) == 3,
+            "Grenade inventory cap was not enforced.");
+        economy.AddCredits(500);
+        int creditsBeforeRejectedPurchase = economy.Credits;
+        Require(!economy.PurchaseGrenade(NexusGrenadeType.Flash) &&
+            economy.Credits == creditsBeforeRejectedPurchase,
+            "Rejected grenade purchase incorrectly consumed credits.");
         ValidateGrenadeEffects(grenades);
         Debug.Log("[NEXUS SMOKE] Armor mitigation, grenade inventory, purchases and effects passed.");
     }
@@ -228,6 +237,26 @@ public static class NexusFPSPlaymodeSmokeTest
         Require(damageable.health == 0, "Frag grenade did not damage an enemy inside its blast radius.");
         UnityEngine.Object.DestroyImmediate(fragObject);
         UnityEngine.Object.DestroyImmediate(fragTarget);
+
+        GameObject coveredTarget = new GameObject("NEXUS_SMOKE_CoveredFragTarget");
+        coveredTarget.transform.position = new Vector3(0f, 0f, -2.2f);
+        coveredTarget.AddComponent<SphereCollider>();
+        FPSDamageable coveredDamageable = coveredTarget.AddComponent<FPSDamageable>();
+        coveredDamageable.health = 100;
+        coveredTarget.AddComponent<NexusTeamMember>().SetTeam(1);
+        GameObject cover = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cover.name = "NEXUS_SMOKE_BlastCover";
+        cover.transform.position = new Vector3(0f, 0f, -1f);
+        cover.transform.localScale = new Vector3(2f, 2f, 0.25f);
+        GameObject coveredFragObject = new GameObject("NEXUS_SMOKE_CoveredFrag");
+        NexusThrownGrenade coveredFrag = coveredFragObject.AddComponent<NexusThrownGrenade>();
+        coveredFrag.Configure(NexusGrenadeType.Frag, 0);
+        detonate.Invoke(coveredFrag, null);
+        Require(coveredDamageable.health == 100,
+            "Frag grenade incorrectly damaged an enemy through solid cover.");
+        UnityEngine.Object.DestroyImmediate(coveredFragObject);
+        UnityEngine.Object.DestroyImmediate(cover);
+        UnityEngine.Object.DestroyImmediate(coveredTarget);
 
         GameObject flashTarget = new GameObject("NEXUS_SMOKE_FlashTarget");
         flashTarget.transform.position = Vector3.zero;
