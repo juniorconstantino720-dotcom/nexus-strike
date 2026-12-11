@@ -71,11 +71,21 @@ public sealed class NexusGrenadeSystem : MonoBehaviour
         if (amount <= 0) return false;
         switch (type)
         {
-            case NexusGrenadeType.Frag: fragCount += amount; break;
-            case NexusGrenadeType.Flash: flashCount += amount; break;
-            case NexusGrenadeType.Smoke: smokeCount += amount; break;
+            case NexusGrenadeType.Frag:
+                if (fragCount + amount > 3) return false;
+                fragCount += amount;
+                return true;
+            case NexusGrenadeType.Flash:
+                if (flashCount + amount > 3) return false;
+                flashCount += amount;
+                return true;
+            case NexusGrenadeType.Smoke:
+                if (smokeCount + amount > 3) return false;
+                smokeCount += amount;
+                return true;
+            default:
+                return false;
         }
-        return true;
     }
 
     public void CycleType()
@@ -200,7 +210,15 @@ public sealed class NexusThrownGrenade : MonoBehaviour
             if (ownerTeam >= 0 && targetTeam == ownerTeam)
                 continue;
 
-            float distance = Vector3.Distance(position, target.transform.position);
+            Vector3 targetPoint = hit.ClosestPoint(position);
+            Vector3 blastDelta = targetPoint - position;
+            float distance = blastDelta.magnitude;
+            if (distance > 0.01f && Physics.Raycast(position, blastDelta / distance,
+                out RaycastHit obstruction, distance, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore) &&
+                obstruction.collider.GetComponentInParent<FPSDamageable>() != target)
+                continue;
+
             float factor = Mathf.Clamp01(1f - distance / radius);
             int amount = Mathf.Max(1, Mathf.RoundToInt(maximumDamage * factor));
             int healthBefore = target.health;
@@ -237,7 +255,15 @@ public sealed class NexusThrownGrenade : MonoBehaviour
             int targetTeam = NexusTeamMember.ResolveTeam(bot.gameObject);
             if (ownerTeam >= 0 && targetTeam == ownerTeam) continue;
 
-            float distance = Vector3.Distance(position, bot.transform.position);
+            Vector3 targetPoint = hit.ClosestPoint(position);
+            Vector3 flashDelta = targetPoint - position;
+            float distance = flashDelta.magnitude;
+            if (distance > 0.01f && Physics.Raycast(position, flashDelta / distance,
+                out RaycastHit obstruction, distance, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore) &&
+                obstruction.collider.GetComponentInParent<NexusBotAI>() != bot)
+                continue;
+
             float duration = Mathf.Lerp(3.5f, 1.2f, Mathf.Clamp01(distance / radius));
             bot.ApplyFlash(duration);
         }
