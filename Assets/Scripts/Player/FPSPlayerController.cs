@@ -59,6 +59,7 @@ public class FPSPlayerController : MonoBehaviour
     private float slideUntil;
     private float nextSlideAt;
     private Vector3 slideDirection;
+    private readonly Collider[] standCheckResults = new Collider[12];
     private float trauma;
     private float cameraBobPhase;
 
@@ -150,7 +151,12 @@ public class FPSPlayerController : MonoBehaviour
         bool crouchToggle = (keyboard != null && (keyboard.leftCtrlKey.wasPressedThisFrame || keyboard.cKey.wasPressedThisFrame)) ||
                             NexusMobileControls.CrouchPressed(screen);
         if (crouchToggle && !sliding)
-            crouching = !crouching;
+        {
+            if (crouching)
+                crouching = CanStandUp();
+            else
+                crouching = true;
+        }
 
         aiming = (mouse != null && mouse.rightButton.isPressed) ||
                  (pad != null && pad.leftTrigger.ReadValue() > 0.35f) ||
@@ -271,7 +277,7 @@ public class FPSPlayerController : MonoBehaviour
             verticalVelocity = -2f;
         bool bufferedJump = Time.time - lastJumpPressedAt <= jumpBufferTime;
         bool canJump = Time.time - lastGroundedAt <= coyoteTime && !sliding && !crouching;
-        if (canJump && bufferedJump && (bunnyHop ? jumpHeld : jumpPressed))
+        if (canJump && bufferedJump && (!bunnyHop || jumpHeld))
         {
             verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
             lastJumpPressedAt = -100f;
@@ -288,6 +294,38 @@ public class FPSPlayerController : MonoBehaviour
             viewCamera.fieldOfView = Mathf.Lerp(
                 viewCamera.fieldOfView, wantedFov, aimTransitionSpeed * Time.deltaTime);
         }
+    }
+
+    private bool CanStandUp()
+    {
+        if (controller == null)
+            return true;
+
+        Vector3 scale = transform.lossyScale;
+        float radius = controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+        float height = Mathf.Max(standingHeight * Mathf.Abs(scale.y), radius * 2f);
+        Vector3 center = transform.TransformPoint(standingCenter);
+        Vector3 up = transform.up;
+        Vector3 bottom = center - up * (height * 0.5f - radius);
+        Vector3 top = center + up * (height * 0.5f - radius);
+
+        int count = Physics.OverlapCapsuleNonAlloc(
+            bottom, top, radius * 0.95f, standCheckResults,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+        // If the buffer fills, fail safely rather than standing through geometry.
+        if (count >= standCheckResults.Length)
+            return false;
+
+        for (int i = 0; i < count; i++)
+        {
+            Collider other = standCheckResults[i];
+            if (other == null || other == controller || other.transform.IsChildOf(transform))
+                continue;
+            return false;
+        }
+
+        return true;
     }
 
     public void ApplyWeaponRecoil(float verticalKick, float horizontalKick)
