@@ -109,7 +109,7 @@ public sealed class NexusMatchEconomy : MonoBehaviour
             return false;
 
         int cost = slot == 0 ? rifleCost : (slot == 2 ? sniperCost : -1);
-        if (cost < 0 || !TrySpend(cost))
+        if (cost < 0 || !system.CanEquipSlot(slot) || !TrySpend(cost))
             return false;
 
         system.EquipBoughtWeapon(slot);
