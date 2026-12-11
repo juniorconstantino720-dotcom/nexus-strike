@@ -267,7 +267,8 @@ public class FPSPlayerController : MonoBehaviour
                            (pad != null && pad.buttonSouth.wasPressedThisFrame) ||
                            NexusMobileControls.JumpPressed(screen);
         bool jumpHeld = (keyboard != null && keyboard.spaceKey.isPressed) ||
-                        (pad != null && pad.buttonSouth.isPressed);
+                        (pad != null && pad.buttonSouth.isPressed) ||
+                        NexusMobileControls.JumpHeld(screen);
         if (jumpPressed)
             lastJumpPressedAt = Time.time;
         if (controller.isGrounded)
