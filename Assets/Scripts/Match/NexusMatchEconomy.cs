@@ -120,10 +120,19 @@ public sealed class NexusMatchEconomy : MonoBehaviour
     {
         NexusGrenadeSystem grenades = FindAnyObjectByType<NexusGrenadeSystem>();
         if (grenades == null) return false;
+        if (type != NexusGrenadeType.Frag && type != NexusGrenadeType.Flash &&
+            type != NexusGrenadeType.Smoke)
+            return false;
+        if (grenades.GetCount(type) >= 3)
+            return false;
 
         int cost = type == NexusGrenadeType.Frag ? fragCost :
             type == NexusGrenadeType.Flash ? flashCost : smokeCost;
         if (!TrySpend(cost)) return false;
-        return grenades.AddGrenade(type, 1);
+        if (grenades.AddGrenade(type, 1)) return true;
+
+        // Keep the economy atomic if inventory validation ever rejects the item.
+        AddCredits(cost);
+        return false;
     }
 }
