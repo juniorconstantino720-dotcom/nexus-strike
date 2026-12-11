@@ -122,11 +122,46 @@ public class FPSPlayerController : MonoBehaviour
                 normalFieldOfView = viewCamera.fieldOfView;
         }
 
+        ConfigureFirstPersonBodyVisibility();
+
         if (!Application.isMobilePlatform)
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
+    }
+
+    private void ConfigureFirstPersonBodyVisibility()
+    {
+        if (viewCamera == null || playerCamera == null)
+            return;
+
+        // SampleScene already excludes layer 8 from the first-person camera.
+        // The operator prefab instance only overrides its root layer in YAML;
+        // its nested mesh objects otherwise remain on Default and render inside
+        // the player's own camera. Apply the same layer to the full body subtree,
+        // while preserving the camera child hierarchy that contains the weapon.
+        const int firstPersonBodyLayer = 8;
+        if ((viewCamera.cullingMask & (1 << firstPersonBodyLayer)) != 0)
+            return;
+
+        foreach (Transform child in transform)
+        {
+            if (child == playerCamera || playerCamera.IsChildOf(child))
+                continue;
+
+            SetLayerRecursively(child.gameObject, firstPersonBodyLayer);
+        }
+    }
+
+    private static void SetLayerRecursively(GameObject root, int layer)
+    {
+        if (root == null)
+            return;
+
+        root.layer = layer;
+        foreach (Transform child in root.transform)
+            SetLayerRecursively(child.gameObject, layer);
     }
 
     private void Update()
