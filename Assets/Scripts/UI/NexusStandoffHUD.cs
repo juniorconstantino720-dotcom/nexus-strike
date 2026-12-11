@@ -235,15 +235,20 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         }
         else
         {
-            Rect shopRect = new Rect(Screen.width - 136f, 8f, 58f, 48f);
-            if (GUI.Button(shopRect, "$", actionButton))
+            // Anchor the top-right actions inside the device safe area. The shop
+            // button also exposes the current credits without opening the panel.
+            Rect safe = Screen.safeArea;
+            float top = Mathf.Max(8f, Screen.height - safe.yMax + 8f);
+            float right = safe.xMax - 8f;
+            Rect shopRect = new Rect(right - 154f, top, 88f, 48f);
+            if (GUI.Button(shopRect, "$ " + (economy != null ? economy.Credits.ToString() : "0"), actionButton))
             {
                 showBuyMenu = true;
                 Time.timeScale = 0f;
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
-            if (GUI.Button(new Rect(Screen.width - 68f, 8f, 58f, 48f), "Ⅱ", actionButton))
+            if (GUI.Button(new Rect(right - 58f, top, 58f, 48f), "II", actionButton))
             {
                 showPause = true;
                 Time.timeScale = 0f;
