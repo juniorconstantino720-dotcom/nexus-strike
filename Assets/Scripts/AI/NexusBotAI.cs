@@ -31,6 +31,7 @@ public class NexusBotAI : MonoBehaviour
     public bool IsFlashed => Time.time < flashUntil;
     private float verticalVelocity;
     private float retargetAt;
+    private float targetAcquiredAt;
     private Vector3 wanderDirection;
     
     public enum BotDifficulty { Recruit, Soldier, Elite }
@@ -301,6 +302,8 @@ private void AcquireTarget()
             chosen = candidate;
         }
 
+        if (target != chosen)
+            targetAcquiredAt = Time.time;
         target = chosen;
         if (chosen != null)
         {
@@ -351,7 +354,12 @@ private bool HasSightTo(FPSDamageable candidate)
 
     private void TryShoot()
     {
-        if (Time.time < nextShot || target == null) return;
+        if (target == null || Time.time < nextShot ||
+            Time.time < targetAcquiredAt + ReactionDelay())
+            return;
+
+        // Every new visual acquisition has a readable reaction window. This
+        // prevents bots from firing on the exact frame they first spot a player.
         nextShot = Time.time + fireInterval + Random.Range(-0.12f, 0.18f);
         NexusGameAudio.PlayBotShot(transform.position);
         if (HasLineOfSight() && target != null && Random.value <= Accuracy())
