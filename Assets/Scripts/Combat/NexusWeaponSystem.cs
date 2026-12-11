@@ -191,6 +191,11 @@ public sealed class NexusWeaponSystem : MonoBehaviour
             Apply(slot);
     }
 
+    public bool CanEquipSlot(int slot)
+    {
+        return profiles != null && slot >= 0 && slot < profiles.Length;
+    }
+
     /// <summary>Instantly equips a slot, used when a weapon is bought mid-round.</summary>
     public void EquipBoughtWeapon(int slot)
     {
