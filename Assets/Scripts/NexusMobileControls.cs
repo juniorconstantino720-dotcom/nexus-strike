@@ -378,9 +378,9 @@ public static class NexusMobileControls
             }
         }
 
-        DrawDisc(stickCenter, stickDiameter * 1.08f, new Color(1f, 0.82f, 0.08f, ControlOpacity * 0.36f));
+        DrawDisc(stickCenter, stickDiameter * 1.08f, new Color(0.08f, 0.78f, 0.88f, ControlOpacity * 0.36f));
         DrawDisc(stickCenter, stickDiameter, new Color(0.02f, 0.035f, 0.05f, ControlOpacity * 1.35f));
-        DrawDisc(stickKnob, stickDiameter * 0.38f, new Color(1f, 0.82f, 0.08f, Mathf.Clamp(ControlOpacity * 1.75f, 0.35f, 0.82f)));
+        DrawDisc(stickKnob, stickDiameter * 0.38f, new Color(0.08f, 0.78f, 0.88f, Mathf.Clamp(ControlOpacity * 1.75f, 0.35f, 0.82f)));
 
         DrawLayoutAction("grenade", ThrowGrenadeZone, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
         DrawLayoutAction("jump", JumpZone, "↑", "PULAR", false, JumpPressed(screen));
@@ -388,7 +388,7 @@ public static class NexusMobileControls
 
         Rect fire = LayoutZone("fire", FireZone);
         DrawDisc(fire.center, LayoutDiameter("fire", FireZone) * 1.16f,
-            new Color(1f, 0.82f, 0.08f, ControlOpacity * 1.12f));
+            new Color(0.08f, 0.78f, 0.88f, ControlOpacity * 1.12f));
         DrawAction(fire.center, LayoutDiameter("fire", FireZone), "●", "ATIRAR", true, FireHeld(screen));
 
         DrawLayoutAction("aim", AimZone, "◎", "MIRAR", false, AimHeld(screen));
