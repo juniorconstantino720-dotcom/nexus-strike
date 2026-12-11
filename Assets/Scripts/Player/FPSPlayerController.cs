@@ -20,6 +20,10 @@ public class FPSPlayerController : MonoBehaviour
     public float maxLookAngle = 85f;
     [SerializeField] private float aimFieldOfView = 60f;
     [SerializeField] private float aimTransitionSpeed = 14f;
+    [SerializeField, Range(0f, 8f)] private float sprintFieldOfViewBoost = 4.5f;
+    [SerializeField, Range(0f, 0.08f)] private float walkBobAmplitude = 0.018f;
+    [SerializeField, Range(0f, 0.08f)] private float sprintBobAmplitude = 0.034f;
+    [SerializeField, Range(2f, 18f)] private float cameraBobFrequency = 8.5f;
 
     [Header("Crouch")]
     [SerializeField] private float crouchHeightMultiplier = 0.62f;
@@ -56,6 +60,7 @@ public class FPSPlayerController : MonoBehaviour
     private float nextSlideAt;
     private Vector3 slideDirection;
     private float trauma;
+    private float cameraBobPhase;
 
     [Header("Feedback")]
     [SerializeField] private float traumaDecay = 1.7f;
@@ -174,6 +179,20 @@ public class FPSPlayerController : MonoBehaviour
             Vector3 cameraPosition = cameraStartLocalPosition;
             if (crouching || sliding)
                 cameraPosition.y -= crouchCameraDrop;
+
+            // Subtle, speed-scaled locomotion feedback adds weight without
+            // making mobile aiming uncomfortable or producing large camera sway.
+            float horizontalSpeed = new Vector3(planarVelocity.x, 0f, planarVelocity.z).magnitude;
+            if (controller.isGrounded && horizontalSpeed > 0.35f && !sliding)
+            {
+                float speedRatio = Mathf.Clamp01(horizontalSpeed / Mathf.Max(0.1f, sprintSpeed));
+                cameraBobPhase += Time.deltaTime * cameraBobFrequency * Mathf.Lerp(0.75f, 1.2f, speedRatio);
+                float amplitude = sprinting ? sprintBobAmplitude : walkBobAmplitude;
+                if (crouching) amplitude *= 0.65f;
+                if (aiming) amplitude *= 0.30f;
+                cameraPosition.y += Mathf.Sin(cameraBobPhase * 2f) * amplitude;
+                cameraPosition.x += Mathf.Cos(cameraBobPhase) * amplitude * 0.24f;
+            }
             cameraPosition += new Vector3(shakeYaw * 0.0018f, shakePitch * 0.0018f, 0f);
             playerCamera.localPosition = Vector3.Lerp(
                 playerCamera.localPosition, cameraPosition, 14f * Time.deltaTime);
@@ -264,7 +283,8 @@ public class FPSPlayerController : MonoBehaviour
 
         if (viewCamera != null)
         {
-            float wantedFov = aiming ? aimFieldOfView : normalFieldOfView;
+            float wantedFov = aiming ? aimFieldOfView :
+                normalFieldOfView + (sprinting ? sprintFieldOfViewBoost : 0f);
             viewCamera.fieldOfView = Mathf.Lerp(
                 viewCamera.fieldOfView, wantedFov, aimTransitionSpeed * Time.deltaTime);
         }
