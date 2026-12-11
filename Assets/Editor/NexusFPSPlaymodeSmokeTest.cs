@@ -150,6 +150,7 @@ public static class NexusFPSPlaymodeSmokeTest
         Require(deathmatch != null, "NexusDeathmatchManager missing.");
         Require(squad != null, "NexusSquadMatchController missing.");
         ValidateAwarenessOverlay(player);
+        ValidateFirstPersonBodyCulling(player);
 
         FPSDamageable playerDamageable = player.GetComponent<FPSDamageable>();
         Require(playerDamageable != null && IsRegisteredDamageable(playerDamageable),
@@ -457,6 +458,37 @@ public static class NexusFPSPlaymodeSmokeTest
             Require(!line.enabled || line.positionCount == 0,
                 "A player-facing awareness/FOV debug line is still visible on the ground.");
         }
+    }
+
+    private static void ValidateFirstPersonBodyCulling(FPSPlayerController player)
+    {
+        Camera playerCamera = player.GetComponentInChildren<Camera>(true);
+        Require(playerCamera != null, "Player camera is missing for first-person body culling.");
+
+        const int firstPersonBodyLayer = 8;
+        Require((playerCamera.cullingMask & (1 << firstPersonBodyLayer)) == 0,
+            "Player camera must exclude the dedicated first-person body layer.");
+
+        bool foundBodyRenderer = false;
+        foreach (Transform child in player.transform)
+        {
+            if (child == playerCamera.transform || playerCamera.transform.IsChildOf(child))
+                continue;
+
+            Renderer[] renderers = child.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                if (renderer == null)
+                    continue;
+
+                foundBodyRenderer = true;
+                Require(renderer.gameObject.layer == firstPersonBodyLayer,
+                    "Player body mesh " + renderer.name + " is still visible to the first-person camera.");
+            }
+        }
+
+        Require(foundBodyRenderer, "No player body renderer was found to validate first-person visibility.");
     }
 
     private static bool IsRegisteredDamageable(FPSDamageable target)
