@@ -30,8 +30,8 @@ public static class NexusVisualTheme
             if (orangeGradient == null)
             {
                 orangeGradient = Make(2, 64, (x, y) =>
-                    Color.Lerp(new Color(0.12f, 0.25f, 0.18f, 1f),
-                               new Color(0.32f, 0.49f, 0.30f, 1f), y / 63f));
+                    Color.Lerp(new Color(0.66f, 0.15f, 0.035f, 1f),
+                               new Color(1.00f, 0.48f, 0.10f, 1f), y / 63f));
                 orangeGradient.wrapMode = TextureWrapMode.Clamp;
                 orangeGradient.filterMode = FilterMode.Bilinear;
             }
