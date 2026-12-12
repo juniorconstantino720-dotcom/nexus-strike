@@ -114,6 +114,74 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         Apply(1);
         ApplySkin();
         UpgradeRifleVisual(akmVisual);
+        TryUseRealPistolVisual();
+    }
+
+
+    /// <summary>
+    /// Round 6: the 4K Pistol 2 model was in the repo but never referenced.
+    /// A Resources copy now replaces the scene pistol visual when it loads;
+    /// auto-fit by bounds keeps unknown pack scale/origin from breaking the
+    /// viewmodel, and any failure leaves the previous visual untouched.
+    /// </summary>
+    private void TryUseRealPistolVisual()
+    {
+        GameObject prefab = Resources.Load<GameObject>("NexusAssets/Pistol2");
+        if (prefab == null)
+            return;
+        if (pistolVisual == null)
+        {
+            pistolVisual = new GameObject("NEXUS_Weapon_Pistol");
+            pistolVisual.transform.SetParent(transform, false);
+        }
+
+        GameObject model = Instantiate(prefab, pistolVisual.transform, false);
+        model.name = "Pistol2_RealModel";
+        Collider[] colliders = model.GetComponentsInChildren<Collider>();
+        for (int i = 0; i < colliders.Length; i++)
+            colliders[i].enabled = false;
+
+        Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0)
+        {
+            Destroy(model);
+            return;
+        }
+
+        Bounds bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+            bounds.Encapsulate(renderers[i].bounds);
+        float longest = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+        if (longest < 0.001f)
+        {
+            Destroy(model);
+            return;
+        }
+
+        // Point the longest axis (the barrel) down +Z like the other visuals.
+        if (bounds.size.x >= bounds.size.y && bounds.size.x >= bounds.size.z)
+            model.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+        else if (bounds.size.y > bounds.size.z)
+            model.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+        float scale = 0.30f / longest;
+        model.transform.localScale = Vector3.one * scale;
+
+        bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+            bounds.Encapsulate(renderers[i].bounds);
+        model.transform.position += pistolVisual.transform.position - bounds.center;
+
+        // Hide the previous scene pistol parts now that the real model is in.
+        Renderer[] existing = pistolVisual.GetComponentsInChildren<Renderer>();
+        for (int i = 0; i < existing.Length; i++)
+        {
+            bool isNew = false;
+            for (int j = 0; j < renderers.Length; j++)
+                if (existing[i] == renderers[j]) { isNew = true; break; }
+            if (!isNew)
+                existing[i].enabled = false;
+        }
     }
 
     private static GameObject FindChild(Transform root, string targetName)

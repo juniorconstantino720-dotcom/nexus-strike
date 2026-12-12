@@ -268,3 +268,49 @@ Aplicado nesta rodada:
 - [ ] Lobby armas: trocar skin/adesivo/amuleto e ver no jogo
 - [ ] Perfil: rank e classe aparecem; loja compra SMG/shotgun
 - [ ] Regressão: login, HUD, modos DM/Squad, respawn
+
+## Rodada 6 — assets pesados parados no repo (2026-12-12)
+
+Gilson apontou: já tinha asset pesado no GitHub sem uso. Inventário
+(tamanhos do repo; LFS onde indicado) e destino de cada um:
+
+### Aproveitados nesta rodada
+Cópias de prefab em `Assets/Resources/NexusAssets/` (GUIDs internos de
+mesh/material preservados; só assim entram no build, pois a única cena
+do build é a SampleScene) + `NexusAssetDressing` posicionando com
+auto-fit por bounds, chão em y=0 e BoxCollider:
+- Container industrial (texturas TGA ~12 MB cada no repo, import cap
+  2048): perímetro e cover no meio do mapa.
+- Barril, lixeira, caixa de madeira, road block, gerador, tanque de
+  óleo (TGAs ~2–12 MB): skyline industrial + cover.
+- **Pistola real do 4K 3D Weapons Mega Pack** (`Pistol 2.prefab`,
+  texturas 4K): substitui o visual da pistola com auto-fit; se não
+  carregar, mantém o visual anterior.
+
+### Pesados documentados, sem uso seguro agora (nada deletado)
+- `Assets/Models/Characters/Nexus_Soldier_Rigged.glb` e
+  `Nexus_Soldier_Rigged_1.glb`: ~31 MB cada, aparentemente duplicados.
+  Trocar o modelo dos bots exige validar rig/animação em aparelho;
+  candidato a remover duplicata só com autorização do Gilson.
+- `Assets/RPG_FPS_game_assets_industrial/Map_v1/Lightmap-0_comp_light.exr`:
+  ~38,6 MB, lightmap da cena de showcase do pack, não da SampleScene.
+- `Assets/Weapons_ChamferZone/AKM/textures/`: ~133 MB no total
+  (normal ~79 MB). O AKM da cena já usa o modelo; ligar essas texturas
+  4K/8K no iPhone exige baixar import cap e validar performance.
+- Kenney City Kits (Commercial/Industrial/Roads/Suburban): usados só
+  pelo editor `NexusMapBuilder` (cena BigCityMap fora do build).
+  Entrar no jogo exige gerar/incluir a cena ou dressing por Resources.
+- PolyHaven PBR 1K (~13 MB) e prefabs PH_Modular*: materiais já
+  referenciados; facades grandes (400–524 KB de prefab) ficam para
+  rodada de mapa com teste de FPS.
+- `ExternalAssets/Downloaded` vs `Imported`: GLBs duplicados
+  (tanque, torre, container etc.); MapBuilder usa os de `Imported`.
+- LowPolySoldiers_demo, HorrorTools/MacLessBuilder, Screenshots,
+  TutorialInfo: demo/ferramenta, sem uso em gameplay.
+
+### Checklist iPhone — rodada 6
+- [ ] Mapa com containers/tanques/lixeiras no perímetro e cover novo
+- [ ] Colisão nos props novos (não atravessar container/caixa)
+- [ ] Pistola com modelo real, tamanho/orientação certos na mão
+- [ ] FPS/temperatura sem piora visível (texturas novas no build)
+- [ ] Regressão: login, HUD, modos, troca de arma, respawn
