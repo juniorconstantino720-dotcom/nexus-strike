@@ -94,6 +94,34 @@ public sealed class NexusGrenadeSystem : MonoBehaviour
         NexusStandoffHUD.ShowBanner(SelectedLabel + "  x" + SelectedCount, 0.7f);
     }
 
+    /// <summary>Bot frag throw toward a point (tactical bots, phase 5).</summary>
+    public static void ThrowFrom(Vector3 origin, Vector3 targetPoint, int team)
+    {
+        GameObject grenade = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        grenade.name = "NEXUS_Bot_FRAG_Grenade";
+        grenade.transform.position = origin;
+        grenade.transform.localScale = Vector3.one * 0.18f;
+        Renderer renderer = grenade.GetComponent<Renderer>();
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        if (renderer != null && shader != null)
+        {
+            Material material = new Material(shader);
+            material.color = new Color(0.18f, 0.22f, 0.17f);
+            renderer.material = material;
+        }
+        Rigidbody body = grenade.AddComponent<Rigidbody>();
+        body.mass = 0.35f;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        Vector3 toTarget = targetPoint - origin;
+        float distance = toTarget.magnitude;
+        Vector3 velocity = toTarget.normalized * Mathf.Max(6f, distance * 0.85f) +
+            Vector3.up * Mathf.Max(2.5f, distance * 0.32f);
+        body.AddForce(velocity, ForceMode.VelocityChange);
+        NexusThrownGrenade thrown = grenade.AddComponent<NexusThrownGrenade>();
+        thrown.Configure(NexusGrenadeType.Frag, team);
+    }
+
     public bool ThrowSelected()
     {
         if (aimCamera == null || SelectedCount <= 0)

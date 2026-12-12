@@ -5,9 +5,8 @@ using UnityEngine;
 /// Inert unless PlayerPrefs "NEXUS_MODE" == "defuse", so deathmatch and
 /// squad modes are untouched. Sites come from "Site_A"/"Site_B" markers
 /// when present; otherwise the two farthest Bot_Spawn_ markers are used.
-/// Player plants by holding position inside a site, then must defend;
-/// standing on the planted device defuses it (training/defense loop).
-/// Bot plant/defuse behaviour is roadmap, not faked here.
+/// Player or an enemy bot plants by holding position inside a site;
+/// the player or a friendly bot defuses by holding position on the device.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class NexusDefuseObjective : MonoBehaviour
@@ -26,6 +25,10 @@ public sealed class NexusDefuseObjective : MonoBehaviour
     private float holdProgress;
     private float nextBeepAt;
     private FPSPlayerController player;
+    private NexusBotAI assignedBot;
+    private float botHoldProgress;
+    private float nextBotScanAt;
+    private bool plantedByEnemy;
 
     public bool IsActive => hasSites;
     public bool IsPlanted => planted;
@@ -33,12 +36,20 @@ public sealed class NexusDefuseObjective : MonoBehaviour
 
     private void Start()
     {
+        ActivateIfSelected();
+    }
+
+    /// <summary>Called from the lobby when Defuse is picked after scene load.</summary>
+    public void ActivateIfSelected()
+    {
         if (PlayerPrefs.GetString("NEXUS_MODE", "") != "defuse")
         {
             enabled = false;
             return;
         }
-        ResolveSites();
+        enabled = true;
+        if (!hasSites)
+            ResolveSites();
         if (hasSites)
             NexusStandoffHUD.ShowBanner("MODO DEFUSE: PLANTE NO SITE A OU B", 3f);
     }
@@ -81,6 +92,7 @@ public sealed class NexusDefuseObjective : MonoBehaviour
         if (player == null) return;
 
         Vector3 pos = player.transform.position;
+        UpdateBots();
         if (!planted)
         {
             bool inSite = FlatDistance(pos, siteA) <= SiteRadius ||
@@ -89,6 +101,7 @@ public sealed class NexusDefuseObjective : MonoBehaviour
             if (holdProgress >= PlantSeconds)
             {
                 planted = true;
+                plantedByEnemy = false;
                 plantedAt = pos;
                 bombEndsAt = Time.time + BombSeconds;
                 holdProgress = 0f;
@@ -124,6 +137,80 @@ public sealed class NexusDefuseObjective : MonoBehaviour
             holdProgress = 0f;
             NexusGameAudio.PlayExplosion(plantedAt);
             NexusStandoffHUD.ShowBanner("DETONOU!", 2.5f);
+        }
+    }
+
+    private void UpdateBots()
+    {
+        if (Time.time < nextBotScanAt && assignedBot != null &&
+            assignedBot.gameObject.activeInHierarchy)
+        {
+            // Still accumulate hold progress between scans.
+        }
+        else
+        {
+            nextBotScanAt = Time.time + 1.5f;
+            int playerTeam = NexusTeamMember.ResolveTeam(player.gameObject);
+            NexusBotAI[] bots = FindObjectsByType<NexusBotAI>(FindObjectsSortMode.None);
+            NexusBotAI chosen = null;
+            float bestDistance = float.MaxValue;
+            Vector3 goal = planted ? plantedAt :
+                (Random.value < 0.5f ? siteA : siteB);
+            foreach (NexusBotAI bot in bots)
+            {
+                if (bot == null || !bot.gameObject.activeInHierarchy) continue;
+                bool enemy = playerTeam < 0 || bot.TeamId != playerTeam;
+                // Not planted: an enemy bot attacks a site. Planted by enemy:
+                // a friendly bot helps defuse. Planted by player: enemies rush it.
+                bool wanted = !planted ? enemy : (plantedByEnemy ? !enemy : enemy);
+                if (!wanted) continue;
+                float d = FlatDistance(bot.transform.position, goal);
+                if (d < bestDistance) { bestDistance = d; chosen = bot; }
+            }
+            if (assignedBot != null && assignedBot != chosen)
+                assignedBot.ClearObjectiveDestination();
+            assignedBot = chosen;
+            if (assignedBot != null)
+                assignedBot.SetObjectiveDestination(goal);
+        }
+
+        if (assignedBot == null || !assignedBot.gameObject.activeInHierarchy)
+        {
+            botHoldProgress = 0f;
+            return;
+        }
+
+        if (!planted)
+        {
+            Vector3 botPos = assignedBot.transform.position;
+            bool inSite = FlatDistance(botPos, siteA) <= SiteRadius ||
+                          FlatDistance(botPos, siteB) <= SiteRadius;
+            botHoldProgress = inSite ? botHoldProgress + Time.deltaTime : 0f;
+            if (botHoldProgress >= PlantSeconds)
+            {
+                planted = true;
+                plantedByEnemy = true;
+                plantedAt = botPos;
+                bombEndsAt = Time.time + BombSeconds;
+                botHoldProgress = 0f;
+                nextBotScanAt = 0f;
+                NexusStandoffHUD.ShowBanner("INIMIGO PLANTOU: DEFUSE!", 3f);
+            }
+        }
+        else if (plantedByEnemy)
+        {
+            bool onDevice = FlatDistance(assignedBot.transform.position, plantedAt) <=
+                SiteRadius * 0.7f;
+            botHoldProgress = onDevice ? botHoldProgress + Time.deltaTime : 0f;
+            if (botHoldProgress >= DefuseSeconds)
+            {
+                planted = false;
+                plantedByEnemy = false;
+                botHoldProgress = 0f;
+                nextBotScanAt = 0f;
+                NexusStandoffHUD.ShowBanner("ALIADO DEFUSOU!", 2.5f);
+                NexusAccountProgression.AddXP(50);
+            }
         }
     }
 

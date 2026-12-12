@@ -38,6 +38,8 @@ public class FPSWeapon : MonoBehaviour
     private float falloffEnd = 60f;
     private float minDamageFactor = 0.55f;
     private int burstShots;
+    [HideInInspector] public int pelletCount = 1;
+    [HideInInspector] public float shotNoise = 58f;
     private float lastShotAt = -10f;
 
     /// <summary>Per-category handling, set by NexusWeaponSystem on equip.</summary>
@@ -208,9 +210,10 @@ private void ResolvePlayerController()
             NexusStandoffHUD.ShowBanner("POUCA MUNICAO", 0.8f);
         burstShots = Time.time - lastShotAt <= 0.35f ? burstShots + 1 : 0;
         lastShotAt = Time.time;
-        NexusNoiseSystem.Emit(transform.position, 58f, transform, "gunshot");
+        bool silenced = PlayerPrefs.GetInt("NEXUS_SILENCER", 0) == 1;
+        NexusNoiseSystem.Emit(transform.position, silenced ? shotNoise * 0.35f : shotNoise, transform, "gunshot");
         ShotFired?.Invoke();
-        NexusGameAudio.PlayShot(transform.position);
+        NexusGameAudio.PlayShot(transform.position, silenced ? 0.4f : 0.85f);
         NexusGameFeel.Shake(0.16f);
 
         bool aiming = playerController != null && playerController.IsAiming;
@@ -223,82 +226,86 @@ private void ResolvePlayerController()
             spread += movingSpread * movementMultiplier;
         }
         spreadBloom = Mathf.Min(maxSpreadBloom, spreadBloom + spreadPerShot);
-        Quaternion spreadRotation = Quaternion.Euler(
-            Random.Range(-spread, spread), Random.Range(-spread, spread), 0f);
-        Vector3 direction = spreadRotation * aimCamera.transform.forward;
-        Vector3 origin = aimCamera.transform.position + direction * 0.28f;
-        Vector3 endPoint = origin + direction * range;
-
-        if (Physics.Raycast(origin, direction, out RaycastHit hit, range,
-            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        int pellets = Mathf.Clamp(pelletCount, 1, 12);
+        for (int pellet = 0; pellet < pellets; pellet++)
         {
-            endPoint = hit.point;
-            FPSDamageable target = hit.collider.GetComponentInParent<FPSDamageable>();
-            bool fleshHit = false;
-            if (target != null && target.health > 0)
+            Quaternion spreadRotation = Quaternion.Euler(
+                Random.Range(-spread, spread), Random.Range(-spread, spread), 0f);
+            Vector3 direction = spreadRotation * aimCamera.transform.forward;
+            Vector3 origin = aimCamera.transform.position + direction * 0.28f;
+            Vector3 endPoint = origin + direction * range;
+
+            if (Physics.Raycast(origin, direction, out RaycastHit hit, range,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                int ownerTeam = NexusTeamMember.ResolveTeam(transform.root.gameObject);
-                int targetTeam = NexusTeamMember.ResolveTeam(target.gameObject);
-                bool friendly = ownerTeam >= 0 && targetTeam == ownerTeam;
-
-                if (!friendly)
+                endPoint = hit.point;
+                FPSDamageable target = hit.collider.GetComponentInParent<FPSDamageable>();
+                bool fleshHit = false;
+                if (target != null && target.health > 0)
                 {
-                    int healthBefore = target.health;
-                    bool headshot = hit.point.y >= target.transform.position.y + 1.42f ||
-                                    hit.collider.name.ToLowerInvariant().Contains("head");
-                    // Body-region damage + distance falloff (tactical TTK):
-                    // head x2, torso x1, legs x0.75, fading past falloffStart.
-                    float regionFactor = headshot ? 2f :
-                        (hit.point.y < target.transform.position.y + 0.75f ? 0.75f : 1f);
-                    float falloff = Mathf.Lerp(1f, minDamageFactor,
-                        Mathf.InverseLerp(falloffStart, falloffEnd, hit.distance));
-                    int appliedDamage = Mathf.Max(1,
-                        Mathf.RoundToInt(damage * regionFactor * falloff));
-                    target.TakeDamage(appliedDamage);
+                    int ownerTeam = NexusTeamMember.ResolveTeam(transform.root.gameObject);
+                    int targetTeam = NexusTeamMember.ResolveTeam(target.gameObject);
+                    bool friendly = ownerTeam >= 0 && targetTeam == ownerTeam;
 
-                    if (target.health < healthBefore)
+                    if (!friendly)
                     {
-                        fleshHit = true;
-                        HitConfirmed?.Invoke();
-                        if (Application.isMobilePlatform && Time.unscaledTime >= nextHitHapticAt)
-                        {
-                            Handheld.Vibrate();
-                            nextHitHapticAt = Time.unscaledTime + 0.14f;
-                        }
-                        NexusStandoffHUD.AddKillMarker(headshot);
-                        // Audible hit confirmation on every landed shot; the
-                        // lethal shot keeps its distinct kill sound below.
-                        if (target.health > 0)
-                            NexusGameAudio.PlayHitmarker(headshot);
-                        NexusGameFeel.Shake(0.05f);
+                        int healthBefore = target.health;
+                        bool headshot = hit.point.y >= target.transform.position.y + 1.42f ||
+                                        hit.collider.name.ToLowerInvariant().Contains("head");
+                        // Body-region damage + distance falloff (tactical TTK):
+                        // head x2, torso x1, legs x0.75, fading past falloffStart.
+                        float regionFactor = headshot ? 2f :
+                            (hit.point.y < target.transform.position.y + 0.75f ? 0.75f : 1f);
+                        float falloff = Mathf.Lerp(1f, minDamageFactor,
+                            Mathf.InverseLerp(falloffStart, falloffEnd, hit.distance));
+                        int appliedDamage = Mathf.Max(1,
+                            Mathf.RoundToInt(damage * regionFactor * falloff));
+                        target.TakeDamage(appliedDamage);
 
-                        if (healthBefore > 0 && target.health <= 0 && targetTeam != ownerTeam)
+                        if (target.health < healthBefore)
                         {
-                            NexusGameAudio.PlayKill();
-                            if (NexusAccountProgression.RegisterKill(headshot))
-                                NexusStandoffHUD.ShowBanner("MISSAO DIARIA COMPLETA +200 XP", 2f);
-                            NexusGameFeel.HitStop(0.06f, 0.12f);
-                            NexusDeathmatchManager manager = NexusDeathmatchManager.Instance;
-                            if (cachedSquad == null)
-                                cachedSquad = FindObjectOfType<NexusSquadMatchController>();
-                            NexusSquadMatchController squad = cachedSquad;
-                            if (manager != null && manager.IsRunning)
-                                NexusDeathmatchManager.ReportPlayerKill(displayName, headshot);
-                            else if (squad != null && squad.IsActive)
+                            fleshHit = true;
+                            HitConfirmed?.Invoke();
+                            if (Application.isMobilePlatform && Time.unscaledTime >= nextHitHapticAt)
                             {
-                                NexusMatchEconomy.Instance?.RewardKill();
-                                NexusAccountProgression.AddXP(50);
-                                NexusStandoffHUD.AddKill("VOCE", "INIMIGO", displayName, headshot);
-                                NexusStandoffHUD.AddKillMarker(headshot);
+                                Handheld.Vibrate();
+                                nextHitHapticAt = Time.unscaledTime + 0.14f;
+                            }
+                            NexusStandoffHUD.AddKillMarker(headshot);
+                            // Audible hit confirmation on every landed shot; the
+                            // lethal shot keeps its distinct kill sound below.
+                            if (target.health > 0)
+                                NexusGameAudio.PlayHitmarker(headshot);
+                            NexusGameFeel.Shake(0.05f);
+
+                            if (healthBefore > 0 && target.health <= 0 && targetTeam != ownerTeam)
+                            {
+                                NexusGameAudio.PlayKill();
+                                if (NexusAccountProgression.RegisterKill(headshot))
+                                    NexusStandoffHUD.ShowBanner("MISSAO DIARIA COMPLETA +200 XP", 2f);
+                                NexusGameFeel.HitStop(0.06f, 0.12f);
+                                NexusDeathmatchManager manager = NexusDeathmatchManager.Instance;
+                                if (cachedSquad == null)
+                                    cachedSquad = FindObjectOfType<NexusSquadMatchController>();
+                                NexusSquadMatchController squad = cachedSquad;
+                                if (manager != null && manager.IsRunning)
+                                    NexusDeathmatchManager.ReportPlayerKill(displayName, headshot);
+                                else if (squad != null && squad.IsActive)
+                                {
+                                    NexusMatchEconomy.Instance?.RewardKill();
+                                    NexusAccountProgression.AddXP(50);
+                                    NexusStandoffHUD.AddKill("VOCE", "INIMIGO", displayName, headshot);
+                                    NexusStandoffHUD.AddKillMarker(headshot);
+                                }
                             }
                         }
                     }
                 }
+                CreateImpact(hit, fleshHit);
             }
-            CreateImpact(hit, fleshHit);
-        }
 
-        ShowTracer(origin, endPoint);
+            ShowTracer(origin, endPoint);
+        }
         if (muzzleLight != null)
         {
             muzzleLight.enabled = true;

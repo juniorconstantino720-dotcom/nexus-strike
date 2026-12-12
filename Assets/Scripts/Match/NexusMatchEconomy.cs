@@ -12,6 +12,8 @@ public sealed class NexusMatchEconomy : MonoBehaviour
     [SerializeField] private int ammoCost = 250;
     [SerializeField] private int rifleCost = 500;
     [SerializeField] private int sniperCost = 1200;
+    [SerializeField] private int smgCost = 700;
+    [SerializeField] private int shotgunCost = 900;
     [SerializeField] private int fragCost = 300;
     [SerializeField] private int flashCost = 200;
     [SerializeField] private int smokeCost = 300;
@@ -101,14 +103,15 @@ public sealed class NexusMatchEconomy : MonoBehaviour
         return true;
     }
 
-    /// <summary>Buys and instantly equips a weapon. Slot 0 = rifle, 2 = sniper.</summary>
+    /// <summary>Buys and instantly equips a weapon. Slots: 0 rifle, 2 sniper, 4 SMG, 5 shotgun.</summary>
     public bool PurchaseWeapon(int slot)
     {
         NexusWeaponSystem system = FindAnyObjectByType<NexusWeaponSystem>();
         if (system == null)
             return false;
 
-        int cost = slot == 0 ? rifleCost : (slot == 2 ? sniperCost : -1);
+        int cost = slot == 0 ? rifleCost : slot == 2 ? sniperCost :
+            slot == 4 ? smgCost : slot == 5 ? shotgunCost : -1;
         if (cost < 0 || !system.CanEquipSlot(slot) || !TrySpend(cost))
             return false;
 

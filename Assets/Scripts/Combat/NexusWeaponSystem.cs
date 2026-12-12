@@ -19,12 +19,14 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         public float noise;
     }
 
-    [SerializeField] private Profile[] profiles = new Profile[4]
+    [SerializeField] private Profile[] profiles = new Profile[6]
     {
         new Profile { name = "RIFLE", damage = 34, magazine = 30, fireRate = 0.11f, range = 120f, noise = 58f },
         new Profile { name = "PISTOLA", damage = 40, magazine = 15, fireRate = 0.22f, range = 60f, noise = 36f },
         new Profile { name = "SNIPER", damage = 100, magazine = 5, fireRate = 1.15f, range = 250f, noise = 72f },
-        new Profile { name = "FACA", damage = 55, magazine = 1, fireRate = 0.55f, range = 2.2f, noise = 2f }
+        new Profile { name = "FACA", damage = 55, magazine = 1, fireRate = 0.55f, range = 2.2f, noise = 2f },
+        new Profile { name = "SMG", damage = 22, magazine = 32, fireRate = 0.07f, range = 70f, noise = 44f },
+        new Profile { name = "SHOTGUN", damage = 13, magazine = 6, fireRate = 0.85f, range = 35f, noise = 66f }
     };
 
     private FPSWeapon weapon;
@@ -47,8 +49,8 @@ public sealed class NexusWeaponSystem : MonoBehaviour
     private static bool rifleUpgraded;
     private int index;
     private float nextSwitch;
-    private readonly int[] loadedBySlot = { 30, 15, 5, 0 };
-    private readonly int[] reserveBySlot = { 90, 45, 15, 0 };
+    private readonly int[] loadedBySlot = { 30, 15, 5, 0, 32, 6 };
+    private readonly int[] reserveBySlot = { 90, 45, 15, 0, 96, 24 };
 
     public string CurrentName => profiles != null && profiles.Length > 0
         ? profiles[Mathf.Clamp(index, 0, profiles.Length - 1)].name
@@ -158,6 +160,8 @@ public sealed class NexusWeaponSystem : MonoBehaviour
             if (kb.digit2Key.wasPressedThisFrame) wanted = 1;
             if (kb.digit3Key.wasPressedThisFrame) wanted = 2;
             if (kb.digit4Key.wasPressedThisFrame) wanted = 3;
+            if (kb.digit5Key.wasPressedThisFrame) wanted = 4;
+            if (kb.digit6Key.wasPressedThisFrame) wanted = 5;
         }
         if (mouse != null && !Application.isMobilePlatform)
         {
@@ -206,7 +210,7 @@ public sealed class NexusWeaponSystem : MonoBehaviour
     private void Apply(int i)
     {
         if (profiles == null || profiles.Length == 0) return;
-        if (weapon != null && index >= 0 && index < 3)
+        if (weapon != null && index >= 0 && index != 3 && index < loadedBySlot.Length)
         {
             loadedBySlot[index] = weapon.ammo;
             reserveBySlot[index] = weapon.reserveAmmo;
@@ -214,7 +218,8 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
         index = Mathf.Clamp(i, 0, profiles.Length - 1);
 
-        if (akmVisual != null) akmVisual.SetActive(index == 0);
+        // SMG/shotgun reuse the rifle visual until dedicated models exist.
+        if (akmVisual != null) akmVisual.SetActive(index == 0 || index == 4 || index == 5);
         if (pistolVisual != null) pistolVisual.SetActive(index == 1);
         if (sniperVisual != null) sniperVisual.SetActive(index == 2);
         if (knifeVisual != null) knifeVisual.SetActive(index == 3);
@@ -239,8 +244,14 @@ public sealed class NexusWeaponSystem : MonoBehaviour
                     weapon.ConfigureHandling(true, 1.9f, 0.35f, 0.05f, 1.05f, 0.30f, 20f, 60f, 0.55f);
                 else if (index == 1)
                     weapon.ConfigureHandling(false, 1.3f, 0.28f, 0.04f, 0.80f, 0.18f, 12f, 40f, 0.45f);
+                else if (index == 4)
+                    weapon.ConfigureHandling(true, 1.5f, 0.55f, 0.22f, 0.55f, 0.35f, 8f, 32f, 0.35f);
+                else if (index == 5)
+                    weapon.ConfigureHandling(false, 2.4f, 2.60f, 1.40f, 2.20f, 0.40f, 4f, 18f, 0.15f);
                 else
                     weapon.ConfigureHandling(false, 2.6f, 1.60f, 0.01f, 2.40f, 0.10f, 80f, 220f, 0.90f);
+                weapon.pelletCount = index == 5 ? 8 : 1;
+                weapon.shotNoise = profile.noise;
                 weapon.ResetShotHandling();
             }
         }

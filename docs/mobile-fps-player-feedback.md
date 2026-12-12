@@ -175,3 +175,35 @@ Aplicado nesta rodada:
 - [ ] Passos de bot audíveis e direcionais; bot longe erra mais que bot perto
 - [ ] Aviso "POUCA MUNICAO" em 5 balas; missão diária completa em 10 kills
 - [ ] Regressão: login, HUD, troca de arma, compra, respawn
+
+## Rodada 4 — todas as fases do roadmap (2026-12-12)
+
+- **Fase 2 Modos**: seletor do lobby agora tem TEAM DM / DEFUSE /
+  COUNTER SQUAD funcionais, grava `NEXUS_MODE` e ativa o objetivo
+  Defuse ao iniciar (antes os modos 2/3 eram "EM BREVE" travados).
+- **Fase 3 Lobby/Inventário**: arsenal com 6 armas, troca de skin e
+  silenciador ON/OFF no card; perfil mostra kills/headshots; missões
+  mostram progresso real.
+- **Fase 4 Armas**: SMG (slot 5, automática, curta distância) e
+  shotgun (slot 6, 8 projéteis por tiro, falloff forte), compra na
+  economia (700/900), silenciador reduz ruído do tiro (bots ouvem
+  menos) e volume. Visual SMG/shotgun reutiliza o do rifle até haver
+  modelos próprios — limitação documentada, sem asset inventado.
+- **Fase 5 Bots táticos**: bot inimigo avança ao site e planta; bot
+  aliado vai defusar; bots seguram o objetivo com drift de ângulo;
+  granada de fragmentação contra o jogador a média distância (com
+  cooldown); dificuldade adaptativa leve conforme kills da sessão.
+- **Fase 6 Progressão**: missão semanal (50 kills = +500 XP), passe
+  local por tier de nível visível nas missões, estatísticas no perfil.
+
+Restante inviável sem aparelho/assets: modelos próprios SMG/shotgun,
+inspeção de arma animada, escopo sniper dedicado e Defuse 5v5 com
+rounds completos (o objetivo roda sobre a base Squad atual).
+
+### Checklist iPhone — rodada 4
+- [ ] Lobby: trocar entre DM/DEFUSE/SQUAD e jogar cada um
+- [ ] Defuse: bot inimigo planta (banner), aliado ajuda a defusar
+- [ ] SMG spray rápido; shotgun de perto apaga, de longe não
+- [ ] Silenciador ON: tiro mais baixo, bot demora a reagir
+- [ ] Missões diária/semanal e tier do passe com progresso real
+- [ ] Regressão: login, HUD, compra, troca de arma (slots 1-6)

@@ -85,8 +85,29 @@ public static class NexusAccountProgression
         PlayerPrefs.Save();
     }
 
-    // ---- Local stats + daily mission (no Firebase, no purchases) ----
+    // ---- Local stats + daily/weekly missions (no Firebase, no purchases) ----
     public const int DailyKillGoal = 10;
+    public const int WeeklyKillGoal = 50;
+    private static int sessionKills;
+    public static int SessionKills => sessionKills;
+    public static int PassTier => 1 + Level / 2;
+    public static int NextPassTierLevel => (Level / 2 + 1) * 2;
+    public static int WeeklyKills
+    {
+        get
+        {
+            string week = WeekKey();
+            return PlayerPrefs.GetString(preferenceKey + "_WEEK", "") == week
+                ? PlayerPrefs.GetInt(preferenceKey + "_WEEKLY", 0) : 0;
+        }
+    }
+    private static string WeekKey()
+    {
+        System.Globalization.CultureInfo culture = System.Globalization.CultureInfo.InvariantCulture;
+        int week = culture.Calendar.GetWeekOfYear(DateTime.Now,
+            System.Globalization.CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
+        return DateTime.Now.Year + "W" + week;
+    }
     public static int TotalKills => PlayerPrefs.GetInt(preferenceKey + "_KILLS", 0);
     public static int TotalHeadshots => PlayerPrefs.GetInt(preferenceKey + "_HS", 0);
     public static int DailyKills
@@ -102,6 +123,13 @@ public static class NexusAccountProgression
     /// <summary>Returns true on the kill that completes today's mission.</summary>
     public static bool RegisterKill(bool headshot)
     {
+        sessionKills++;
+        string week = WeekKey();
+        int weekly = WeeklyKills + 1;
+        PlayerPrefs.SetString(preferenceKey + "_WEEK", week);
+        PlayerPrefs.SetInt(preferenceKey + "_WEEKLY", weekly);
+        if (weekly == WeeklyKillGoal)
+            AddXP(500);
         PlayerPrefs.SetInt(preferenceKey + "_KILLS", TotalKills + 1);
         if (headshot)
             PlayerPrefs.SetInt(preferenceKey + "_HS", TotalHeadshots + 1);

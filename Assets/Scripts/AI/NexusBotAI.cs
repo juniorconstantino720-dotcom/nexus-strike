@@ -52,7 +52,35 @@ private float wanderUntil;
     private float nextFootstepAt;
     private FPSDamageable selfDamageable;
     private int cachedOwnTeamId = int.MinValue;
+    private Vector3 objectiveDestination;
+    private bool hasObjectiveDestination;
+    private float nextGrenadeAt;
     private Vector3 cachedSteering;
+
+    public int TeamId
+    {
+        get
+        {
+            if (cachedOwnTeamId == int.MinValue)
+            {
+                NexusTeamMember ownTeam = GetComponent<NexusTeamMember>();
+                cachedOwnTeamId = ownTeam != null ? ownTeam.TeamId : 1;
+            }
+            return cachedOwnTeamId;
+        }
+    }
+
+    /// <summary>Defuse objective orders: move to and hold this point when not in a gunfight.</summary>
+    public void SetObjectiveDestination(Vector3 destination)
+    {
+        objectiveDestination = destination;
+        hasObjectiveDestination = true;
+    }
+
+    public void ClearObjectiveDestination()
+    {
+        hasObjectiveDestination = false;
+    }
     private Vector3 cachedSteeringInput;
     private float nextSteeringAt;
 
@@ -113,12 +141,16 @@ private float wanderUntil;
 
     private float Accuracy()
     {
+        float baseAccuracy;
         switch (difficulty)
         {
-            case BotDifficulty.Recruit: return 0.45f;
-            case BotDifficulty.Elite: return 0.92f;
-            default: return 0.72f;
+            case BotDifficulty.Recruit: baseAccuracy = 0.45f; break;
+            case BotDifficulty.Elite: baseAccuracy = 0.92f; break;
+            default: baseAccuracy = 0.72f; break;
         }
+        // Adaptive: bots sharpen slightly as the player racks up session kills.
+        float adapt = Mathf.Clamp(0.9f + NexusAccountProgression.SessionKills * 0.01f, 0.9f, 1.12f);
+        return Mathf.Clamp01(baseAccuracy * adapt);
     }
 
     private float ReactionDelay()
@@ -213,6 +245,13 @@ private void Update()
                 Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
                 if (distance <= attackRange && targetVisible) TryShoot();
+                if (targetVisible && distance >= 8f && distance <= 20f &&
+                    Time.time >= nextGrenadeAt && Random.value < 0.35f)
+                {
+                    nextGrenadeAt = Time.time + Random.Range(14f, 24f);
+                    NexusGrenadeSystem.ThrowFrom(transform.position + Vector3.up * 1.5f,
+                        target.transform.position, TeamId);
+                }
             }
         }
         else if (hasLastKnownTarget && Time.time - lastKnownTargetAt <= targetMemoryDuration)
@@ -248,6 +287,28 @@ private void Update()
                 hasHeardNoise = false;
                 investigateUntil = Time.time + 1.2f;
                 wanderUntil = Time.time + 1.2f;
+            }
+        }
+        else if (hasObjectiveDestination)
+        {
+            Vector3 toObjective = objectiveDestination - transform.position;
+            toObjective.y = 0f;
+            if (toObjective.magnitude > 1.1f)
+            {
+                Vector3 direction = toObjective.normalized;
+                desired = AvoidObstacles(direction);
+                transform.rotation = Quaternion.Slerp(transform.rotation,
+                    Quaternion.LookRotation(direction, Vector3.up), turnSpeed * Time.deltaTime);
+            }
+            else
+            {
+                // Holding the site/device: slow angle drift, weapon ready.
+                if (Time.time >= nextStrafeAt)
+                {
+                    strafeDir = Random.value < 0.5f ? -1f : 1f;
+                    nextStrafeAt = Time.time + Mathf.Max(0.6f, strafeInterval);
+                }
+                desired = AvoidObstacles(transform.right * strafeDir) * 0.18f;
             }
         }
         else
