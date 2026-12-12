@@ -162,7 +162,7 @@ jobs:
           test -s "$P12_PATH" && test -s "$PROFILE_PATH"
           # Pin the exact uploaded profile bytes so a stale/truncated Base64 secret
           # fails with a useful message instead of the opaque macOS CMS decoder error.
-          EXPECTED_PROFILE_SHA256="734a9eb2f5ceda8e2c0697180685a66880b7c8586038a46406c0d3b39f4f456c"
+          EXPECTED_PROFILE_SHA256="2fcd608e57896639c7c151efa218b6fa7e1048e81391dfa427db5b62dce79bec"
           ACTUAL_PROFILE_SHA256="$(shasum -a 256 "$PROFILE_PATH" | awk '{print $1}')"
           if [ "$ACTUAL_PROFILE_SHA256" != "$EXPECTED_PROFILE_SHA256" ]; then
             echo "::error::IOS_PROVISIONING_PROFILE_BASE64 não corresponde ao NEXUS STRIKE.mobileprovision enviado. SHA-256 esperado: $EXPECTED_PROFILE_SHA256; recebido: $ACTUAL_PROFILE_SHA256. Atualize esse secret com o Base64 do arquivo correto."
@@ -307,8 +307,19 @@ jobs:
           <key>compileBitcode</key><false/>
           </dict></plist>
           EOF
-          if ! xcodebuild -quiet -exportArchive -archivePath "$ARCHIVE_PATH" -exportPath "$EXPORT_DIR" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" > "$GITHUB_WORKSPACE/build/ios/xcode-export.log" 2>&1; then
-            echo "::error::Falha na exportação/assinatura do IPA. Últimas 250 linhas:"
+          EXPORT_OK=0
+          for attempt in 1 2 3; do
+            rm -rf "$EXPORT_DIR"
+            if xcodebuild -quiet -exportArchive -archivePath "$ARCHIVE_PATH" -exportPath "$EXPORT_DIR" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" > "$GITHUB_WORKSPACE/build/ios/xcode-export.log" 2>&1; then
+              EXPORT_OK=1
+              break
+            fi
+            echo "::warning::Exportação/assinatura do IPA falhou (tentativa $attempt/3)."
+            grep -i -E 'error:|failed|provision|certificate|signing|expired' "$GITHUB_WORKSPACE/build/ios/xcode-export.log" | tail -n 30 || true
+            if [ "$attempt" -lt 3 ]; then sleep 20; fi
+          done
+          if [ "$EXPORT_OK" -ne 1 ]; then
+            echo "::error::Falha na exportação/assinatura do IPA após 3 tentativas. Últimas 250 linhas:"
             tail -n 250 "$GITHUB_WORKSPACE/build/ios/xcode-export.log"
             exit 1
           fi
