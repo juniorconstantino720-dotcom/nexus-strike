@@ -95,5 +95,54 @@ public static class NexusBuildScript
 
         Debug.Log("[NEXUS STRIKE] Xcode project generated at " + Output);
     }
+
+    // Android: mesmo jogo/código do iOS, gera APK instalável (debug signing
+    // enquanto não houver keystore de release). Chamado pelo android-apk.yml.
+    public static void BuildAndroid()
+    {
+        NexusBundleIdentifier.EnforceIdentifiers();
+
+        if (!File.Exists(Scene))
+            throw new Exception("NEXUS STRIKE: scene not found: " + Scene);
+
+        // APK (não AAB), ARM64 + IL2CPP (já é o padrão do ProjectSettings:
+        // AndroidTargetArchitectures=2, scriptingBackend Android=1).
+        EditorUserBuildSettings.buildAppBundle = false;
+        EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
+        PlayerSettings.SetScriptingBackend(
+            UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        // Sem keystore de release: debug signing do Unity (instalável p/ teste).
+        PlayerSettings.Android.useCustomKeystore = false;
+
+        // versionCode único por build do CI, se disponível.
+        string runNumber = Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER");
+        if (int.TryParse(runNumber, out int versionCode) && versionCode > 0)
+            PlayerSettings.Android.bundleVersionCode = versionCode;
+
+        const string apkOutput = "build/Android/NEXUS-STRIKE.apk";
+        Directory.CreateDirectory("build/Android");
+        if (File.Exists(apkOutput))
+            File.Delete(apkOutput);
+
+        BuildPlayerOptions options = new BuildPlayerOptions
+        {
+            scenes = new[] { Scene },
+            locationPathName = apkOutput,
+            target = BuildTarget.Android,
+            options = BuildOptions.StrictMode
+        };
+
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        if (report.summary.result != BuildResult.Succeeded)
+            throw new Exception("NEXUS STRIKE: Android build failed: " + report.summary.result);
+
+        if (!File.Exists(apkOutput))
+            throw new Exception("NEXUS STRIKE: APK was not generated at " + apkOutput);
+
+        // GameCI CLI valida build methods customizados por este marcador.
+        Debug.Log("Build succeeded!");
+        Debug.Log("[NEXUS STRIKE] APK generated at " + apkOutput);
+    }
 }
 #endif
