@@ -3,13 +3,25 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 /// <summary>
-/// Mobile frame pacing and native-resolution rendering defaults.
-/// Resolution is kept at the device's native render scale; quality tiers should
-/// be tuned through the URP asset rather than silently lowering sharpness here.
+/// Mobile frame pacing for iPhone FPS play.
+///
+/// Player feedback on mobile shooters is consistent: a stable frame rate
+/// beats a sharper image that stutters, overheats the phone, or drops frames
+/// mid-fight. This governor therefore keeps native resolution while the
+/// target frame rate holds, and only steps the URP render scale down in
+/// small increments under sustained load. It steps back up after sustained
+/// headroom, with hysteresis so the image does not visibly pulse.
+///
+/// The target defaults to a stable 60 FPS. A higher target (90/120) can be
+/// requested through the NEXUS_TARGET_FPS PlayerPrefs key and is only used
+/// when the display actually refreshes that fast (e.g. ProMotion iPhones).
 /// </summary>
 public static class NexusMobilePerformance
 {
-    private const int TargetFrameRate = 60;
+    public const string TargetFpsKey = "NEXUS_TARGET_FPS";
+    private const int DefaultTargetFrameRate = 60;
+
+    public static int TargetFrameRate { get; private set; } = DefaultTargetFrameRate;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Boot()
@@ -17,6 +29,7 @@ public static class NexusMobilePerformance
         QualitySettings.vSyncCount = 0;
         // Keep desktop quality unchanged while reducing mobile MSAA cost.
         QualitySettings.antiAliasing = Application.isMobilePlatform ? 2 : 4;
+        TargetFrameRate = ResolveTargetFrameRate();
         Application.targetFrameRate = TargetFrameRate;
 
         if (!Application.isMobilePlatform)
@@ -27,18 +40,46 @@ public static class NexusMobilePerformance
         if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp)
             urp.renderScale = 1f;
 
-        if (Object.FindObjectOfType<NexusMobilePerformanceOverlay>() == null)
+        if (Object.FindAnyObjectByType<NexusMobilePerformanceOverlay>() == null)
         {
             GameObject overlay = new GameObject("NexusMobilePerformanceOverlay");
             Object.DontDestroyOnLoad(overlay);
             overlay.AddComponent<NexusMobilePerformanceOverlay>();
         }
     }
+
+    private static int ResolveTargetFrameRate()
+    {
+        int requested = PlayerPrefs.GetInt(TargetFpsKey, DefaultTargetFrameRate);
+        // Snap to the tiers players expect from mobile FPS settings menus.
+        if (requested >= 120)
+            requested = 120;
+        else if (requested >= 90)
+            requested = 90;
+        else if (requested >= 60)
+            requested = 60;
+        else
+            requested = 30;
+
+        double refreshRate = Screen.currentResolution.refreshRateRatio.value;
+        if (refreshRate > 0d)
+            requested = Mathf.Min(requested, Mathf.RoundToInt((float)refreshRate));
+
+        return Mathf.Max(30, requested);
+    }
 }
 
 public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 {
+    private const float MinRenderScale = 0.7f;
+    private const float MaxRenderScale = 1f;
+    private const float RenderScaleStep = 0.1f;
+    private const float EvaluationInterval = 2f;
+    private const float WarmupSeconds = 4f;
+
     private float smoothedDeltaTime;
+    private float nextEvaluationAt;
+    private int goodEvaluations;
     private GUIStyle style;
 
     private void Update()
@@ -46,6 +87,47 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         float delta = Time.unscaledDeltaTime;
         if (delta > 0f)
             smoothedDeltaTime = Mathf.Lerp(smoothedDeltaTime, delta, 0.08f);
+
+        if (Application.isMobilePlatform)
+            EvaluateRenderScale();
+    }
+
+    private void EvaluateRenderScale()
+    {
+        float now = Time.unscaledTime;
+        if (now < WarmupSeconds || now < nextEvaluationAt || smoothedDeltaTime <= 0f)
+            return;
+
+        nextEvaluationAt = now + EvaluationInterval;
+
+        if (QualitySettings.renderPipeline is not UniversalRenderPipelineAsset urp)
+            return;
+
+        float fps = 1f / smoothedDeltaTime;
+        float target = NexusMobilePerformance.TargetFrameRate;
+
+        if (fps < target * 0.82f && urp.renderScale > MinRenderScale + 0.001f)
+        {
+            // Sustained shortfall: trade a little sharpness for stable aim,
+            // input response, and lower thermal pressure.
+            urp.renderScale = Mathf.Max(MinRenderScale, urp.renderScale - RenderScaleStep);
+            goodEvaluations = 0;
+        }
+        else if (fps > target * 0.97f && urp.renderScale < MaxRenderScale - 0.001f)
+        {
+            // Require two good windows before sharpening again, so a brief
+            // calm moment (menu, respawn) does not cause oscillation.
+            goodEvaluations++;
+            if (goodEvaluations >= 2)
+            {
+                urp.renderScale = Mathf.Min(MaxRenderScale, urp.renderScale + RenderScaleStep);
+                goodEvaluations = 0;
+            }
+        }
+        else
+        {
+            goodEvaluations = 0;
+        }
     }
 
     private void OnGUI()
@@ -67,7 +149,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 
         Rect safe = Screen.safeArea;
         float top = Screen.height - safe.yMax;
-        Rect panel = new Rect(safe.xMax - 104f, top + 8f, 96f, 32f);
+        Rect panel = new Rect(safe.xMax - 164f, top + 8f, 156f, 32f);
         Color previous = GUI.color;
         GUI.color = new Color(0.015f, 0.035f, 0.045f, 0.78f);
         GUI.DrawTexture(panel, Texture2D.whiteTexture);
@@ -76,6 +158,9 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         int fps = smoothedDeltaTime > 0f
             ? Mathf.RoundToInt(1f / smoothedDeltaTime)
             : 0;
-        GUI.Label(panel, fps + " FPS", style);
+        float renderScale = QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp
+            ? urp.renderScale
+            : 1f;
+        GUI.Label(panel, fps + " FPS  " + Mathf.RoundToInt(renderScale * 100f) + "%", style);
     }
 }

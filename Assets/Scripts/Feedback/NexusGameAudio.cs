@@ -54,10 +54,12 @@ public static class NexusGameAudio
         PlayAt(fleshClip, position, 0.7f, Random.Range(0.9f, 1.05f));
     }
 
-    public static void PlayHitmarker()
+    public static void PlayHitmarker(bool headshot = false)
     {
         EnsureReady();
-        Play2D(hitmarkerClip, 0.45f);
+        // A brighter tick for headshots lets players read shot quality
+        // without looking away from the crosshair.
+        Play2D(hitmarkerClip, headshot ? 0.55f : 0.45f, headshot ? 1.25f : 1f);
     }
 
     public static void PlayKill()

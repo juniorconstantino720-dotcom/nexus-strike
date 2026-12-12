@@ -217,6 +217,10 @@ private void ResolvePlayerController()
                             nextHitHapticAt = Time.unscaledTime + 0.14f;
                         }
                         NexusStandoffHUD.AddKillMarker(headshot);
+                        // Audible hit confirmation on every landed shot; the
+                        // lethal shot keeps its distinct kill sound below.
+                        if (target.health > 0)
+                            NexusGameAudio.PlayHitmarker(headshot);
                         NexusGameFeel.Shake(0.05f);
 
                         if (healthBefore > 0 && target.health <= 0 && targetTeam != ownerTeam)
