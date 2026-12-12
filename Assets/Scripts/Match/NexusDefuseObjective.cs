@@ -29,10 +29,22 @@ public sealed class NexusDefuseObjective : MonoBehaviour
     private float botHoldProgress;
     private float nextBotScanAt;
     private bool plantedByEnemy;
+    private int roundNumber = 1;
+    private int playerRounds;
+    private int enemyRounds;
+    private float roundEndsAt;
+    private const float RoundSeconds = 100f;
+    private const int RoundsPerHalf = 3;
+    private const int RoundsToWin = 4;
 
     public bool IsActive => hasSites;
     public bool IsPlanted => planted;
     public float BombRemaining => planted ? Mathf.Max(0f, bombEndsAt - Time.time) : 0f;
+    public int RoundNumber => roundNumber;
+    public int PlayerRounds => playerRounds;
+    public int EnemyRounds => enemyRounds;
+    // Sides swap every half; the player attacks first.
+    public bool PlayerAttacking => ((roundNumber - 1) / RoundsPerHalf) % 2 == 0;
 
     private void Start()
     {
@@ -51,7 +63,12 @@ public sealed class NexusDefuseObjective : MonoBehaviour
         if (!hasSites)
             ResolveSites();
         if (hasSites)
-            NexusStandoffHUD.ShowBanner("MODO DEFUSE: PLANTE NO SITE A OU B", 3f);
+        {
+            roundEndsAt = Time.time + RoundSeconds;
+            NexusStandoffHUD.ShowBanner(
+                PlayerAttacking ? "DEFUSE: ATAQUE - PLANTE NO SITE A OU B"
+                                : "DEFUSE: DEFENDA OS SITES A E B", 3f);
+        }
     }
 
     private void ResolveSites()
@@ -93,10 +110,16 @@ public sealed class NexusDefuseObjective : MonoBehaviour
 
         Vector3 pos = player.transform.position;
         UpdateBots();
+        if (!planted && roundEndsAt > 0f && Time.time >= roundEndsAt)
+        {
+            EndRound(!PlayerAttacking, "TEMPO ESGOTADO");
+            return;
+        }
         if (!planted)
         {
-            bool inSite = FlatDistance(pos, siteA) <= SiteRadius ||
-                          FlatDistance(pos, siteB) <= SiteRadius;
+            bool inSite = PlayerAttacking &&
+                          (FlatDistance(pos, siteA) <= SiteRadius ||
+                           FlatDistance(pos, siteB) <= SiteRadius);
             holdProgress = inSite ? holdProgress + Time.deltaTime : 0f;
             if (holdProgress >= PlantSeconds)
             {
@@ -120,23 +143,20 @@ public sealed class NexusDefuseObjective : MonoBehaviour
             NexusGameAudio.PlayFootstep(plantedAt, 0.7f);
         }
 
-        bool onDevice = FlatDistance(pos, plantedAt) <= SiteRadius * 0.7f;
+        bool onDevice = plantedByEnemy &&
+                        FlatDistance(pos, plantedAt) <= SiteRadius * 0.7f;
         holdProgress = onDevice ? holdProgress + Time.deltaTime : 0f;
         if (holdProgress >= DefuseSeconds)
         {
-            planted = false;
-            holdProgress = 0f;
-            NexusStandoffHUD.ShowBanner("DEFUSADO! +100 XP", 2.5f);
             NexusAccountProgression.AddXP(100);
+            EndRound(true, "DEFUSADO! +100 XP");
             return;
         }
 
         if (Time.time >= bombEndsAt)
         {
-            planted = false;
-            holdProgress = 0f;
             NexusGameAudio.PlayExplosion(plantedAt);
-            NexusStandoffHUD.ShowBanner("DETONOU!", 2.5f);
+            EndRound(!plantedByEnemy, "DETONOU!");
         }
     }
 
@@ -162,7 +182,8 @@ public sealed class NexusDefuseObjective : MonoBehaviour
                 bool enemy = playerTeam < 0 || bot.TeamId != playerTeam;
                 // Not planted: an enemy bot attacks a site. Planted by enemy:
                 // a friendly bot helps defuse. Planted by player: enemies rush it.
-                bool wanted = !planted ? enemy : (plantedByEnemy ? !enemy : enemy);
+                bool wanted = !planted ? (enemy && !PlayerAttacking)
+                    : (plantedByEnemy ? !enemy : enemy);
                 if (!wanted) continue;
                 float d = FlatDistance(bot.transform.position, goal);
                 if (d < bestDistance) { bestDistance = d; chosen = bot; }
@@ -204,14 +225,47 @@ public sealed class NexusDefuseObjective : MonoBehaviour
             botHoldProgress = onDevice ? botHoldProgress + Time.deltaTime : 0f;
             if (botHoldProgress >= DefuseSeconds)
             {
-                planted = false;
-                plantedByEnemy = false;
-                botHoldProgress = 0f;
-                nextBotScanAt = 0f;
-                NexusStandoffHUD.ShowBanner("ALIADO DEFUSOU!", 2.5f);
                 NexusAccountProgression.AddXP(50);
+                EndRound(true, "ALIADO DEFUSOU!");
             }
         }
+    }
+
+
+    private void EndRound(bool playerWonRound, string reason)
+    {
+        if (playerWonRound) playerRounds++;
+        else enemyRounds++;
+        planted = false;
+        plantedByEnemy = false;
+        holdProgress = 0f;
+        botHoldProgress = 0f;
+        nextBotScanAt = 0f;
+        if (assignedBot != null)
+            assignedBot.ClearObjectiveDestination();
+        assignedBot = null;
+        // Round economy: win pays more, loss still keeps the next round playable.
+        NexusMatchEconomy.Instance?.ApplyRoundResult(playerWonRound);
+        bool matchOver = playerRounds >= RoundsToWin || enemyRounds >= RoundsToWin;
+        string score = "VOCE " + playerRounds + " x " + enemyRounds;
+        if (matchOver)
+        {
+            NexusStandoffHUD.ShowBanner(
+                (playerRounds > enemyRounds ? "VITORIA NO DEFUSE! " : "DERROTA NO DEFUSE. ") + score, 4f);
+            NexusAccountProgression.AddXP(playerRounds > enemyRounds ? 300 : 100);
+            roundNumber = 1;
+            playerRounds = 0;
+            enemyRounds = 0;
+        }
+        else
+        {
+            roundNumber++;
+            bool swapped = ((roundNumber - 1) % RoundsPerHalf) == 0;
+            NexusStandoffHUD.ShowBanner(
+                reason + "  " + score +
+                (swapped ? (PlayerAttacking ? "  - VOCE ATACA" : "  - VOCE DEFENDE") : ""), 3f);
+        }
+        roundEndsAt = Time.time + RoundSeconds;
     }
 
     private static float FlatDistance(Vector3 a, Vector3 b)

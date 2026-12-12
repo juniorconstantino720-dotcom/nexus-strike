@@ -35,14 +35,39 @@ public sealed class NexusWeaponSystem : MonoBehaviour
     private GameObject pistolVisual;
     private GameObject sniperVisual;
     private GameObject knifeVisual;
-    private static readonly string[] SkinNames = { "PADRAO", "VERDE", "DOURADO", "VERMELHO", "AZUL" };
+    private GameObject smgVisual;
+    private GameObject shotgunVisual;
+    private float inspectUntil;
+    private float inspectStartedAt;
+    private Transform inspectTarget;
+    private Vector3 inspectBasePosition;
+    private Quaternion inspectBaseRotation;
+    private static readonly string[] SkinNames = { "PADRAO", "VERDE", "DOURADO", "VERMELHO", "AZUL", "CARBONO", "AREIA", "GELO", "ROXO" };
+    private static readonly string[] StickerNames = { "NENHUM", "ESTRELA", "RAIO", "CAVEIRA", "BANDEIRA" };
+    private static readonly Color[] StickerColors =
+    {
+        Color.clear, new Color(0.95f, 0.80f, 0.15f), new Color(0.15f, 0.85f, 0.95f),
+        new Color(0.92f, 0.92f, 0.90f), new Color(0.15f, 0.70f, 0.30f)
+    };
+    private static readonly string[] CharmNames = { "NENHUM", "DADO", "MOEDA", "CRISTAL", "PINGENTE" };
+    private static readonly Color[] CharmColors =
+    {
+        Color.clear, new Color(0.85f, 0.20f, 0.20f), new Color(0.85f, 0.65f, 0.15f),
+        new Color(0.35f, 0.80f, 0.95f), new Color(0.60f, 0.30f, 0.85f)
+    };
+    private static int stickerIndex;
+    private static int charmIndex;
     private static readonly Color[] SkinColors =
     {
         new Color(0.20f, 0.23f, 0.24f),
         new Color(0.16f, 0.45f, 0.30f),
         new Color(0.62f, 0.48f, 0.16f),
         new Color(0.55f, 0.15f, 0.15f),
-        new Color(0.14f, 0.30f, 0.60f)
+        new Color(0.14f, 0.30f, 0.60f),
+        new Color(0.06f, 0.06f, 0.07f),
+        new Color(0.62f, 0.52f, 0.34f),
+        new Color(0.65f, 0.85f, 0.92f),
+        new Color(0.42f, 0.18f, 0.62f)
     };
 
     private static int skinIndex;
@@ -56,6 +81,9 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         ? profiles[Mathf.Clamp(index, 0, profiles.Length - 1)].name
         : "RIFLE";
     public bool IsMelee => index == 3;
+    public bool IsSniperEquipped => index == 2;
+    public static string CurrentStickerName => StickerNames[stickerIndex];
+    public static string CurrentCharmName => CharmNames[charmIndex];
     public int CurrentIndex => index;
     public static string CurrentSkinName => SkinNames[skinIndex];
 
@@ -73,8 +101,14 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         pistolVisual = FindChild(transform, "NEXUS_Weapon_Pistol");
         sniperVisual = FindChild(transform, "NEXUS_Weapon_Sniper");
         knifeVisual = FindChild(transform, "NEXUS_Weapon_Knife");
+        smgVisual = FindChild(transform, "NEXUS_Weapon_SMG");
+        shotgunVisual = FindChild(transform, "NEXUS_Weapon_Shotgun");
         if (sniperVisual == null) sniperVisual = CreateSniperVisual();
         if (knifeVisual == null) knifeVisual = CreateKnifeVisual();
+        if (smgVisual == null) smgVisual = CreateSmgVisual();
+        if (shotgunVisual == null) shotgunVisual = CreateShotgunVisual();
+        stickerIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_STICKER", 0), 0, StickerNames.Length - 1);
+        charmIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_CHARM", 0), 0, CharmNames.Length - 1);
         skinIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_WEAPON_SKIN", 0), 0, SkinNames.Length - 1);
         // Tactical-shooter rule (CS/Standoff style): every round starts with the pistol.
         Apply(1);
@@ -176,6 +210,9 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         }
         if (kb != null && kb.vKey.wasPressedThisFrame)
             CycleSkin();
+        if (kb != null && kb.iKey.wasPressedThisFrame)
+            StartInspect();
+        UpdateInspect();
         if (NexusMobileControls.SwitchWeaponPressed(screen))
             wanted = (index + 1) % profiles.Length;
 
@@ -218,11 +255,14 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
         index = Mathf.Clamp(i, 0, profiles.Length - 1);
 
-        // SMG/shotgun reuse the rifle visual until dedicated models exist.
-        if (akmVisual != null) akmVisual.SetActive(index == 0 || index == 4 || index == 5);
+        if (akmVisual != null) akmVisual.SetActive(index == 0);
         if (pistolVisual != null) pistolVisual.SetActive(index == 1);
         if (sniperVisual != null) sniperVisual.SetActive(index == 2);
         if (knifeVisual != null) knifeVisual.SetActive(index == 3);
+        if (smgVisual != null) smgVisual.SetActive(index == 4);
+        if (shotgunVisual != null) shotgunVisual.SetActive(index == 5);
+        inspectUntil = 0f;
+        RestoreInspectTarget();
 
         bool meleeSelected = index == 3;
         if (weapon != null)
@@ -345,13 +385,181 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         NexusStandoffHUD.ShowBanner("SKIN: " + SkinNames[skinIndex], 1.2f);
     }
 
+
+    private GameObject CreateSmgVisual()
+    {
+        // Compact procedural SMG: short receiver, folding stock, long mag,
+        // suppressor-ready short barrel and top rail. Original primitives.
+        GameObject root = new GameObject("NEXUS_Weapon_SMG");
+        root.transform.SetParent(transform, false);
+        Color body = new Color(0.13f, 0.15f, 0.16f);
+        Color dark = new Color(0.07f, 0.08f, 0.09f);
+        MakePart(root.transform, "Receiver", new Vector3(0f, 0f, 0.10f),
+            new Vector3(0.095f, 0.11f, 0.34f), body);
+        MakePart(root.transform, "Handguard", new Vector3(0f, -0.01f, 0.33f),
+            new Vector3(0.085f, 0.085f, 0.20f), dark);
+        MakePart(root.transform, "ShortBarrel", new Vector3(0f, 0.01f, 0.50f),
+            new Vector3(0.04f, 0.04f, 0.16f), dark);
+        MakePart(root.transform, "Stock", new Vector3(0f, -0.02f, -0.16f),
+            new Vector3(0.07f, 0.09f, 0.20f), dark);
+        MakePart(root.transform, "LongMagazine", new Vector3(0f, -0.18f, 0.14f),
+            new Vector3(0.065f, 0.26f, 0.085f), body);
+        MakePart(root.transform, "Grip", new Vector3(0f, -0.13f, -0.04f),
+            new Vector3(0.065f, 0.16f, 0.075f), dark);
+        MakePart(root.transform, "TopRail", new Vector3(0f, 0.075f, 0.16f),
+            new Vector3(0.05f, 0.03f, 0.36f), dark);
+        MakePart(root.transform, "RedDot", new Vector3(0f, 0.12f, 0.20f),
+            new Vector3(0.06f, 0.07f, 0.09f), dark);
+        return root;
+    }
+
+    private GameObject CreateShotgunVisual()
+    {
+        // Pump shotgun: long tube, wooden-style pump, shell tube underneath.
+        GameObject root = new GameObject("NEXUS_Weapon_Shotgun");
+        root.transform.SetParent(transform, false);
+        Color body = new Color(0.16f, 0.17f, 0.18f);
+        Color wood = new Color(0.42f, 0.27f, 0.14f);
+        Color dark = new Color(0.08f, 0.09f, 0.10f);
+        MakePart(root.transform, "Receiver", new Vector3(0f, 0f, 0.02f),
+            new Vector3(0.11f, 0.12f, 0.30f), body);
+        MakePart(root.transform, "Stock", new Vector3(0f, -0.04f, -0.24f),
+            new Vector3(0.09f, 0.13f, 0.26f), wood);
+        MakePart(root.transform, "Barrel", new Vector3(0f, 0.035f, 0.48f),
+            new Vector3(0.05f, 0.05f, 0.64f), dark);
+        MakePart(root.transform, "ShellTube", new Vector3(0f, -0.035f, 0.44f),
+            new Vector3(0.045f, 0.045f, 0.56f), body);
+        MakePart(root.transform, "Pump", new Vector3(0f, -0.02f, 0.34f),
+            new Vector3(0.095f, 0.09f, 0.22f), wood);
+        MakePart(root.transform, "Grip", new Vector3(0f, -0.14f, -0.06f),
+            new Vector3(0.07f, 0.16f, 0.08f), dark);
+        MakePart(root.transform, "BeadSight", new Vector3(0f, 0.075f, 0.76f),
+            new Vector3(0.02f, 0.03f, 0.02f), new Color(0.85f, 0.65f, 0.15f));
+        return root;
+    }
+
+    private GameObject ActiveVisual()
+    {
+        switch (index)
+        {
+            case 0: return akmVisual;
+            case 1: return pistolVisual;
+            case 2: return sniperVisual;
+            case 3: return knifeVisual;
+            case 4: return smgVisual;
+            case 5: return shotgunVisual;
+            default: return null;
+        }
+    }
+
+    /// <summary>Procedural weapon inspect: raise, tilt and roll the viewmodel.</summary>
+    public void StartInspect()
+    {
+        GameObject visual = ActiveVisual();
+        if (visual == null || Time.time < inspectUntil)
+            return;
+        inspectTarget = visual.transform;
+        inspectBasePosition = inspectTarget.localPosition;
+        inspectBaseRotation = inspectTarget.localRotation;
+        inspectStartedAt = Time.time;
+        inspectUntil = Time.time + 1.8f;
+        NexusGameAudio.PlayEmpty(transform.position);
+    }
+
+    private void RestoreInspectTarget()
+    {
+        if (inspectTarget == null)
+            return;
+        inspectTarget.localPosition = inspectBasePosition;
+        inspectTarget.localRotation = inspectBaseRotation;
+        inspectTarget = null;
+    }
+
+    private void UpdateInspect()
+    {
+        if (inspectTarget == null)
+            return;
+        if (Time.time >= inspectUntil || !inspectTarget.gameObject.activeInHierarchy)
+        {
+            RestoreInspectTarget();
+            return;
+        }
+        float t = Mathf.Clamp01((Time.time - inspectStartedAt) / 1.8f);
+        float envelope = Mathf.Sin(t * Mathf.PI);
+        inspectTarget.localPosition = inspectBasePosition +
+            new Vector3(-0.06f, 0.05f, -0.04f) * envelope;
+        inspectTarget.localRotation = inspectBaseRotation *
+            Quaternion.Euler(-12f * envelope, 38f * envelope, 14f * envelope);
+    }
+
+    public static void CycleSticker()
+    {
+        stickerIndex = (stickerIndex + 1) % StickerNames.Length;
+        PlayerPrefs.SetInt("NEXUS_STICKER", stickerIndex);
+        PlayerPrefs.Save();
+        RefreshAllSkins();
+        NexusStandoffHUD.ShowBanner("ADESIVO: " + StickerNames[stickerIndex], 1.2f);
+    }
+
+    public static void CycleCharm()
+    {
+        charmIndex = (charmIndex + 1) % CharmNames.Length;
+        PlayerPrefs.SetInt("NEXUS_CHARM", charmIndex);
+        PlayerPrefs.Save();
+        RefreshAllSkins();
+        NexusStandoffHUD.ShowBanner("AMULETO: " + CharmNames[charmIndex], 1.2f);
+    }
+
+    private static void RefreshAllSkins()
+    {
+        NexusWeaponSystem[] systems = FindObjectsOfType<NexusWeaponSystem>();
+        for (int i = 0; i < systems.Length; i++)
+            systems[i].ApplySkin();
+    }
+
+    // Sticker plate + hanging charm, created once per visual on demand.
+    private void ApplyCosmetics(GameObject visual)
+    {
+        if (visual == null)
+            return;
+        Transform sticker = visual.transform.Find("DETAIL_Sticker");
+        if (sticker == null)
+        {
+            MakePart(visual.transform, "DETAIL_Sticker", new Vector3(0.058f, 0.01f, 0.16f),
+                new Vector3(0.006f, 0.07f, 0.11f), Color.white);
+            sticker = visual.transform.Find("DETAIL_Sticker");
+        }
+        if (sticker != null)
+        {
+            sticker.gameObject.SetActive(stickerIndex > 0);
+            Renderer r = sticker.GetComponent<Renderer>();
+            if (r != null && r.material != null)
+                r.material.color = StickerColors[stickerIndex];
+        }
+        Transform charm = visual.transform.Find("DETAIL_Charm");
+        if (charm == null)
+        {
+            MakePart(visual.transform, "DETAIL_Charm", new Vector3(0.05f, -0.16f, 0.30f),
+                new Vector3(0.045f, 0.06f, 0.045f), Color.white);
+            charm = visual.transform.Find("DETAIL_Charm");
+        }
+        if (charm != null)
+        {
+            charm.gameObject.SetActive(charmIndex > 0);
+            Renderer r = charm.GetComponent<Renderer>();
+            if (r != null && r.material != null)
+                r.material.color = CharmColors[charmIndex];
+        }
+    }
+
     private void ApplySkin()
     {
-        GameObject[] visuals = { akmVisual, pistolVisual, sniperVisual, knifeVisual };
+        GameObject[] visuals = { akmVisual, pistolVisual, sniperVisual, knifeVisual, smgVisual, shotgunVisual };
         for (int v = 0; v < visuals.Length; v++)
         {
             if (visuals[v] == null)
                 continue;
+            ApplyCosmetics(visuals[v]);
             Renderer[] renderers = visuals[v].GetComponentsInChildren<Renderer>(true);
             for (int r = 0; r < renderers.Length; r++)
             {

@@ -560,10 +560,14 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         DrawBigCard(new Rect(x, top + 6f, cardW, cardH), "AK", "RIFLE  /  SKIN: " + NexusWeaponSystem.CurrentSkinName,
             "34 dano  /  30 tiros  /  medio alcance", "TROCAR SKIN",
             () => NexusWeaponSystem.CycleSkin());
-        DrawBigCard(new Rect(x, top + 6f + (cardH + gap), cardW, cardH), "PS", "PISTOLA",
-            "40 dano  /  15 tiros  /  curta distancia", "");
-        DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 2f, cardW, cardH), "AW", "AWP  /  SNIPER",
-            "100 dano  /  5 tiros  /  longo alcance", "");
+        DrawBigCard(new Rect(x, top + 6f + (cardH + gap), cardW, cardH), "PS",
+            "PISTOLA  /  ADESIVO: " + NexusWeaponSystem.CurrentStickerName,
+            "40 dano  /  15 tiros  /  curta distancia", "ADESIVO",
+            () => NexusWeaponSystem.CycleSticker());
+        DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 2f, cardW, cardH), "AW",
+            "SNIPER  /  AMULETO: " + NexusWeaponSystem.CurrentCharmName,
+            "100 dano  /  5 tiros  /  longo alcance  /  escopo dedicado", "AMULETO",
+            () => NexusWeaponSystem.CycleCharm());
         DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 3f, cardW, cardH), "FK", "FACA",
             "55 dano  /  corpo a corpo", "");
         DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 4f, cardW, cardH), "SM",
@@ -783,7 +787,10 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         DrawBigCard(new Rect(x, top + 12f + h * 0.34f, cardW, h * 0.24f), "LV", "CARREIRA",
             "NIVEL  " + NexusAccountProgression.Level + "   /   " + NexusAccountProgression.RankName +
             "   /   KILLS " + NexusAccountProgression.TotalKills +
-            "   /   HEADSHOTS " + NexusAccountProgression.TotalHeadshots, "");
+            "   /   HEADSHOTS " + NexusAccountProgression.TotalHeadshots +
+            "\nRANK " + NexusAccountProgression.CompetitiveRank +
+            " (" + NexusAccountProgression.RankPoints + " pts)" +
+            "   /   CLASSE " + NexusAccountProgression.OperatorClass, "");
 
         float y = top + 20f + h * 0.58f;
         if (account != null && account.IsGuest)

@@ -83,7 +83,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         {
             playerKillStreak = Time.unscaledTime - lastPlayerKillAt <= 4.5f ? playerKillStreak + 1 : 1;
             lastPlayerKillAt = Time.unscaledTime;
-            string callout = playerKillStreak >= 5 ? "PENTA KILL" :
+            string callout = headshot && playerKillStreak < 2 ? "HEADSHOT" :
+                playerKillStreak >= 5 ? "PENTA KILL" :
                 (playerKillStreak == 4 ? "QUADRA KILL" :
                 (playerKillStreak == 3 ? "TRIPLE KILL" :
                 (playerKillStreak == 2 ? "DOUBLE KILL" : "FIRST KILL")));
@@ -270,6 +271,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
         // Mobile keeps only the essentials: timers, health, ammo, crosshair,
         // touch controls and transient feedback. PC still gets the full HUD.
+        DrawScopeOverlay();
         if (mobile)
         {
             DrawMobileHud();
@@ -288,6 +290,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         DrawKillfeed();
         DrawMinimap();
         DrawBanner();
+        DrawDefuseScore();
         NexusMobileControls.DrawControls();
         DrawGrenadeStatus();
         DrawEconomyStatus();
@@ -309,6 +312,48 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         DrawKillfeed();
         DrawCrosshair();
         DrawBanner();
+        DrawDefuseScore();
+    }
+
+    private NexusDefuseObjective defuseCache;
+    private void DrawDefuseScore()
+    {
+        if (PlayerPrefs.GetString("NEXUS_MODE", "") != "defuse")
+            return;
+        if (defuseCache == null)
+            defuseCache = FindObjectOfType<NexusDefuseObjective>();
+        if (defuseCache == null)
+            return;
+        string line = "DEFUSE  ROUND " + defuseCache.RoundNumber +
+            "   VOCE " + defuseCache.PlayerRounds + " x " + defuseCache.EnemyRounds +
+            (defuseCache.IsPlanted
+                ? "   DETONACAO EM " + Mathf.CeilToInt(defuseCache.BombRemaining) + "s"
+                : (defuseCache.PlayerAttacking ? "   ATAQUE: PLANTE" : "   DEFENDA OS SITES"));
+        GUIStyle style = small != null ? small : GUI.skin.label;
+        GUI.Label(new Rect(Screen.width * 0.5f - 220f, 54f, 440f, 24f), line, style);
+    }
+
+    private void DrawScopeOverlay()
+    {
+        FPSPlayerController player = FPSPlayerController.Instance;
+        if (player == null || !player.IsScoped)
+            return;
+        float w = Screen.width;
+        float h = Screen.height;
+        float radius = Mathf.Min(w, h) * 0.46f;
+        Color previous = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.92f);
+        // Black out everything outside a rough circular scope using bars.
+        float cx = w * 0.5f;
+        float cy = h * 0.5f;
+        GUI.DrawTexture(new Rect(0f, 0f, cx - radius, h), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(cx + radius, 0f, w - cx - radius, h), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(cx - radius, 0f, radius * 2f, cy - radius), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(cx - radius, cy + radius, radius * 2f, h - cy - radius), Texture2D.whiteTexture);
+        GUI.color = new Color(0.05f, 0.05f, 0.05f, 0.95f);
+        GUI.DrawTexture(new Rect(cx - radius, cy - 1f, radius * 2f, 2f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(cx - 1f, cy - radius, 2f, radius * 2f), Texture2D.whiteTexture);
+        GUI.color = previous;
     }
 
     private void DrawLowHealthVignette()
@@ -593,6 +638,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
     private void DrawCrosshair()
     {
+        if (FPSPlayerController.Instance != null && FPSPlayerController.Instance.IsScoped)
+            return; // scope overlay draws its own reticle
         Rect rect = NexusHUDLayout.GetRect("crosshair");
         float cx = rect.center.x;
         float cy = rect.center.y;
@@ -773,7 +820,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         float x1 = panel.x + 14f;
         float x2 = panel.x + panel.width * 0.5f + 4f;
         float buttonW = (panel.width - 36f) * 0.5f;
-        float buttonH = mobile ? Mathf.Clamp((panel.height - 126f) / 4.2f, 42f, 58f) : 44f;
+        float buttonH = mobile ? Mathf.Clamp((panel.height - 126f) / 5.2f, 38f, 54f) : 40f;
         GUIStyle buyButtonStyle = new GUIStyle(actionButton)
         {
             fontSize = mobile ? Mathf.Clamp(Screen.height / 27, 14, 21) : actionButton.fontSize,
@@ -786,6 +833,12 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             buyNotice = Purchase(economy != null && economy.PurchaseWeapon(0), "RIFLE");
         if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "SNIPER  $1200", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseWeapon(2), "SNIPER");
+
+        y += buttonH + gap;
+        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "SMG  $700", buyButtonStyle))
+            buyNotice = Purchase(economy != null && economy.PurchaseWeapon(4), "SMG");
+        if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "SHOTGUN  $900", buyButtonStyle))
+            buyNotice = Purchase(economy != null && economy.PurchaseWeapon(5), "SHOTGUN");
 
         y += buttonH + gap;
         if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "COLETE  $650", buyButtonStyle))

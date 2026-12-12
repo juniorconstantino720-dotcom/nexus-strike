@@ -207,3 +207,64 @@ rounds completos (o objetivo roda sobre a base Squad atual).
 - [ ] Silenciador ON: tiro mais baixo, bot demora a reagir
 - [ ] Missões diária/semanal e tier do passe com progresso real
 - [ ] Regressão: login, HUD, compra, troca de arma (slots 1-6)
+
+## Rodada 5 — restante do roadmap + apresentação (2026-12-12)
+
+Feedback do Gilson com a página oficial do Standoff 2: ainda está longe.
+Plano de paridade honesto, sem copiar assets/IP/nomes:
+
+### (a) Sistemas que código fecha (em andamento/feito)
+- Feel/controles: giroscópio, aim assist, spray determinístico, TTK por
+  região, escopo sniper dedicado, inspeção procedural, 120 FPS onde a
+  tela suporta, governador adaptativo.
+- Modos offline com bots: Team DM, Defuse com rounds/placar/troca de
+  lados/economia, Counter Squad; bots plantam/defusam/usam granada.
+- Meta local: arsenal, skins/adesivos/amuletos procedurais, missões,
+  passe local, rank/classe locais, estatísticas.
+- Apresentação por código: céu/iluminação/fog/sombras, HUD/lobby
+  táticos, sons procedurais, feedback de kill/headshot.
+
+### (b) Exige assets/mapas/modelos novos (não é só código)
+- Modelos de armas detalhados (20+), animações de mãos/recarga/inspeção
+  autorais, agentes/personagens com skins, mapas detalhados com
+  texturas/materiais autorais, efeitos e sons gravados.
+- Caminho: modelagem/texturização próprias ou licenças compatíveis,
+  importação e otimização mobile; viewmodels procedurais atuais são
+  ponte, não destino.
+
+### (c) Exige multiplayer real/servidores
+- Partidas online, matchmaking por rank, clãs, temporadas, anti-cheat,
+  economia/loja real, battle pass online.
+- Caminho: backend dedicado (servidor autoritativo, contas, filas),
+  custo de hospedagem e moderação; nada disso se resolve só no cliente.
+
+Aplicado nesta rodada:
+- **Apresentação ligada**: `NexusVisuals.Apply()` nunca era chamado;
+  bootstrap agora aplica céu procedural, sol quente, ambient trilight,
+  fog e sombras. Sol mais forte, fog mais leve, sombra mais distante.
+- **SMG e shotgun com viewmodels próprios** procedurais (primitivas):
+  SMG compacta com red dot e carregador longo; shotgun pump com madeira.
+- **Escopo sniper dedicado**: ADS com sniper = FOV 27, sensibilidade
+  0,42x, overlay de luneta com retículo (crosshair normal some).
+- **Inspeção de arma** procedural (tecla I; animação de levantar/girar
+  o viewmodel por 1,8s). Botão mobile fica para rodada de HUD.
+- **Defuse com rounds**: placar de rounds no HUD, timer de round 100s,
+  troca de lados a cada 3 rounds (jogador ataca primeiro), economia por
+  round (vitória/derrota), fim de partida em 4 rounds, plantar só no
+  ataque e defusar só dispositivo inimigo.
+- **Arsenal expandido**: 9 skins, adesivos e amuletos procedurais
+  cicláveis no lobby (cards Pistola/Sniper) e aplicados no viewmodel.
+- **Rank/classe locais**: Bronze→Mestre por pontos (XP/kills/headshots)
+  e classe por taxa de headshot, visíveis no perfil.
+- **Buy menu**: SMG $700 e Shotgun $900 agora compráveis na loja
+  (antes só existiam na economia, sem botão).
+- **Feedback**: kill de headshot mostra banner HEADSHOT.
+
+### Checklist iPhone — rodada 5
+- [ ] Visual: céu/sol/sombras mais presentes, sem queda de FPS
+- [ ] SMG e shotgun com visual próprio ao trocar (slots 5/6)
+- [ ] Sniper ADS: luneta, zoom forte, mira fina; sair do ADS volta normal
+- [ ] Defuse: placar de rounds, troca de lado no round 4, economia sobe
+- [ ] Lobby armas: trocar skin/adesivo/amuleto e ver no jogo
+- [ ] Perfil: rank e classe aparecem; loja compra SMG/shotgun
+- [ ] Regressão: login, HUD, modos DM/Squad, respawn

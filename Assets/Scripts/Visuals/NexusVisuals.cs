@@ -44,7 +44,8 @@ public static class NexusVisuals
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = new Color(0.56f, 0.63f, 0.71f);
-        RenderSettings.fogDensity = 0.0035f;
+        RenderSettings.fogDensity = 0.0028f;
+        QualitySettings.shadowDistance = Mathf.Max(QualitySettings.shadowDistance, 45f);
         DynamicGI.UpdateEnvironment();
     }
 
@@ -57,7 +58,7 @@ public static class NexusVisuals
             if (light.type == LightType.Directional)
             {
                 light.color = new Color(1f, 0.93f, 0.82f);
-                light.intensity = 1.55f;
+                light.intensity = 1.75f;
                 light.shadows = LightShadows.Soft;
                 light.shadowStrength = 0.68f;
                 if (light.transform.eulerAngles.y < 1f)

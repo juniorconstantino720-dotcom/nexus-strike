@@ -65,6 +65,8 @@ public class FPSPlayerController : MonoBehaviour
     private bool wasGrounded = true;
     private float nextAimAssistScanAt;
     private FPSDamageable aimAssistTarget;
+    private NexusWeaponSystem weaponSystemCache;
+    public bool IsScoped => aiming && weaponSystemCache != null && weaponSystemCache.IsSniperEquipped;
 
     [Header("Feedback")]
     [SerializeField] private float traumaDecay = 1.7f;
@@ -196,6 +198,8 @@ public class FPSPlayerController : MonoBehaviour
                 crouching = true;
         }
 
+        if (weaponSystemCache == null)
+            weaponSystemCache = GetComponentInChildren<NexusWeaponSystem>();
         aiming = (mouse != null && mouse.rightButton.isPressed) ||
                  (pad != null && pad.leftTrigger.ReadValue() > 0.35f) ||
                  NexusMobileControls.AimHeld(screen);
@@ -213,6 +217,9 @@ public class FPSPlayerController : MonoBehaviour
         // visible enemy. Mobile only, toggleable in Settings.
         if (Application.isMobilePlatform && NexusMobileControls.AimAssistEnabled)
             look = ApplyAimAssist(look);
+        // Dedicated sniper scope: much finer sensitivity while scoped.
+        if (IsScoped)
+            look *= 0.42f;
 
         pitch = Mathf.Clamp(pitch - look.y, -maxLookAngle, maxLookAngle);
         if (playerCamera != null)
@@ -337,7 +344,7 @@ public class FPSPlayerController : MonoBehaviour
 
         if (viewCamera != null)
         {
-            float wantedFov = aiming ? aimFieldOfView :
+            float wantedFov = IsScoped ? 27f : aiming ? aimFieldOfView :
                 normalFieldOfView + (sprinting ? sprintFieldOfViewBoost : 0f);
             viewCamera.fieldOfView = Mathf.Lerp(
                 viewCamera.fieldOfView, wantedFov, aimTransitionSpeed * Time.deltaTime);

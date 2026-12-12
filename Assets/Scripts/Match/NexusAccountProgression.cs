@@ -59,6 +59,33 @@ public static class NexusAccountProgression
         }
     }
 
+    // ---- Local competitive rank/class (no servers, no matchmaking) ----
+    public static int RankPoints => TotalXP / 10 + TotalKills * 25 + TotalHeadshots * 10;
+    public static string CompetitiveRank
+    {
+        get
+        {
+            int points = RankPoints;
+            if (points < 500) return "BRONZE";
+            if (points < 1500) return "PRATA";
+            if (points < 3500) return "OURO";
+            if (points < 7000) return "PLATINA";
+            if (points < 12000) return "DIAMANTE";
+            return "MESTRE";
+        }
+    }
+    public static string OperatorClass
+    {
+        get
+        {
+            if (TotalKills <= 0) return "RECRUTA";
+            float hsRatio = TotalHeadshots / (float)Mathf.Max(1, TotalKills);
+            if (hsRatio >= 0.35f) return "ATIRADOR";
+            if (hsRatio >= 0.20f) return "ASSALTO";
+            return "SUPORTE";
+        }
+    }
+
     public static void Bind(string accountUserId)
     {
         if (string.IsNullOrWhiteSpace(accountUserId))

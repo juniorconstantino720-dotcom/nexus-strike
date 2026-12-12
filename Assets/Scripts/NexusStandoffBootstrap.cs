@@ -10,6 +10,7 @@ public static class NexusStandoffBootstrap
     private static void Boot()
     {
         ConfigureMobilePerformance();
+        NexusVisuals.Apply();
 
         if (Object.FindObjectOfType<NexusStandoffHUD>() == null)
         {
