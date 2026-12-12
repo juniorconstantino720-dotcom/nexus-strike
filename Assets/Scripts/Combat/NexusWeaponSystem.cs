@@ -21,9 +21,9 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
     [SerializeField] private Profile[] profiles = new Profile[4]
     {
-        new Profile { name = "AKM", damage = 34, magazine = 30, fireRate = 0.11f, range = 120f, noise = 58f },
-        new Profile { name = "PISTOL", damage = 40, magazine = 15, fireRate = 0.22f, range = 60f, noise = 36f },
-        new Profile { name = "AWP", damage = 100, magazine = 5, fireRate = 1.15f, range = 250f, noise = 72f },
+        new Profile { name = "RIFLE", damage = 34, magazine = 30, fireRate = 0.11f, range = 120f, noise = 58f },
+        new Profile { name = "PISTOLA", damage = 40, magazine = 15, fireRate = 0.22f, range = 60f, noise = 36f },
+        new Profile { name = "SNIPER", damage = 100, magazine = 5, fireRate = 1.15f, range = 250f, noise = 72f },
         new Profile { name = "FACA", damage = 55, magazine = 1, fireRate = 0.55f, range = 2.2f, noise = 2f }
     };
 
@@ -233,6 +233,14 @@ public sealed class NexusWeaponSystem : MonoBehaviour
                 weapon.reserveAmmo = Mathf.Max(0, reserveBySlot[index]);
                 weapon.fireRate = profile.fireRate;
                 weapon.range = profile.range;
+                // Category handling: rifle sprays, pistol/sniper are
+                // semi-auto with distinct reload/spread/falloff profiles.
+                if (index == 0)
+                    weapon.ConfigureHandling(true, 1.9f, 0.35f, 0.05f, 1.05f, 0.30f, 20f, 60f, 0.55f);
+                else if (index == 1)
+                    weapon.ConfigureHandling(false, 1.3f, 0.28f, 0.04f, 0.80f, 0.18f, 12f, 40f, 0.45f);
+                else
+                    weapon.ConfigureHandling(false, 2.6f, 1.60f, 0.01f, 2.40f, 0.10f, 80f, 220f, 0.90f);
                 weapon.ResetShotHandling();
             }
         }

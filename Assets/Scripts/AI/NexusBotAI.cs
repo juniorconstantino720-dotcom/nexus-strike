@@ -49,6 +49,7 @@ public class NexusBotAI : MonoBehaviour
 private float wanderUntil;
     private float strafeDir = 1f;
     private float nextStrafeAt;
+    private float nextFootstepAt;
     private FPSDamageable selfDamageable;
     private int cachedOwnTeamId = int.MinValue;
     private Vector3 cachedSteering;
@@ -205,7 +206,8 @@ private void Update()
                         strafeDir = Random.value < 0.5f ? -1f : 1f;
                         nextStrafeAt = Time.time + Mathf.Max(0.35f, strafeInterval);
                     }
-                    desired = AvoidObstacles(transform.right * strafeDir) * 0.38f;
+                    // Hold the angle: slow lateral drift, not a dance.
+                    desired = AvoidObstacles(transform.right * strafeDir) * 0.24f;
                 }
 
                 Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
@@ -266,6 +268,15 @@ private void Update()
         verticalVelocity += gravity * Time.deltaTime;
         Vector3 velocity = desired * moveSpeed * SpeedMultiplier() + Vector3.up * verticalVelocity;
         controller.Move(velocity * Time.deltaTime);
+
+        // Audible bot footsteps: sound is information in a tactical FPS.
+        // Spatial playback makes direction/distance readable on iPhone.
+        if (desired.sqrMagnitude > 0.04f && controller.isGrounded &&
+            Time.time >= nextFootstepAt)
+        {
+            nextFootstepAt = Time.time + 0.44f;
+            NexusGameAudio.PlayFootstep(transform.position, 0.5f);
+        }
     }
 
 private void AcquireTarget()
@@ -382,7 +393,11 @@ private bool HasSightTo(FPSDamageable candidate)
         // prevents bots from firing on the exact frame they first spot a player.
         nextShot = Time.time + fireInterval + Random.Range(-0.12f, 0.18f);
         NexusGameAudio.PlayBotShot(transform.position);
-        if (HasLineOfSight() && target != null && Random.value <= Accuracy())
+        // Fair accuracy: bots are dangerous up close, readable at range.
+        float shotDistance = Vector3.Distance(transform.position, target.transform.position);
+        float fairAccuracy = Accuracy() * Mathf.Clamp(
+            1.15f - (shotDistance / Mathf.Max(1f, attackRange)) * 0.5f, 0.45f, 1f);
+        if (HasLineOfSight() && target != null && Random.value <= fairAccuracy)
             target.TakeDamage(damagePerShot);
     }
 

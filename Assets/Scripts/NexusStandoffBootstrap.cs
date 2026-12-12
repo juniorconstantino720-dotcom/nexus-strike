@@ -50,6 +50,12 @@ public static class NexusStandoffBootstrap
         if (weapon != null && weapon.GetComponent<NexusWeaponSystem>() == null)
             weapon.gameObject.AddComponent<NexusWeaponSystem>();
 
+        if (Object.FindObjectOfType<NexusDefuseObjective>() == null)
+        {
+            GameObject defuseObject = new GameObject("NexusDefuseObjective");
+            defuseObject.AddComponent<NexusDefuseObjective>();
+        }
+
         NexusMatchTestHUD oldHud = Object.FindObjectOfType<NexusMatchTestHUD>();
         if (oldHud != null) oldHud.enabled = false;
 

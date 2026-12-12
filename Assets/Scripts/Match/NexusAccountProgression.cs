@@ -85,6 +85,39 @@ public static class NexusAccountProgression
         PlayerPrefs.Save();
     }
 
+    // ---- Local stats + daily mission (no Firebase, no purchases) ----
+    public const int DailyKillGoal = 10;
+    public static int TotalKills => PlayerPrefs.GetInt(preferenceKey + "_KILLS", 0);
+    public static int TotalHeadshots => PlayerPrefs.GetInt(preferenceKey + "_HS", 0);
+    public static int DailyKills
+    {
+        get
+        {
+            string today = DateTime.Now.ToString("yyyyMMdd");
+            return PlayerPrefs.GetString(preferenceKey + "_DAY", "") == today
+                ? PlayerPrefs.GetInt(preferenceKey + "_DAILY", 0) : 0;
+        }
+    }
+
+    /// <summary>Returns true on the kill that completes today's mission.</summary>
+    public static bool RegisterKill(bool headshot)
+    {
+        PlayerPrefs.SetInt(preferenceKey + "_KILLS", TotalKills + 1);
+        if (headshot)
+            PlayerPrefs.SetInt(preferenceKey + "_HS", TotalHeadshots + 1);
+        string today = DateTime.Now.ToString("yyyyMMdd");
+        int daily = DailyKills + 1;
+        PlayerPrefs.SetString(preferenceKey + "_DAY", today);
+        PlayerPrefs.SetInt(preferenceKey + "_DAILY", daily);
+        PlayerPrefs.Save();
+        if (daily == DailyKillGoal)
+        {
+            AddXP(200);
+            return true;
+        }
+        return false;
+    }
+
     private static int XPRequiredForLevel(int level)
     {
         return 1000 + Mathf.Max(0, level - 1) * 250;

@@ -126,3 +126,52 @@ Build 260 (profile renovado) deu sucesso antes desta rodada.
 5. Esvaziar munição e reserva: clique seco audível, sem travar o gatilho.
 6. Queda de altura: leve impacto de câmera ao pousar.
 7. Regressão: login, HUD, botões e partida normais.
+
+
+## Rodada 3 — Direção Standoff-like (inspiração, sem copiar IP/assets)
+
+Já existia: lobby/HUD com minimapa, killfeed, placar, vida/colete, economia por
+round (compra de rifle/sniper/colete/munição/granadas), skins procedurais,
+XP/nível/rank, bots com audição e reação, início de round de pistola.
+
+Aplicado nesta rodada:
+- **TTK tático**: dano por região (cabeça x2, tronco x1, pernas x0,75) +
+  falloff por distância por categoria de arma.
+- **Spray controlável**: padrão de recoil determinístico (climb crescente +
+  sway em curva fixa), sem aleatoriedade pura — dá pra aprender e puxar contra.
+- **Categorias de arma**: rifle automático, pistola e sniper semi-automáticas
+  (um toque por tiro), reload/spread/recoil/falloff próprios por categoria.
+  Nomes genéricos: RIFLE / PISTOLA / SNIPER / FACA.
+- **Aviso de pouca munição** ao chegar em 5 balas.
+- **Passos de bots audíveis** (espacial): som vira informação de posição.
+- **Bots justos**: precisão cai com a distância; seguram ângulo com drift
+  lateral lento em vez de dançar.
+- **Missão diária local**: 10 kills/dia = +200 XP; estatísticas locais de
+  kills/headshots (sem Firebase/compras).
+- **Fundação Defuse** (`NexusDefuseObjective`): inerte salvo
+  `PlayerPrefs NEXUS_MODE=defuse`; sites por marcadores `Site_A/Site_B` ou
+  spawns extremos; plantar segurando posição 3s, timer 40s com beeps
+  acelerando, defuse 5s, recompensas XP/créditos.
+
+### Roadmap Standoff-like (fases)
+1. **Feel**: inspeção de arma, troca de arma animada, escopo sniper com
+   sensibilidade própria, dano direcional no HUD, sons por categoria.
+2. **Modos**: seletor de modos no lobby (Deathmatch / Squad / Defuse),
+   Defuse completo 5v5 com bots plantando/defusando e economia por round,
+   Arms Race (progressão de armas por kill).
+3. **Lobby/Inventário**: tela de inventário com skins por arma, perfil com
+   estatísticas e missão diária visível, ranking local.
+4. **Armas**: SMG e shotgun (novos slots/perfis), acessórios procedurais
+   (mira, silenciador com efeito no ruído), skins por arma persistidas.
+5. **Bots táticos**: avançar em grupo, segurar ângulo em site, usar
+   granadas, plantar/defusar, dificuldade adaptativa.
+6. **Progressão**: missões semanais, passe local de recompensas cosméticas,
+   temporadas locais.
+
+### Checklist iPhone — rodada 3
+- [ ] Spray de rifle: recoil sobe em padrão e dá pra compensar puxando pra baixo
+- [ ] Pistola/sniper: segurar o dedo NÃO atira repetido; um toque = um tiro
+- [ ] Headshot mata mais rápido; tiro na perna/longe causa menos dano
+- [ ] Passos de bot audíveis e direcionais; bot longe erra mais que bot perto
+- [ ] Aviso "POUCA MUNICAO" em 5 balas; missão diária completa em 10 kills
+- [ ] Regressão: login, HUD, troca de arma, compra, respawn

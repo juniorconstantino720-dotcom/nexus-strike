@@ -32,6 +32,31 @@ public class FPSWeapon : MonoBehaviour
     private float spreadBloom;
     private float nextHitHapticAt;
     private float nextDryFireClickAt;
+    private bool automatic = true;
+    private bool prevFireHeld;
+    private float falloffStart = 20f;
+    private float falloffEnd = 60f;
+    private float minDamageFactor = 0.55f;
+    private int burstShots;
+    private float lastShotAt = -10f;
+
+    /// <summary>Per-category handling, set by NexusWeaponSystem on equip.</summary>
+    public void ConfigureHandling(bool isAutomatic, float reloadSeconds,
+        float hip, float aim, float recoilUp, float recoilSide,
+        float falloffFrom, float falloffTo, float minFactor)
+    {
+        automatic = isAutomatic;
+        reloadDuration = Mathf.Clamp(reloadSeconds, 0.35f, 8f);
+        hipSpread = Mathf.Clamp(hip, 0f, 8f);
+        aimSpread = Mathf.Clamp(aim, 0f, hipSpread);
+        recoilPitch = Mathf.Clamp(recoilUp, 0f, 5f);
+        recoilYaw = Mathf.Clamp(recoilSide, 0f, 2f);
+        falloffStart = Mathf.Max(1f, falloffFrom);
+        falloffEnd = Mathf.Max(falloffStart + 1f, falloffTo);
+        minDamageFactor = Mathf.Clamp(minFactor, 0.1f, 1f);
+        burstShots = 0;
+        prevFireHeld = true; // require a fresh trigger press after swapping
+    }
     private NexusSquadMatchController cachedSquad;
     private bool reloading;
     private Vector3 restLocalPosition;
@@ -131,7 +156,10 @@ private void ResolvePlayerController()
                         (pad != null && pad.rightTrigger.ReadValue() > 0.35f) ||
                         NexusMobileControls.FireHeld(screen);
 
-        if (fireHeld && !reloading && ammo > 0 && Time.time >= nextShot)
+        // Tactical rule: pistol/sniper are semi-automatic, one press per shot.
+        bool triggerPressed = automatic ? fireHeld : (fireHeld && !prevFireHeld);
+        prevFireHeld = fireHeld;
+        if (triggerPressed && !reloading && ammo > 0 && Time.time >= nextShot)
             FireShot();
         else if (fireHeld && !reloading && ammo <= 0 && reserveAmmo <= 0 &&
                  Time.time >= nextDryFireClickAt)
@@ -176,6 +204,10 @@ private void ResolvePlayerController()
 
         nextShot = Time.time + Mathf.Max(0.055f, fireRate);
         ammo--;
+        if (ammo == 5)
+            NexusStandoffHUD.ShowBanner("POUCA MUNICAO", 0.8f);
+        burstShots = Time.time - lastShotAt <= 0.35f ? burstShots + 1 : 0;
+        lastShotAt = Time.time;
         NexusNoiseSystem.Emit(transform.position, 58f, transform, "gunshot");
         ShotFired?.Invoke();
         NexusGameAudio.PlayShot(transform.position);
@@ -214,7 +246,14 @@ private void ResolvePlayerController()
                     int healthBefore = target.health;
                     bool headshot = hit.point.y >= target.transform.position.y + 1.42f ||
                                     hit.collider.name.ToLowerInvariant().Contains("head");
-                    int appliedDamage = headshot ? damage * 2 : damage;
+                    // Body-region damage + distance falloff (tactical TTK):
+                    // head x2, torso x1, legs x0.75, fading past falloffStart.
+                    float regionFactor = headshot ? 2f :
+                        (hit.point.y < target.transform.position.y + 0.75f ? 0.75f : 1f);
+                    float falloff = Mathf.Lerp(1f, minDamageFactor,
+                        Mathf.InverseLerp(falloffStart, falloffEnd, hit.distance));
+                    int appliedDamage = Mathf.Max(1,
+                        Mathf.RoundToInt(damage * regionFactor * falloff));
                     target.TakeDamage(appliedDamage);
 
                     if (target.health < healthBefore)
@@ -236,6 +275,8 @@ private void ResolvePlayerController()
                         if (healthBefore > 0 && target.health <= 0 && targetTeam != ownerTeam)
                         {
                             NexusGameAudio.PlayKill();
+                            if (NexusAccountProgression.RegisterKill(headshot))
+                                NexusStandoffHUD.ShowBanner("MISSAO DIARIA COMPLETA +200 XP", 2f);
                             NexusGameFeel.HitStop(0.06f, 0.12f);
                             NexusDeathmatchManager manager = NexusDeathmatchManager.Instance;
                             if (cachedSquad == null)
@@ -267,9 +308,14 @@ private void ResolvePlayerController()
         if (playerController != null)
         {
             float aimMultiplier = aiming ? 0.72f : 1f;
+            // Learnable spray pattern instead of pure randomness: vertical
+            // climb grows through the burst, horizontal sway follows a
+            // fixed curve the player can pull against.
+            float burstFactor = 1f + Mathf.Min(burstShots, 14) * 0.055f;
+            float sway = Mathf.Sin(burstShots * 0.85f) * recoilYaw;
             playerController.ApplyWeaponRecoil(
-                recoilPitch * aimMultiplier + Random.Range(0f, 0.18f),
-                Random.Range(-recoilYaw, recoilYaw) * aimMultiplier);
+                recoilPitch * aimMultiplier * burstFactor,
+                sway * aimMultiplier);
         }
 
         weaponKick = 0.065f;
