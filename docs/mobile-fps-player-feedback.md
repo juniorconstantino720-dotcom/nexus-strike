@@ -81,3 +81,48 @@ Fontes consultadas:
   contador durante tiroteio, aquecimento após 10-15 min, hitmarker
   audível sem mascarar passos, e nenhuma regressão de HUD/login.
 - Nenhum resultado de build ou teste em aparelho é afirmado neste arquivo.
+
+## Rodada 2 — giroscópio, aim assist e pacote iOS (2026-12-12)
+
+Build 260 (profile renovado) deu sucesso antes desta rodada.
+
+- **Giroscópio opt-in** (`NexusMobileControls.ReadGyroLook`): desligado por
+  padrão, sensibilidade própria (0,2–3,0) salva, soma ao toque sem
+  substituí-lo, efeito reduzido a 45% no ADS, dead zone anti-drift e teto
+  de 6°/frame contra spike do sensor. Sinais por orientação
+  (landscape-left/right); se um eixo vier invertido no aparelho, corrigir
+  sem rebuild via PlayerPrefs `NEXUS_GYRO_INVERT_X` / `NEXUS_GYRO_INVERT_Y`.
+- **Aim assist de toque** (`FPSPlayerController.ApplyAimAssist`): ligado por
+  padrão, desligável. Só age com mira em movimento ou ADS, cone estreito
+  (4° hip / 6,5° ADS), alvo inimigo vivo com linha de visada livre até o
+  peito (nunca através de parede), fricção + magnetismo limitado a
+  6–10°/s. Rescan a 15 Hz usando o registro `FPSDamageable.ActiveInstances`.
+- **Configurações refeitas em 2 colunas** (landscape iPhone): antes, em tela
+  compacta, sensibilidade ADS e contador de FPS sumiam. Agora tudo cabe e
+  aplica na hora, sem botão salvar: mira, ADS, giroscópio (+sensibilidade),
+  aim assist, FPS alvo (30/60/90/120, limitado pela tela), preset gráfico
+  (Performance/Equilibrado/Qualidade), volume, contador de FPS, tamanhos
+  de botões/HUD/opacidade e editor de HUD.
+- **Presets ligados ao governador**: Performance baixa o piso de escala de
+  renderização para 60% e desliga MSAA (menos calor); Qualidade sobe o piso
+  para 85% e MSAA 4x; Equilibrado mantém 70%/2x.
+- **Feedback**: clique de arma vazia quando acaba munição e reserva
+  (`PlayEmpty` existia e nunca era chamado); trauma de câmera proporcional
+  ao pouso de queda alta.
+- **Performance**: steering dos bots com cache de ~8 Hz (era até 10
+  spherecasts/frame/bot), time do bot em cache, controller de squad em
+  cache na arma (sem `FindObjectOfType` a cada kill).
+
+### Checklist de teste no iPhone (rodada 2)
+
+1. Configurações: todos os controles visíveis em landscape, sem corte.
+2. Giroscópio ligado: virar o iPhone esquerda/direita gira a mira no mesmo
+   sentido; inclinar para frente/trás sobe/desce; parado não deriva;
+   no ADS o movimento é mais fino. Se inverter, anotar qual eixo.
+3. Aim assist: mirar perto de bot desacelera e ajuda a parar nele; atrás
+   de parede não puxa; desligado volta ao comportamento anterior.
+4. FPS alvo 90/120 em ProMotion sustenta sem esquentar demais; preset
+   Performance roda mais frio; volume responde na hora.
+5. Esvaziar munição e reserva: clique seco audível, sem travar o gatilho.
+6. Queda de altura: leve impacto de câmera ao pousar.
+7. Regressão: login, HUD, botões e partida normais.

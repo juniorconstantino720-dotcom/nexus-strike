@@ -50,6 +50,10 @@ private float wanderUntil;
     private float strafeDir = 1f;
     private float nextStrafeAt;
     private FPSDamageable selfDamageable;
+    private int cachedOwnTeamId = int.MinValue;
+    private Vector3 cachedSteering;
+    private Vector3 cachedSteeringInput;
+    private float nextSteeringAt;
 
     private void OnValidate()
     {
@@ -267,8 +271,12 @@ private void Update()
 private void AcquireTarget()
     {
         IReadOnlyList<FPSDamageable> candidates = FPSDamageable.ActiveInstances;
-        NexusTeamMember ownTeam = GetComponent<NexusTeamMember>();
-        int ownTeamId = ownTeam != null ? ownTeam.TeamId : 1;
+        if (cachedOwnTeamId == int.MinValue)
+        {
+            NexusTeamMember ownTeam = GetComponent<NexusTeamMember>();
+            cachedOwnTeamId = ownTeam != null ? ownTeam.TeamId : 1;
+        }
+        int ownTeamId = cachedOwnTeamId;
         float best = detectionRange;
         FPSDamageable chosen = null;
         Vector3 eye = transform.position + Vector3.up * 2.0f;
@@ -321,6 +329,14 @@ private Vector3 AvoidObstacles(Vector3 direction)
             return Vector3.zero;
 
         direction.Normalize();
+        // Steering fan is up to 10 spherecasts; at 60 FPS per bot that is
+        // the AI's biggest physics cost on iPhone. Recompute at ~8 Hz or
+        // when the desired direction changes materially.
+        if (Time.time < nextSteeringAt &&
+            Vector3.Dot(direction, cachedSteeringInput) > 0.92f)
+            return cachedSteering;
+        nextSteeringAt = Time.time + 0.12f;
+        cachedSteeringInput = direction;
         Vector3 origin = transform.position + Vector3.up * 0.9f;
         float checkDistance = Mathf.Max(0.6f, obstacleCheckDistance);
         // Test a short steering fan instead of reversing blindly when both
@@ -330,9 +346,13 @@ private Vector3 AvoidObstacles(Vector3 direction)
             Vector3 candidate = Quaternion.AngleAxis(ObstacleSteeringAngles[i], Vector3.up) * direction;
             if (!Physics.SphereCast(origin, 0.28f, candidate, out RaycastHit hit,
                 checkDistance, obstacleMask, QueryTriggerInteraction.Ignore))
+            {
+                cachedSteering = candidate;
                 return candidate;
+            }
         }
 
+        cachedSteering = Vector3.zero;
         return Vector3.zero;
     }
 

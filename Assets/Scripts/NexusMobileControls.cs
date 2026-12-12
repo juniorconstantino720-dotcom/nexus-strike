@@ -17,6 +17,96 @@ public static class NexusMobileControls
         AimLookSensitivity = Mathf.Clamp(value, 0.02f, 0.25f);
     }
 
+    // --- Gyro aim (opt-in, off by default) and touch aim assist ---
+    // Gyro axes depend on device orientation, so this ships disabled and is
+    // enabled by the player in Settings after checking direction on device.
+    // Invert keys exist so a flipped axis can be corrected without a rebuild:
+    // NEXUS_GYRO_INVERT_X / NEXUS_GYRO_INVERT_Y (0/1).
+    public const string GyroEnabledKey = "NEXUS_GYRO_ENABLED";
+    public const string GyroSensitivityKey = "NEXUS_GYRO_SENS";
+    public const string AimAssistKey = "NEXUS_AIM_ASSIST";
+    public static bool GyroEnabled { get; private set; }
+    public static float GyroSensitivity { get; private set; } = 1f;
+    public static bool AimAssistEnabled { get; private set; } = true;
+    private static bool gyroDeviceEnabled;
+
+    public static void SetGyroEnabled(bool value)
+    {
+        GyroEnabled = value;
+        PlayerPrefs.SetInt(GyroEnabledKey, value ? 1 : 0);
+        PlayerPrefs.Save();
+        if (!value)
+            gyroDeviceEnabled = false;
+    }
+
+    public static void SetGyroSensitivity(float value)
+    {
+        GyroSensitivity = Mathf.Clamp(value, 0.2f, 3f);
+        PlayerPrefs.SetFloat(GyroSensitivityKey, GyroSensitivity);
+        PlayerPrefs.Save();
+    }
+
+    public static void SetAimAssistEnabled(bool value)
+    {
+        AimAssistEnabled = value;
+        PlayerPrefs.SetInt(AimAssistKey, value ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>
+    /// Gyro look delta in degrees for this frame, added on top of touch look.
+    /// Returns zero when disabled, unavailable, or the reading is implausible
+    /// (drift/spike guard). ADS reduces the effect for fine aim.
+    /// </summary>
+    public static Vector2 ReadGyroLook(bool aiming)
+    {
+        if (!GyroEnabled || !Application.isMobilePlatform)
+            return Vector2.zero;
+
+        UnityEngine.InputSystem.Gyroscope gyro =
+            UnityEngine.InputSystem.Gyroscope.current;
+        if (gyro == null)
+            return Vector2.zero;
+
+        if (!gyroDeviceEnabled)
+        {
+            UnityEngine.InputSystem.InputSystem.EnableDevice(gyro);
+            gyroDeviceEnabled = true;
+        }
+
+        // Angular velocity is rad/s around device axes (x right, y up,
+        // z out of screen, in portrait). The game is landscape-only.
+        Vector3 rate = gyro.angularVelocity.ReadValue();
+        if (float.IsNaN(rate.x) || float.IsNaN(rate.y) ||
+            float.IsInfinity(rate.x) || float.IsInfinity(rate.y))
+            return Vector2.zero;
+
+        const float deadZone = 0.015f; // rad/s, kills hand tremor/drift
+        if (Mathf.Abs(rate.x) < deadZone) rate.x = 0f;
+        if (Mathf.Abs(rate.y) < deadZone) rate.y = 0f;
+
+        // Landscape: tilting the top of the phone away/toward the player
+        // rotates around the device x axis (pitch); turning left/right
+        // rotates around the device y axis (yaw). The sign flips between
+        // landscape-left and landscape-right.
+        float orientationSign =
+            Screen.orientation == ScreenOrientation.LandscapeRight ? -1f : 1f;
+        float yaw = -rate.y * orientationSign;
+        float pitch = rate.x * orientationSign;
+        if (PlayerPrefs.GetInt("NEXUS_GYRO_INVERT_X", 0) == 1) yaw = -yaw;
+        if (PlayerPrefs.GetInt("NEXUS_GYRO_INVERT_Y", 0) == 1) pitch = -pitch;
+
+        float scale = GyroSensitivity * Mathf.Rad2Deg * Time.deltaTime;
+        if (aiming)
+            scale *= 0.45f;
+
+        Vector2 delta = new Vector2(yaw * scale, pitch * scale);
+        // Hard per-frame cap so a sensor spike can never spin the camera.
+        delta.x = Mathf.Clamp(delta.x, -6f, 6f);
+        delta.y = Mathf.Clamp(delta.y, -6f, 6f);
+        return delta;
+    }
+
     // Live-adjustable HUD/button size. Persisted so the player sets it once.
     public static float ControlScale { get; private set; } = 1.28f;
     public static float HudScale { get; private set; } = 1f;
@@ -32,6 +122,9 @@ public static class NexusMobileControls
         ControlOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(ControlOpacityKey, 0.34f), 0.16f, 0.62f);
         LookSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("NEXUS_TOUCH_SENS", 0.11f), 0.03f, 0.30f);
         AimLookSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("NEXUS_TOUCH_ADS_SENS", 0.065f), 0.02f, 0.25f);
+        GyroEnabled = PlayerPrefs.GetInt(GyroEnabledKey, 0) == 1;
+        GyroSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(GyroSensitivityKey, 1f), 0.2f, 3f);
+        AimAssistEnabled = PlayerPrefs.GetInt(AimAssistKey, 1) == 1;
     }
 
     public static void AdjustControlScale(float delta)

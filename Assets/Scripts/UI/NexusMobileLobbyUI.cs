@@ -577,8 +577,6 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float contentTop = top + 6f;
         float contentHeight = Mathf.Max(120f, bottom - contentTop - 4f);
         bool compact = contentHeight < 350f;
-        float buttonHeight = compact ? 34f : 52f;
-        float rowHeight = compact ? 30f : 44f;
 
         NexusVisualTheme.DrawAngularPanel(
             new Rect(x, contentTop, contentW, contentHeight),
@@ -586,87 +584,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
         if (!editingHud)
         {
-            float y = contentTop + 8f;
-            GUI.Label(new Rect(x + 14f, y, contentW - 164f, 28f), "CONFIGURAÇÕES", cardTitle);
-            if (GUI.Button(new Rect(x + contentW - 142f, y - 1f, 128f, 44f), "SAIR DA CONTA", FitLabel("SAIR DA CONTA", 124f, nav.fontSize, 10, nav.normal.textColor, TextAnchor.MiddleCenter)))
-                SignOut();
-            y += compact ? 24f : 38f;
-
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 16f : 20f), "SENSIBILIDADE DA MIRA", cardBody);
-            y += compact ? 16f : 20f;
-            float sensitivity = NexusMobileControls.LookSensitivity;
-            sensitivity = GUI.HorizontalSlider(
-                new Rect(x + 14f, y, contentW - 28f, compact ? 16f : 30f),
-                sensitivity, 0.03f, 0.30f);
-            y += compact ? 16f : 30f;
-            GUI.Label(new Rect(x + 14f, y, contentW - 28f, compact ? 14f : 18f),
-                "MIRA  " + sensitivity.ToString("0.00"), subtitle);
-            y += compact ? 14f : 24f;
-
-            if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, buttonHeight),
-                "SALVAR SENSIBILIDADE", navSelected))
-            {
-                NexusMobileControls.SetLookSensitivity(sensitivity);
-                PlayerPrefs.SetFloat("NEXUS_TOUCH_SENS", sensitivity);
-                PlayerPrefs.Save();
-                notice = "Sensibilidade salva.";
-            }
-            y += buttonHeight + (compact ? 3f : 12f);
-
-            if (!compact)
-            {
-                GUI.Label(new Rect(x + 14f, y, contentW - 28f, 20f), "SENSIBILIDADE ADS", cardBody);
-                y += 20f;
-                float adsSensitivity = NexusMobileControls.AimLookSensitivity;
-                adsSensitivity = GUI.HorizontalSlider(
-                    new Rect(x + 14f, y, contentW - 28f, 28f),
-                    adsSensitivity, 0.02f, 0.25f);
-                y += 28f;
-                GUI.Label(new Rect(x + 14f, y, contentW - 28f, 18f),
-                    "ADS  " + adsSensitivity.ToString("0.00"), subtitle);
-                y += 22f;
-                if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, 42f),
-                    "SALVAR SENSIBILIDADE ADS", navSelected))
-                {
-                    NexusMobileControls.SetAimLookSensitivity(adsSensitivity);
-                    PlayerPrefs.SetFloat("NEXUS_TOUCH_ADS_SENS", adsSensitivity);
-                    PlayerPrefs.Save();
-                    notice = "Sensibilidade ADS salva.";
-                }
-                y += 52f;
-            }
-
-            NexusVisualTheme.DrawAngularPanel(
-                new Rect(x + 14f, y, contentW - 28f, rowHeight),
-                new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
-            NexusMobileControls.DrawSizeControls(
-                new Rect(x + 22f, y + 2f, contentW - 44f, rowHeight - 4f));
-            y += rowHeight + (compact ? 3f : 12f);
-
-            if (!compact)
-            {
-                bool showFps = PlayerPrefs.GetInt("NEXUS_SHOW_FPS", 0) == 1;
-                if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, 44f),
-                    showFps ? "CONTADOR DE FPS: LIGADO" : "CONTADOR DE FPS: DESLIGADO",
-                    showFps ? navSelected : nav))
-                {
-                    PlayerPrefs.SetInt("NEXUS_SHOW_FPS", showFps ? 0 : 1);
-                    PlayerPrefs.Save();
-                }
-                y += 54f;
-            }
-
-            float editorButtonHeight = compact ? 32f : 62f;
-            if (GUI.Button(new Rect(x + 14f, y, contentW - 28f, editorButtonHeight),
-                "PERSONALIZAR HUD  >",
-                NexusVisualTheme.Button(Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w, contentHeight) / 24f), 16, 23))))
-            {
-                editingHud = true;
-                GUI.FocusControl(null);
-            }
-            if (!compact)
-                GUI.Label(new Rect(x + 18f, y + editorButtonHeight + 3f, contentW - 36f, 22f),
-                    "Reposicione e redimensione os elementos da partida e os botoes de toque.", subtitle);
+            DrawSettingsContent(x, contentTop, contentW, contentHeight);
             return;
         }
 
@@ -705,6 +623,130 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             notice = "HUD salvo neste dispositivo.";
             editingHud = false;
         }
+    }
+
+
+    // Settings apply immediately on change (no separate save buttons), and
+    // use two columns in landscape so every control fits an iPhone screen
+    // without scrolling. Previously ADS/FPS rows were hidden when compact.
+    private void DrawSettingsContent(float x, float contentTop, float contentW, float contentHeight)
+    {
+        float y = contentTop + 8f;
+        GUI.Label(new Rect(x + 14f, y, contentW - 164f, 28f), "CONFIGURAÇÕES", cardTitle);
+        if (GUI.Button(new Rect(x + contentW - 142f, y - 1f, 128f, 40f), "SAIR DA CONTA", FitLabel("SAIR DA CONTA", 124f, nav.fontSize, 10, nav.normal.textColor, TextAnchor.MiddleCenter)))
+            SignOut();
+        y += 42f;
+
+        float available = contentHeight - (y - contentTop) - 8f;
+        float unit = Mathf.Clamp(available / 7.2f, 30f, 50f);
+        bool twoColumns = contentW >= 620f;
+        float colW = twoColumns ? (contentW - 42f) * 0.5f : contentW - 28f;
+        float leftX = x + 14f;
+        float rightX = twoColumns ? leftX + colW + 14f : leftX;
+        float leftY = y;
+        float rightY = twoColumns ? y : y + unit * 4.6f;
+
+        float sensitivity = DrawSettingsSlider(leftX, leftY, colW, unit,
+            "SENSIBILIDADE DA MIRA", NexusMobileControls.LookSensitivity, 0.03f, 0.30f, "0.00");
+        if (Mathf.Abs(sensitivity - NexusMobileControls.LookSensitivity) > 0.0005f)
+        {
+            NexusMobileControls.SetLookSensitivity(sensitivity);
+            PlayerPrefs.SetFloat("NEXUS_TOUCH_SENS", sensitivity);
+            PlayerPrefs.Save();
+        }
+        leftY += unit * 1.15f;
+
+        float ads = DrawSettingsSlider(leftX, leftY, colW, unit,
+            "SENSIBILIDADE ADS", NexusMobileControls.AimLookSensitivity, 0.02f, 0.25f, "0.00");
+        if (Mathf.Abs(ads - NexusMobileControls.AimLookSensitivity) > 0.0005f)
+        {
+            NexusMobileControls.SetAimLookSensitivity(ads);
+            PlayerPrefs.SetFloat("NEXUS_TOUCH_ADS_SENS", ads);
+            PlayerPrefs.Save();
+        }
+        leftY += unit * 1.15f;
+
+        float gyroSens = DrawSettingsSlider(leftX, leftY, colW, unit,
+            "SENSIBILIDADE GIROSCÓPIO", NexusMobileControls.GyroSensitivity, 0.2f, 3f, "0.0");
+        if (Mathf.Abs(gyroSens - NexusMobileControls.GyroSensitivity) > 0.005f)
+            NexusMobileControls.SetGyroSensitivity(gyroSens);
+        leftY += unit * 1.15f;
+
+        float volume = DrawSettingsSlider(leftX, leftY, colW, unit,
+            "VOLUME", PlayerPrefs.GetFloat(NexusMobilePerformance.MasterVolumeKey, 1f), 0f, 1f, "0%");
+        if (Mathf.Abs(volume - AudioListener.volume) > 0.005f)
+            NexusMobilePerformance.SetMasterVolume(volume);
+
+        if (DrawSettingsToggle(rightX, rightY, colW, unit,
+                "GIROSCÓPIO", NexusMobileControls.GyroEnabled))
+            NexusMobileControls.SetGyroEnabled(!NexusMobileControls.GyroEnabled);
+        rightY += unit;
+
+        if (DrawSettingsToggle(rightX, rightY, colW, unit,
+                "AIM ASSIST", NexusMobileControls.AimAssistEnabled))
+            NexusMobileControls.SetAimAssistEnabled(!NexusMobileControls.AimAssistEnabled);
+        rightY += unit;
+
+        int targetFps = PlayerPrefs.GetInt(NexusMobilePerformance.TargetFpsKey, 60);
+        if (GUI.Button(new Rect(rightX, rightY, colW, unit * 0.92f),
+                "FPS ALVO: " + targetFps, nav))
+        {
+            int next = targetFps >= 120 ? 30 : targetFps >= 90 ? 120 :
+                targetFps >= 60 ? 90 : 60;
+            NexusMobilePerformance.SetTargetFrameRate(next);
+            notice = "FPS alvo: " + NexusMobilePerformance.TargetFrameRate +
+                " (limitado pela tela).";
+        }
+        rightY += unit;
+
+        string[] qualityNames = { "PERFORMANCE", "EQUILIBRADO", "QUALIDADE" };
+        int quality = NexusMobilePerformance.QualityPreset;
+        if (GUI.Button(new Rect(rightX, rightY, colW, unit * 0.92f),
+                "GRÁFICOS: " + qualityNames[quality], nav))
+            NexusMobilePerformance.SetQualityPreset((quality + 1) % 3);
+        rightY += unit;
+
+        bool showFps = PlayerPrefs.GetInt("NEXUS_SHOW_FPS", 0) == 1;
+        if (DrawSettingsToggle(rightX, rightY, colW, unit,
+                "CONTADOR DE FPS", showFps))
+        {
+            PlayerPrefs.SetInt("NEXUS_SHOW_FPS", showFps ? 0 : 1);
+            PlayerPrefs.Save();
+        }
+        rightY += unit;
+
+        float bottomY = Mathf.Max(leftY + unit * 1.15f, rightY);
+        NexusVisualTheme.DrawAngularPanel(
+            new Rect(x + 14f, bottomY, contentW - 28f, unit * 0.92f),
+            new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
+        NexusMobileControls.DrawSizeControls(
+            new Rect(x + 22f, bottomY + 2f, contentW - 44f, unit * 0.92f - 4f));
+        bottomY += unit;
+
+        if (GUI.Button(new Rect(x + 14f, bottomY, contentW - 28f, unit * 0.92f),
+                "PERSONALIZAR HUD  >", navSelected))
+        {
+            editingHud = true;
+            GUI.FocusControl(null);
+        }
+    }
+
+    private float DrawSettingsSlider(float x, float y, float w, float unit,
+        string label, float value, float min, float max, string format)
+    {
+        string shown = format == "0%"
+            ? Mathf.RoundToInt(value * 100f) + "%"
+            : value.ToString(format);
+        GUI.Label(new Rect(x, y, w, unit * 0.42f), label + "  " + shown, cardBody);
+        return GUI.HorizontalSlider(
+            new Rect(x, y + unit * 0.46f, w, unit * 0.55f), value, min, max);
+    }
+
+    private bool DrawSettingsToggle(float x, float y, float w, float unit,
+        string label, bool on)
+    {
+        return GUI.Button(new Rect(x, y, w, unit * 0.92f),
+            label + (on ? ": LIGADO" : ": DESLIGADO"), on ? navSelected : nav);
     }
 
     private void DrawProfile(float top, float bottom, float w)

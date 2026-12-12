@@ -31,6 +31,8 @@ public class FPSWeapon : MonoBehaviour
     private float weaponKick;
     private float spreadBloom;
     private float nextHitHapticAt;
+    private float nextDryFireClickAt;
+    private NexusSquadMatchController cachedSquad;
     private bool reloading;
     private Vector3 restLocalPosition;
     private FPSPlayerController playerController;
@@ -131,6 +133,14 @@ private void ResolvePlayerController()
 
         if (fireHeld && !reloading && ammo > 0 && Time.time >= nextShot)
             FireShot();
+        else if (fireHeld && !reloading && ammo <= 0 && reserveAmmo <= 0 &&
+                 Time.time >= nextDryFireClickAt)
+        {
+            // Empty click: clear feedback that the magazine and reserve are
+            // dry instead of a silent dead trigger.
+            nextDryFireClickAt = Time.time + 0.28f;
+            NexusGameAudio.PlayEmpty(transform.position);
+        }
 
         if (ammo <= 0 && !reloading)
             BeginReload();
@@ -228,7 +238,9 @@ private void ResolvePlayerController()
                             NexusGameAudio.PlayKill();
                             NexusGameFeel.HitStop(0.06f, 0.12f);
                             NexusDeathmatchManager manager = NexusDeathmatchManager.Instance;
-                            NexusSquadMatchController squad = FindObjectOfType<NexusSquadMatchController>();
+                            if (cachedSquad == null)
+                                cachedSquad = FindObjectOfType<NexusSquadMatchController>();
+                            NexusSquadMatchController squad = cachedSquad;
                             if (manager != null && manager.IsRunning)
                                 NexusDeathmatchManager.ReportPlayerKill(displayName, headshot);
                             else if (squad != null && squad.IsActive)

@@ -19,7 +19,49 @@ using UnityEngine.Rendering.Universal;
 public static class NexusMobilePerformance
 {
     public const string TargetFpsKey = "NEXUS_TARGET_FPS";
+    // 0 = Performance (cooler, lower render-scale floor), 1 = Balanced,
+    // 2 = Quality (native scale floor higher, more MSAA).
+    public const string QualityPresetKey = "NEXUS_QUALITY_PRESET";
+    public const string MasterVolumeKey = "NEXUS_MASTER_VOLUME";
     private const int DefaultTargetFrameRate = 60;
+
+    public static int QualityPreset =>
+        Mathf.Clamp(PlayerPrefs.GetInt(QualityPresetKey, 1), 0, 2);
+
+    public static float MinRenderScale =>
+        QualityPreset == 0 ? 0.6f : QualityPreset == 2 ? 0.85f : 0.7f;
+
+    public static void SetQualityPreset(int preset)
+    {
+        PlayerPrefs.SetInt(QualityPresetKey, Mathf.Clamp(preset, 0, 2));
+        PlayerPrefs.Save();
+        ApplyQualityPreset();
+    }
+
+    public static void ApplyQualityPreset()
+    {
+        if (!Application.isMobilePlatform)
+            return;
+        QualitySettings.antiAliasing = QualityPreset == 0 ? 0 :
+            QualityPreset == 2 ? 4 : 2;
+    }
+
+    /// <summary>Apply a new FPS target immediately (Settings preset).</summary>
+    public static void SetTargetFrameRate(int requested)
+    {
+        PlayerPrefs.SetInt(TargetFpsKey, requested);
+        PlayerPrefs.Save();
+        TargetFrameRate = ResolveTargetFrameRate();
+        Application.targetFrameRate = TargetFrameRate;
+    }
+
+    public static void SetMasterVolume(float volume)
+    {
+        float clamped = Mathf.Clamp01(volume);
+        PlayerPrefs.SetFloat(MasterVolumeKey, clamped);
+        PlayerPrefs.Save();
+        AudioListener.volume = clamped;
+    }
 
     public static int TargetFrameRate { get; private set; } = DefaultTargetFrameRate;
 
@@ -27,8 +69,13 @@ public static class NexusMobilePerformance
     private static void Boot()
     {
         QualitySettings.vSyncCount = 0;
+        AudioListener.volume = Mathf.Clamp01(
+            PlayerPrefs.GetFloat(MasterVolumeKey, 1f));
         // Keep desktop quality unchanged while reducing mobile MSAA cost.
-        QualitySettings.antiAliasing = Application.isMobilePlatform ? 2 : 4;
+        if (Application.isMobilePlatform)
+            ApplyQualityPreset();
+        else
+            QualitySettings.antiAliasing = 4;
         TargetFrameRate = ResolveTargetFrameRate();
         Application.targetFrameRate = TargetFrameRate;
 
@@ -71,7 +118,6 @@ public static class NexusMobilePerformance
 
 public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 {
-    private const float MinRenderScale = 0.7f;
     private const float MaxRenderScale = 1f;
     private const float RenderScaleStep = 0.1f;
     private const float EvaluationInterval = 2f;
@@ -106,11 +152,11 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         float fps = 1f / smoothedDeltaTime;
         float target = NexusMobilePerformance.TargetFrameRate;
 
-        if (fps < target * 0.82f && urp.renderScale > MinRenderScale + 0.001f)
+        if (fps < target * 0.82f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
         {
             // Sustained shortfall: trade a little sharpness for stable aim,
             // input response, and lower thermal pressure.
-            urp.renderScale = Mathf.Max(MinRenderScale, urp.renderScale - RenderScaleStep);
+            urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - RenderScaleStep);
             goodEvaluations = 0;
         }
         else if (fps > target * 0.97f && urp.renderScale < MaxRenderScale - 0.001f)

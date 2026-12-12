@@ -62,6 +62,9 @@ public class FPSPlayerController : MonoBehaviour
     private readonly Collider[] standCheckResults = new Collider[12];
     private float trauma;
     private float cameraBobPhase;
+    private bool wasGrounded = true;
+    private float nextAimAssistScanAt;
+    private FPSDamageable aimAssistTarget;
 
     [Header("Feedback")]
     [SerializeField] private float traumaDecay = 1.7f;
@@ -204,6 +207,12 @@ public class FPSPlayerController : MonoBehaviour
             look += pad.rightStick.ReadValue() * gamepadLookSensitivity * Time.deltaTime;
         if (screen != null)
             look += NexusMobileControls.ReadLook(screen);
+        // Gyro adds on top of touch (never replaces it); off by default.
+        look += NexusMobileControls.ReadGyroLook(aiming);
+        // Subtle touch aim assist: friction + gentle magnetism near a valid,
+        // visible enemy. Mobile only, toggleable in Settings.
+        if (Application.isMobilePlatform && NexusMobileControls.AimAssistEnabled)
+            look = ApplyAimAssist(look);
 
         pitch = Mathf.Clamp(pitch - look.y, -maxLookAngle, maxLookAngle);
         if (playerCamera != null)
@@ -309,6 +318,9 @@ public class FPSPlayerController : MonoBehaviour
         if (controller.isGrounded)
             lastGroundedAt = Time.time;
 
+        if (controller.isGrounded && verticalVelocity < -9f && !wasGrounded)
+            AddTrauma(Mathf.Clamp01((-verticalVelocity - 9f) / 14f) * 0.35f);
+        wasGrounded = controller.isGrounded;
         if (controller.isGrounded && verticalVelocity < 0f)
             verticalVelocity = -2f;
         bool bufferedJump = Time.time - lastJumpPressedAt <= jumpBufferTime;
@@ -330,6 +342,125 @@ public class FPSPlayerController : MonoBehaviour
             viewCamera.fieldOfView = Mathf.Lerp(
                 viewCamera.fieldOfView, wantedFov, aimTransitionSpeed * Time.deltaTime);
         }
+    }
+
+    /// <summary>
+    /// Conservative mobile aim assist. Only acts while the player is already
+    /// moving the aim (or holding ADS), only toward a living enemy-team
+    /// target inside a narrow cone with clear line of sight, and never
+    /// faster than a few degrees per second, so it cannot lock on, track
+    /// through walls, or fight the player's own input.
+    /// </summary>
+    private Vector2 ApplyAimAssist(Vector2 look)
+    {
+        if (playerCamera == null)
+            return look;
+
+        bool activelyAiming = aiming || look.sqrMagnitude > 0.0004f;
+        if (!activelyAiming)
+            return look;
+
+        // Rescan at 15 Hz; magnetism below runs every frame on the cached
+        // target so motion stays smooth without raycasting every frame.
+        if (Time.time >= nextAimAssistScanAt)
+        {
+            nextAimAssistScanAt = Time.time + 0.066f;
+            aimAssistTarget = FindAimAssistTarget();
+        }
+
+        if (aimAssistTarget == null || aimAssistTarget.health <= 0 ||
+            !aimAssistTarget.gameObject.activeInHierarchy)
+            return look;
+
+        Vector3 origin = playerCamera.position;
+        Vector3 point = aimAssistTarget.transform.position + Vector3.up * 1.05f;
+        Vector3 toTarget = point - origin;
+        float distance = toTarget.magnitude;
+        if (distance < 1.5f || distance > 65f)
+            return look;
+
+        Vector3 direction = toTarget / distance;
+        float angle = Vector3.Angle(playerCamera.forward, direction);
+        float cone = aiming ? 6.5f : 4f;
+        if (angle > cone || angle < 0.05f)
+            return look;
+
+        // Friction: slow the player's own look near the target so small
+        // thumb movements stop overshooting, stronger in ADS.
+        float closeness = 1f - angle / cone;
+        look *= Mathf.Lerp(1f, aiming ? 0.62f : 0.78f, closeness);
+
+        // Magnetism: pull a fraction of the remaining angle, capped in
+        // degrees/second and scaled by closeness. Yaw is applied around
+        // world up, pitch around the camera right axis.
+        float maxPullPerSecond = aiming ? 10f : 6f;
+        float pull = Mathf.Min(angle * (aiming ? 2.2f : 1.4f) * Time.deltaTime,
+            maxPullPerSecond * Time.deltaTime) * (0.35f + 0.65f * closeness);
+
+        Vector3 axis = Vector3.Cross(playerCamera.forward, direction);
+        if (axis.sqrMagnitude < 0.000001f)
+            return look;
+        axis.Normalize();
+
+        // Decompose the pull into yaw/pitch look deltas. look.x rotates the
+        // body (yaw, +right); look.y is subtracted from pitch (+looks down
+        // in Euler terms, matching touch drag up = look up).
+        float yawPull = Vector3.Dot(axis, Vector3.up) * pull;
+        float pitchPull = -Vector3.Dot(axis, playerCamera.right) * pull;
+        look.x += yawPull;
+        look.y += pitchPull;
+        return look;
+    }
+
+    private FPSDamageable FindAimAssistTarget()
+    {
+        Vector3 origin = playerCamera.position;
+        Vector3 forward = playerCamera.forward;
+        int ownTeam = NexusTeamMember.ResolveTeam(gameObject);
+        float cone = aiming ? 7.5f : 5f;
+        FPSDamageable best = null;
+        float bestScore = float.MaxValue;
+
+        System.Collections.Generic.IReadOnlyList<FPSDamageable> candidates =
+            FPSDamageable.ActiveInstances;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            FPSDamageable candidate = candidates[i];
+            if (candidate == null || candidate.health <= 0 ||
+                !candidate.gameObject.activeInHierarchy ||
+                candidate.transform.IsChildOf(transform))
+                continue;
+
+            int candidateTeam = NexusTeamMember.ResolveTeam(candidate.gameObject);
+            if (candidateTeam < 0 || (ownTeam >= 0 && candidateTeam == ownTeam))
+                continue;
+
+            Vector3 point = candidate.transform.position + Vector3.up * 1.05f;
+            Vector3 delta = point - origin;
+            float distance = delta.magnitude;
+            if (distance < 1.5f || distance > 65f)
+                continue;
+
+            float angle = Vector3.Angle(forward, delta / distance);
+            if (angle > cone)
+                continue;
+
+            // Line of sight: the first thing hit toward the chest must be
+            // the candidate itself, so assist never works through cover.
+            if (Physics.Raycast(origin, delta / distance, out RaycastHit hit,
+                    distance + 0.2f, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore) &&
+                hit.collider.GetComponentInParent<FPSDamageable>() != candidate)
+                continue;
+
+            float score = angle + distance * 0.02f;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+        return best;
     }
 
     private bool CanStandUp()
