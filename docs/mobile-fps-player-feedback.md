@@ -518,3 +518,33 @@ Prints do Gilson na 276: mundo e lobby pretos, so HUD/botoes, 38-60 FPS.
 - [ ] Lobby com fundo e personagem; partida com mapa/bots/arma
 - [ ] Sem retangulos pretos gigantes nos predios
 - [ ] FPS perto de 60; regressao login/modos/treino/granadas
+
+## Rodada 12 - salto de polimento (2026-12-13)
+
+Gilson: "nosso jogo esta muito cru". Camada aditiva `NexusRound12`
+(sem editar sistemas existentes, sem desativar player/camera/bot):
+
+- **Mapa**: cover texturizado com collider (caixas de madeira empilhadas,
+  containers corrugados azul/laranja, barreiras listradas), sites A/B
+  pintados no chao com letra, arvores em floreiras e cones nas ruas.
+  Decor estatico em batch; materiais compartilhados.
+- **Bots**: detalhe no soldado procedural (joelheiras, luvas, radio com
+  antena, faixa de time no capacete/peito, carregador/coronha na arma) e
+  placa discreta com callsign + barra de vida sobre a cabeca (some a
+  mais de 45m, perto demais ou morto).
+- **Viewmodel**: luvas e mangas em todas as armas (faca inclusa),
+  animacao de troca (arma sobe) e de recarga (inclina) aditivas sobre o
+  bob/recoil existentes, muzzle flash visivel, fumaca leve e capsula
+  ejetada com fisica simples (pools, sem alocacao por tiro).
+- **Feel/lobby**: indicador de dano direcional (arco vermelho na direcao
+  do inimigo mais proximo ao tomar dano) e fade de entrada no lobby.
+- **FPS**: sem luz dinamica nova permanente; batch estatico no decor;
+  placas com corte de distancia.
+
+### Checklist iPhone/Android - rodada 12
+- [ ] Mapa com cover/sites A-B/arvores; sem prop flutuando ou bloqueando spawn
+- [ ] Bots com detalhe + nome/vida discretos; cores de time claras
+- [ ] Luvas/mangas em todas as armas; troca/recarga animadas
+- [ ] Muzzle flash, fumaca e capsula ao atirar; sem artefato no centro
+- [ ] Arco de dano direcional ao tomar tiro; fade ao entrar no lobby
+- [ ] FPS perto de 60; regressao login/modos/treino/granadas/minimapa
