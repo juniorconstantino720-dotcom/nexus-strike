@@ -19,7 +19,7 @@ jobs:
     name: Build APK Android
     permissions:
       contents: write
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 120
 
     steps:
@@ -90,7 +90,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: Android
-          unityVersion: 6000.6.10f1
+          unityVersion: 6000.6.12f1
           buildMethod: NexusBuildScript.BuildAndroid
           allowDirtyBuild: true
           cliVersion: v0.1.77
@@ -109,7 +109,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: Android
-          unityVersion: 6000.6.10f1
+          unityVersion: 6000.6.12f1
           buildMethod: NexusBuildScript.BuildAndroid
           allowDirtyBuild: true
           cliVersion: v0.1.77
