@@ -75,6 +75,15 @@ public static class NexusVisuals
             if (camera == null) continue;
             camera.allowHDR = true;
             camera.allowMSAA = true;
+            // Rodada 11 (anti-tela-preta): camera em SolidColor quase
+            // preto fora do lobby apaga o mundo. O lobby usa teal escuro
+            // (g=0.075) e nao cai neste limiar.
+            if (camera.clearFlags == CameraClearFlags.SolidColor)
+            {
+                Color bg = camera.backgroundColor;
+                if (bg.r < 0.03f && bg.g < 0.03f && bg.b < 0.03f)
+                    camera.clearFlags = CameraClearFlags.Skybox;
+            }
         }
     }
 }

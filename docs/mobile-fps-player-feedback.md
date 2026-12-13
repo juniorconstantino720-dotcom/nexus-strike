@@ -489,3 +489,32 @@ invisíveis na mão, 30 FPS travado a 80% de render.
 - [ ] Bots soldados legíveis, cor de time discreta
 - [ ] FPS perto de 60 (Equilibrado e Qualidade); temperatura
 - [ ] Regressão: login, modos, treino, granadas, minimapa/HUD
+
+
+## Rodada 11 — correcao da tela preta (build 276, 2026-12-13)
+
+Prints do Gilson na 276: mundo e lobby pretos, so HUD/botoes, 38-60 FPS.
+
+- **Causa raiz (confirmada na cena)**: `NexusAwarenessGeometry` e
+  componente do `FPS_Player` (raiz do player, pai da camera). A rodada
+  10 fazia `awareness.gameObject.SetActive(false)` a cada 1s em
+  `HideYellowArtifacts`, desligando player+camera; sobrava so o HUD
+  IMGUI. O lobby tambem usa a camera do player, por isso o lobby
+  tambem ficou preto (sem backdrop/personagem).
+- **Correcao**: nunca desativar o host do awareness — so o componente
+  e as linhas filhas `Awareness_*`. Trava anti-tela-preta a 1 Hz
+  religa `FPS_Player`/camera principal se algo os desativar (morte
+  desliga componentes, nao o GameObject). Camera em SolidColor quase
+  preto volta pra Skybox (o teal do lobby nao e afetado).
+- **Scan de planos pretos mais restrito**: exige material quase preto
+  E nome de plano/janela, largura > 2.6m, e nunca esconde cenario do
+  lobby nem filho de camera.
+- Mantidos da rodada 10: dia claro (sol 2.3, ambiente 1.45, janelas
+  azuis, fachadas/asfalto claros), trajetoria fina, viewmodel
+  garantido, preset Qualidade mais leve (meta 60 FPS).
+
+### Checklist iPhone/Android — rodada 11
+- [ ] Mundo visivel em dia claro; sem cone amarelo no centro
+- [ ] Lobby com fundo e personagem; partida com mapa/bots/arma
+- [ ] Sem retangulos pretos gigantes nos predios
+- [ ] FPS perto de 60; regressao login/modos/treino/granadas

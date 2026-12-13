@@ -16,6 +16,14 @@ using UnityEngine.Rendering;
 /// O soldado rigged do repo (~31 MB) nao esta em Resources e nao pode ser
 /// copiado pelo conector; bots seguem com o humanoide procedural da
 /// rodada 8/9 (fallback), sem capsula.
+///
+/// RODADA 11 (regressao build 276 - mundo e lobby PRETOS, so HUD):
+/// causa raiz = HideYellowArtifacts fazia SetActive(false) no GameObject
+/// do NexusAwarenessGeometry, que e componente do FPS_Player (raiz do
+/// player, pai da camera). Desligava player+camera a cada 1s; sobrava so
+/// o HUD IMGUI. Correcao: NUNCA desativar o host do awareness - so o
+/// componente e as linhas filhas "Awareness_*". E uma trava de seguranca
+/// religa player/camera se algo os desativar.
 [DisallowMultipleComponent]
 public sealed class NexusRound10 : MonoBehaviour
 {
@@ -31,26 +39,64 @@ public sealed class NexusRound10 : MonoBehaviour
     {
         if (Time.unscaledTime < nextScan) return;
         nextScan = Time.unscaledTime + 1f;
+        EnsurePlayerAndCameraActive();
         EnsureViewmodel();
         HideYellowArtifacts();
     }
 
     private void CleanScene()
     {
+        EnsurePlayerAndCameraActive();
         NexusVisuals.Apply();
         HideYellowArtifacts();
         HideBlackPlanes();
         EnsureViewmodel();
     }
 
+    // Trava anti-tela-preta (rodada 11): player e camera nunca podem
+    // ficar desativados - o lobby tambem usa a camera do player. Morte
+    // desliga componentes, nao o GameObject, entao religar e seguro.
+    private static void EnsurePlayerAndCameraActive()
+    {
+        FPSPlayerController player =
+            FindAnyObjectByType<FPSPlayerController>(FindObjectsInactive.Include);
+        if (player != null && !player.gameObject.activeSelf)
+        {
+            player.gameObject.SetActive(true);
+            Debug.LogWarning("[NEXUS STRIKE] Round11: FPS_Player estava " +
+                "desativado e foi religado (anti-tela-preta).");
+        }
+        Camera main = Camera.main;
+        if (main != null && !main.enabled)
+            main.enabled = true;
+    }
+
     // Artefato amarelo: arcos de awareness (fieldColor amarelo) e linhas
     // de debug/trajetoria grossas nao podem cobrir o centro da tela.
     private static void HideYellowArtifacts()
     {
+        // RODADA 11: o awareness mora no FPS_Player. Desativar o
+        // GameObject dele apaga player+camera (build 276 preta). So o
+        // componente e as linhas de debug filhas sao desligados.
         NexusAwarenessGeometry[] awareness =
             FindObjectsByType<NexusAwarenessGeometry>(FindObjectsSortMode.None);
         for (int i = 0; i < awareness.Length; i++)
-            if (awareness[i] != null) awareness[i].gameObject.SetActive(false);
+        {
+            if (awareness[i] == null) continue;
+            LineRenderer[] childLines =
+                awareness[i].GetComponentsInChildren<LineRenderer>(true);
+            for (int j = 0; j < childLines.Length; j++)
+            {
+                LineRenderer child = childLines[j];
+                if (child != null &&
+                    child.gameObject.name.StartsWith("Awareness_"))
+                {
+                    child.enabled = false;
+                    child.positionCount = 0;
+                }
+            }
+            awareness[i].enabled = false;
+        }
 
         LineRenderer[] lines =
             FindObjectsByType<LineRenderer>(FindObjectsSortMode.None);
@@ -83,12 +129,17 @@ public sealed class NexusRound10 : MonoBehaviour
             if (t.GetComponentInParent<FPSWeapon>() != null) continue;
             string n = t.name;
             if (n.StartsWith("NEXUS_R8") || n.StartsWith("Dressing_")) continue;
+            // Rodada 11: nunca esconder cenario do lobby nem filho de
+            // camera (backdrop/personagem do lobby moram na camera).
+            if (n.IndexOf("Lobby", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            if (n.IndexOf("Backdrop", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            if (t.GetComponentInParent<Camera>() != null) continue;
 
             Bounds b = r.bounds;
             Vector3 size = b.size;
             float thin = Mathf.Min(size.x, Mathf.Min(size.y, size.z));
             float wide = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-            bool planeLike = thin < 0.18f && wide > 2.2f && b.center.y > 1.2f;
+            bool planeLike = thin < 0.18f && wide > 2.6f && b.center.y > 1.2f;
             if (!planeLike) continue;
 
             Material m = r.sharedMaterial;
@@ -100,7 +151,9 @@ public sealed class NexusRound10 : MonoBehaviour
                 || n.IndexOf("Plane", System.StringComparison.OrdinalIgnoreCase) >= 0
                 || n.IndexOf("Panel", System.StringComparison.OrdinalIgnoreCase) >= 0
                 || n.IndexOf("Quad", System.StringComparison.OrdinalIgnoreCase) >= 0;
-            if (nearBlack || named)
+            // Rodada 11: exige os dois sinais (quase preto E nome de
+            // plano/janela) - a versao "ou" escondia vidro legitimo.
+            if (nearBlack && named)
             {
                 r.enabled = false;
                 hidden++;
