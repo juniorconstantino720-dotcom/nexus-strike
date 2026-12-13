@@ -669,14 +669,18 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         y += 42f;
 
         float available = contentHeight - (y - contentTop) - 8f;
-        float unit = Mathf.Clamp(available / 7.2f, 30f, 50f);
+        float unit = Mathf.Clamp(available / 6.4f, 34f, 66f);
         bool twoColumns = contentW >= 620f;
         float colW = twoColumns ? (contentW - 42f) * 0.5f : contentW - 28f;
         float leftX = x + 14f;
         float rightX = twoColumns ? leftX + colW + 14f : leftX;
-        float leftY = y;
-        float rightY = twoColumns ? y : y + unit * 4.6f;
+        float leftY = y + unit * 0.55f;
+        float rightY = twoColumns ? y + unit * 0.55f : y + unit * 5.1f;
 
+        GUI.Label(new Rect(leftX, leftY - unit * 0.52f, colW, unit * 0.5f),
+            "MIRA E CONTROLES", cardTitle);
+        GUI.Label(new Rect(rightX, rightY - unit * 0.52f, colW, unit * 0.5f),
+            "JOGO E GRAFICOS", cardTitle);
         float sensitivity = DrawSettingsSlider(leftX, leftY, colW, unit,
             "SENSIBILIDADE DA MIRA", NexusMobileControls.LookSensitivity, 0.03f, 0.30f, "0.00");
         if (Mathf.Abs(sensitivity - NexusMobileControls.LookSensitivity) > 0.0005f)

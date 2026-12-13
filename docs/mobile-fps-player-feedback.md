@@ -360,3 +360,46 @@ ao mobile (procedural, sem copiar assets/IP), iOS + Android:
 - [ ] Quick-switch (botão TROCA), faca mais rápida, colete 150
 - [ ] Vitrine no lobby; raridade/kills ao trocar skin
 - [ ] Regressão: login, HUD, modos, FPS/temperatura
+
+## Rodada 8 — vídeo do Gilson no iPhone (2026-12-12)
+
+Fonte: vídeo de 44s do jogo rodando. Problemas vistos: círculos de
+toque ciano enormes/opacos, minimapa cinza vazio, arma quase invisível,
+mapa de caixas planas sem textura, bots como cápsulas vermelhas e
+~30 FPS no contador.
+
+- **HUD limpo**: causa achada — diâmetro visual do joystick vinha da
+  zona de toque (0,52 da tela) e escala padrão 128%. Agora visual
+  limitado (joystick 21%, tiro 14,5%, demais 8,8%), anel branco fino,
+  opacidade padrão 22% e migração única dos padrões antigos; zonas de
+  toque intactas, tamanho/opacidade continuam ajustáveis.
+- **Minimapa**: fundo escuro translúcido, ruas principais, blocos de
+  cover (colliders grandes, cache 3s), aliados maiores, seta do
+  jogador maior, A/B e bomba como na rodada 7; lookup do Defuse
+  cacheado (antes era por frame de GUI).
+- **Viewmodel**: pose normalizada se autorada baixa/longe, renderers
+  forçados visíveis sem sombra, near clip 0,05 e balanço ao andar
+  pela velocidade real.
+- **Bots**: se o modelo não carregar (<4 renderers), cápsula some e
+  entra soldado humanoide procedural (pernas/braços balançando, colete
+  da cor do time, capacete, rifle); modelo real ganha braçadeira do time.
+- **Mapa**: texturas procedurais de fachada com janelas (2 tons) nos
+  prédios grandes e asfalto no chão; faixas de rua, faixas de
+  pedestre, calçadas e postes com cabeça emissiva (sem luz dinâmica
+  nem collider).
+- **Performance (meta 60 no Equilibrado)**: governador reage em
+  0,75s (antes 2s), passo dobrado quando muito abaixo, piso de render
+  scale 55%, início em 85%, sombras 38m/média, HDR só no Qualidade,
+  props pequenos não projetam sombra.
+- **Configurações**: linhas maiores (unit até 66) e cabeçalhos de
+  seção MIRA E CONTROLES / JOGO E GRAFICOS.
+
+### Checklist iPhone/Android — rodada 8
+- [ ] Botões pequenos/translúcidos; joystick discreto; toque igual
+- [ ] Minimapa escuro com ruas/cover/aliados/seta; A/B e bomba
+- [ ] Arma sempre visível, balanço ao andar, recuo
+- [ ] Bots soldados (nunca cápsula vermelha); cor do time discreta
+- [ ] Prédios com janelas, asfalto/faixas/calçadas/postes
+- [ ] FPS perto de 60 no Equilibrado; temperatura
+- [ ] Configurações legíveis e agrupadas
+- [ ] Regressão: login, modos, treino, granadas, HUD editor

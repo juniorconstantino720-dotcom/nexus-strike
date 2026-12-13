@@ -49,6 +49,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private NexusBotAI[] cachedBots = new NexusBotAI[0];
     private NexusSquadMatchController cachedSquadMode;
     private float botCacheAt;
+    private Bounds[] coverCache = new Bounds[0];
+    private float coverCacheAt;
 
     private GUIStyle themeTitle;
     private GUIStyle themeSmall;
@@ -716,12 +718,20 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             return;
 
         Color old = GUI.color;
-        NexusVisualTheme.DrawAngularPanel(rect, new Color(0.02f, 0.06f, 0.08f, 0.80f),
-            NexusVisualTheme.Yellow, 8f);
+        // Round 8: dark translucent map (was an empty grey box in video)
+        // with street grid + cover blocks so position reads at a glance.
+        GUI.color = new Color(0.015f, 0.03f, 0.04f, 0.72f);
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = new Color(0.35f, 0.85f, 0.90f, 0.55f);
+        GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.y, 2f, rect.height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.xMax - 2f, rect.y, 2f, rect.height), Texture2D.whiteTexture);
 
-        float radius = 38f;
+        float radius = 42f;
         Vector2 center = rect.center;
         Vector2 half = new Vector2(rect.width * 0.5f, rect.height * 0.5f);
+        DrawMinimapCover(rect, center, half, radius, player);
 
         if (Time.unscaledTime - botCacheAt > 1f || cachedBots == null)
         {
@@ -752,12 +762,14 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 GUI.color = ally
                     ? new Color(0.35f, 1f, 0.45f, 0.95f)
                     : new Color(1f, 0.30f, 0.24f, 0.95f);
-                GUI.DrawTexture(new Rect(point.x - 3f, point.y - 3f, 6f, 6f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(point.x - 4f, point.y - 4f, 8f, 8f), Texture2D.whiteTexture);
             }
         }
 
         // Round 7: Defuse sites A/B and planted bomb marker (pulsing).
-        NexusDefuseObjective defuse = FindObjectOfType<NexusDefuseObjective>();
+        if (defuseCache == null)
+            defuseCache = FindObjectOfType<NexusDefuseObjective>();
+        NexusDefuseObjective defuse = defuseCache;
         if (defuse != null && defuse.HasSites)
         {
             Quaternion inv = Quaternion.Inverse(player.rotation);
@@ -779,9 +791,73 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         }
 
         GUI.color = new Color(0.35f, 1f, 0.88f, 1f);
-        GUI.DrawTexture(new Rect(center.x - 4f, center.y - 4f, 8f, 8f), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(center.x - 1f, center.y - 12f, 2f, 9f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(center.x - 5f, center.y - 5f, 10f, 10f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(center.x - 2f, center.y - 17f, 4f, 13f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(center.x - 6f, center.y - 12f, 12f, 3f), Texture2D.whiteTexture);
         GUI.color = old;
+    }
+
+    private void DrawMinimapCover(Rect rect, Vector2 center, Vector2 half,
+        float radius, Transform player)
+    {
+        if (Time.unscaledTime - coverCacheAt > 3f)
+        {
+            coverCacheAt = Time.unscaledTime;
+            Collider[] cols = FindObjectsByType<Collider>(FindObjectsSortMode.None);
+            System.Collections.Generic.List<Bounds> list =
+                new System.Collections.Generic.List<Bounds>(48);
+            for (int i = 0; i < cols.Length && list.Count < 48; i++)
+            {
+                Collider c = cols[i];
+                if (c == null || c.isTrigger) continue;
+                if (c.GetComponentInParent<NexusBotAI>() != null) continue;
+                if (c.GetComponentInParent<FPSPlayerController>() != null) continue;
+                Bounds b = c.bounds;
+                if (b.size.y < 1.1f || b.size.x > 60f || b.size.z > 60f) continue;
+                if (b.size.x < 0.8f && b.size.z < 0.8f) continue;
+                list.Add(b);
+            }
+            coverCache = list.ToArray();
+        }
+
+        Quaternion inverse = Quaternion.Inverse(player.rotation);
+        Vector3 origin = player.position;
+        // street cross (main roads along world axes, rotated with player)
+        GUI.color = new Color(0.45f, 0.55f, 0.60f, 0.35f);
+        DrawMinimapRoad(center, half, radius, inverse, origin, true);
+        DrawMinimapRoad(center, half, radius, inverse, origin, false);
+        GUI.color = new Color(0.55f, 0.62f, 0.66f, 0.50f);
+        for (int i = 0; i < coverCache.Length; i++)
+        {
+            Bounds b = coverCache[i];
+            Vector3 local = inverse * (b.center - origin);
+            if (Mathf.Abs(local.x) > radius || Mathf.Abs(local.z) > radius)
+                continue;
+            Vector2 point = center +
+                new Vector2(local.x, -local.z) / radius * half * 0.88f;
+            float w = Mathf.Clamp(b.size.x / radius * half.x * 0.88f, 3f, rect.width * 0.4f);
+            float h = Mathf.Clamp(b.size.z / radius * half.y * 0.88f, 3f, rect.height * 0.4f);
+            GUI.DrawTexture(new Rect(point.x - w * 0.5f, point.y - h * 0.5f, w, h),
+                Texture2D.whiteTexture);
+        }
+    }
+
+    private void DrawMinimapRoad(Vector2 center, Vector2 half, float radius,
+        Quaternion inverse, Vector3 origin, bool alongX)
+    {
+        // Project two far points of the road centreline and draw segments.
+        Vector3 a = alongX ? new Vector3(-90f, 0f, 0f) : new Vector3(0f, 0f, -90f);
+        Vector3 b = alongX ? new Vector3(90f, 0f, 0f) : new Vector3(0f, 0f, 90f);
+        for (int i = 0; i < 12; i++)
+        {
+            Vector3 w = Vector3.Lerp(a, b, i / 11f);
+            Vector3 local = inverse * (w - origin);
+            Vector2 clamped = Vector2.ClampMagnitude(
+                new Vector2(local.x, -local.z), radius);
+            Vector2 point = center + clamped / radius * half * 0.88f;
+            GUI.DrawTexture(new Rect(point.x - 5f, point.y - 5f, 10f, 10f),
+                Texture2D.whiteTexture);
+        }
     }
 
     private void DrawMinimapMarker(Vector2 center, Vector2 half, float radius,

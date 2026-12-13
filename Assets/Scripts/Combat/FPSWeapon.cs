@@ -29,6 +29,7 @@ public class FPSWeapon : MonoBehaviour
     private float tracerOffAt;
     private float muzzleOffAt;
     private float weaponKick;
+    private float bobPhase;
     private float spreadBloom;
     private float nextHitHapticAt;
     private float nextDryFireClickAt;
@@ -109,6 +110,21 @@ private void Awake()
     ResolvePlayerController();
 
     restLocalPosition = transform.localPosition;
+    // Round 8: gun was barely visible in video. Normalise a too
+    // low/far authored pose to a mobile-FPS hip pose.
+    if (restLocalPosition.y < -0.34f || restLocalPosition.z < 0.18f ||
+        restLocalPosition.z > 0.85f || Mathf.Abs(restLocalPosition.x) > 0.45f)
+        restLocalPosition = new Vector3(0.21f, -0.19f, 0.42f);
+    transform.localPosition = restLocalPosition;
+    Renderer[] viewRenderers = GetComponentsInChildren<Renderer>(true);
+    for (int i = 0; i < viewRenderers.Length; i++)
+    {
+        viewRenderers[i].enabled = true;
+        viewRenderers[i].shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+    if (aimCamera != null && aimCamera.nearClipPlane > 0.08f)
+        aimCamera.nearClipPlane = 0.05f;
     magazineSize = Mathf.Max(1, magazineSize);
     ammo = Mathf.Clamp(ammo, 0, magazineSize);
     CreateVisualEffects();
@@ -177,7 +193,15 @@ private void ResolvePlayerController()
 
         weaponKick = Mathf.MoveTowards(weaponKick, 0f, 0.48f * Time.deltaTime);
         spreadBloom = Mathf.MoveTowards(spreadBloom, 0f, spreadRecovery * Time.deltaTime);
-        transform.localPosition = restLocalPosition - Vector3.forward * weaponKick;
+        CharacterController cc = GetComponentInParent<CharacterController>();
+        float speed = cc != null
+            ? new Vector2(cc.velocity.x, cc.velocity.z).magnitude : 0f;
+        bobPhase += Time.deltaTime * (4f + speed * 1.6f);
+        float bobAmp = Mathf.Clamp01(speed / 4f) * 0.012f;
+        Vector3 bob = new Vector3(Mathf.Sin(bobPhase) * bobAmp,
+            -Mathf.Abs(Mathf.Cos(bobPhase)) * bobAmp, 0f);
+        transform.localPosition = restLocalPosition + bob -
+            Vector3.forward * weaponKick;
 
         if (tracer != null && tracer.enabled && Time.time >= tracerOffAt)
             tracer.enabled = false;
