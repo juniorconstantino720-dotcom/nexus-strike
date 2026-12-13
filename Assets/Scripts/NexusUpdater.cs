@@ -227,7 +227,14 @@ public sealed class NexusUpdater : MonoBehaviour
             Application.OpenURL(url);
             return;
         }
-        Application.OpenURL(scheme + "://install?url=" + UnityWebRequest.EscapeURL(url));
+        // SideStore/AltStore derive a wrong bundle ID ("NEXUS-STRIKE", from
+        // the IPA file name) from a bare install?url= link and refuse the
+        // install. Open our AltSource instead: it declares the real
+        // bundleIdentifier com.nexusstrike.game.
+        const string sourceUrl =
+            "https://juniorconstantino720-dotcom.github.io/nexus-strike/source.json";
+        Application.OpenURL(scheme + "://source?url=" +
+            UnityWebRequest.EscapeURL(sourceUrl));
     }
 
     private void EnsureStyles()
