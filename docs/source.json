@@ -1,0 +1,33 @@
+{
+  "name": "NEXUS STRIKE",
+  "identifier": "com.nexusstrike.game.source",
+  "apps": [
+    {
+      "name": "NEXUS STRIKE",
+      "bundleIdentifier": "com.nexusstrike.game",
+      "developerName": "Gilson",
+      "subtitle": "FPS tatico mobile",
+      "localizedDescription": "Nexus Strike - FPS tatico para iPhone e Android.",
+      "iconURL": "https://juniorconstantino720-dotcom.github.io/nexus-strike/icon.png",
+      "tintColor": "00B7C7",
+      "category": "games",
+      "versions": [
+        {
+          "version": "0.1.282",
+          "buildVersion": "282",
+          "date": "2026-12-13T08:10:15Z",
+          "localizedDescription": "Build 282",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-282/NEXUS-STRIKE.ipa",
+          "size": 246591620,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "0.1.282",
+      "versionDate": "2026-12-13T08:10:15Z",
+      "versionDescription": "Build 282",
+      "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-282/NEXUS-STRIKE.ipa",
+      "size": 246591620
+    }
+  ],
+  "news": []
+}
