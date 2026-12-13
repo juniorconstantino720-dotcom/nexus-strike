@@ -1,4 +1,4 @@
-name: NEXUS STRIKE - IPA iOS (Unity Personal / GameCI)
+name: NEXUS STRIKE - IPA iOS + APK Android (Unity Personal / GameCI)
 
 on:
   workflow_dispatch:
@@ -400,4 +400,135 @@ jobs:
           name: NEXUS STRIKE iOS Build ${{ github.run_number }}
           generate_release_notes: true
           files: NEXUS-STRIKE.ipa
+          fail_on_unmatched_files: true
+
+  build-android:
+    name: Build APK Android
+    needs: build-ios
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        timeout-minutes: 15
+        with:
+          fetch-depth: 1
+          lfs: false
+
+      - name: Baixar assets Git LFS com tentativas
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          git lfs version
+          git lfs install --local
+          for attempt in 1 2 3; do
+            echo "Git LFS download attempt $attempt/3"
+            if git lfs pull; then
+              echo "Git LFS assets downloaded successfully."
+              exit 0
+            fi
+            echo "::warning::Git LFS download failed on attempt $attempt."
+            git lfs logs last || true
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          echo "::error::Git LFS failed after 3 attempts."
+          exit 1
+
+      - name: Cache Library do Unity (Android)
+        uses: actions/cache@v5
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Injectar chave Firebase
+        env:
+          NEXUS_FIREBASE_API_KEY: ${{ secrets.NEXUS_FIREBASE_API_KEY }}
+        run: |
+          set -euo pipefail
+          : "${NEXUS_FIREBASE_API_KEY:?NEXUS_FIREBASE_API_KEY missing from GitHub secrets}"
+          python3 - "$GITHUB_WORKSPACE/Assets/Resources/NexusFirebaseConfig.json" "$NEXUS_FIREBASE_API_KEY" <<'PY'
+          import json, sys
+          path, key = sys.argv[1], sys.argv[2]
+          with open(path, encoding="utf-8-sig") as f:
+              cfg = json.load(f)
+          cfg["apiKey"] = key
+          cfg["projectId"] = cfg.get("projectId") or "nexus-strike-e818e"
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2)
+          print("Firebase config injected:", cfg["projectId"])
+          PY
+          grep -q '"apiKey"' "$GITHUB_WORKSPACE/Assets/Resources/NexusFirebaseConfig.json"
+
+      # Assinatura: sem keystore de release no repo/secrets, o Unity assina
+      # com a debug keystore (androidUseCustomKeystore=0 no ProjectSettings,
+      # reforçado no NexusBuildScript.BuildAndroid). APK instalável pra
+      # teste. Pra release: gerar keystore própria, guardar base64+senhas
+      # em secrets e passar androidKeystore* pro unity-builder (ver README).
+      - name: Build APK com Unity (tentativa 1)
+        id: unity_build_1
+        uses: game-ci/unity-builder@v6
+        continue-on-error: true
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          customImage: unityci/editor:ubuntu-6000.6.12f1-android-4
+          targetPlatform: Android
+          unityVersion: 6000.6.12f1
+          buildMethod: NexusBuildScript.BuildAndroid
+          allowDirtyBuild: true
+          cliVersion: v0.1.77
+
+      - name: Aguardar antes da segunda tentativa do Unity
+        if: steps.unity_build_1.outcome == 'failure'
+        run: sleep 30
+
+      - name: Build APK com Unity (tentativa 2)
+        id: unity_build_2
+        if: steps.unity_build_1.outcome == 'failure'
+        uses: game-ci/unity-builder@v6
+        continue-on-error: true
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          customImage: unityci/editor:ubuntu-6000.6.12f1-android-4
+          targetPlatform: Android
+          unityVersion: 6000.6.12f1
+          buildMethod: NexusBuildScript.BuildAndroid
+          allowDirtyBuild: true
+          cliVersion: v0.1.77
+
+      - name: Verificar APK gerado
+        run: |
+          set -euo pipefail
+          APK_PATH="$GITHUB_WORKSPACE/build/Android/NEXUS-STRIKE.apk"
+          if [ ! -s "$APK_PATH" ]; then
+            echo "::error::APK não gerado em build/Android/NEXUS-STRIKE.apk"
+            find "$GITHUB_WORKSPACE/build" -maxdepth 3 -type f 2>/dev/null | head -50 || true
+            exit 1
+          fi
+          cp "$APK_PATH" "$GITHUB_WORKSPACE/NEXUS-STRIKE.apk"
+          ls -lh "$GITHUB_WORKSPACE/NEXUS-STRIKE.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: NEXUS-STRIKE-Android-APK
+          path: NEXUS-STRIKE.apk
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Criar GitHub Release da build Android
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3 (Node 24)
+        with:
+          tag_name: android-build-${{ github.run_number }}
+          name: NEXUS STRIKE Android Build ${{ github.run_number }}
+          generate_release_notes: true
+          files: NEXUS-STRIKE.apk
           fail_on_unmatched_files: true

@@ -6,9 +6,6 @@ name: NEXUS STRIKE - APK Android (Unity Personal / GameCI)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - agents/main
 
 concurrency:
   group: nexus-strike-android-${{ github.ref }}
