@@ -13,20 +13,20 @@
       "category": "games",
       "versions": [
         {
-          "version": "0.1.287",
-          "buildVersion": "287",
-          "date": "2026-12-13T18:11:47Z",
-          "localizedDescription": "Build 287",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-287/NEXUS-STRIKE.ipa",
-          "size": 246602419,
+          "version": "0.1.288",
+          "buildVersion": "288",
+          "date": "2026-12-13T19:37:58Z",
+          "localizedDescription": "Build 288",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-288/NEXUS-STRIKE.ipa",
+          "size": 246606092,
           "minOSVersion": "15.0"
         }
       ],
-      "version": "0.1.287",
-      "versionDate": "2026-12-13T18:11:47Z",
-      "versionDescription": "Build 287",
-      "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-287/NEXUS-STRIKE.ipa",
-      "size": 246602419
+      "version": "0.1.288",
+      "versionDate": "2026-12-13T19:37:58Z",
+      "versionDescription": "Build 288",
+      "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-288/NEXUS-STRIKE.ipa",
+      "size": 246606092
     }
   ],
   "news": []
