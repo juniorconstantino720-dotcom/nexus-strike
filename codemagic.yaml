@@ -171,3 +171,111 @@ workflows:
             UNITY_FOR_LICENSE="${UNITY_HOME_DEFAULT:-$UNITY_HOME}"
             "$UNITY_FOR_LICENSE/Contents/MacOS/Unity" -batchmode -quit -logFile - -returnlicense \
               -username "${UNITY_EMAIL}" -password "${UNITY_PASSWORD}"
+
+  nexus-android:
+    name: NEXUS STRIKE Android (APK) - Codemagic test
+    max_build_duration: 120
+    instance_type: linux_x2
+    environment:
+      groups:
+        - unity_credentials
+        - firebase
+      vars:
+        UNITY_VERSION: 6000.6.10f1
+        UNITY_VERSION_CHANGESET: 40e81493c67d
+        BUNDLE_ID: com.nexusstrike.game
+    cache:
+      cache_paths:
+        - Library
+    scripts:
+      - name: Baixar assets Git LFS
+        script: |
+          set -euo pipefail
+          git lfs install --local || true
+          for attempt in 1 2 3; do
+            git lfs pull && break
+            sleep 15
+          done
+      - name: Injetar chave Firebase
+        script: |
+          set -euo pipefail
+          : "${NEXUS_FIREBASE_API_KEY:?NEXUS_FIREBASE_API_KEY missing from firebase group}"
+          python3 - "$CM_BUILD_DIR/Assets/Resources/NexusFirebaseConfig.json" "$NEXUS_FIREBASE_API_KEY" <<'PY'
+          import json, sys
+          path, key = sys.argv[1], sys.argv[2]
+          with open(path, encoding="utf-8-sig") as f:
+              cfg = json.load(f)
+          cfg["apiKey"] = key
+          cfg["projectId"] = cfg.get("projectId") or "nexus-strike-e818e"
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2)
+          print("Firebase config injected:", cfg["projectId"])
+          PY
+      - name: Localizar Unity (Linux)
+        script: |
+          set -euo pipefail
+          echo "UNITY_HOME=${UNITY_HOME:-}"
+          ls -la "${UNITY_HOME:-/opt}" || true
+          UNITY_BIN=""
+          for c in "${UNITY_HOME:-}/Editor/Unity" "${UNITY_HOME:-}/Unity" "$HOME/Unity/Hub/Editor/$UNITY_VERSION/Editor/Unity" "/opt/unity/Editor/Unity"; do
+            if [ -x "$c" ]; then UNITY_BIN="$c"; break; fi
+          done
+          if [ -z "$UNITY_BIN" ]; then
+            UNITY_BIN=$(find "$HOME" /opt -maxdepth 6 -type f -name Unity -path '*Editor*' 2>/dev/null | sort | head -n 1 || true)
+          fi
+          if [ -z "$UNITY_BIN" ] || [ ! -x "$UNITY_BIN" ]; then
+            echo "ERRO: Unity nao encontrado na maquina Linux" >&2; exit 1
+          fi
+          echo "UNITY_BIN=$UNITY_BIN" >> "$CM_ENV"
+          echo "Unity: $UNITY_BIN"
+          "$UNITY_BIN" -version || true
+      - name: Ativar licenca Unity (serial se houver, senao Personal)
+        script: |
+          set -euo pipefail
+          if [ -n "${UNITY_SERIAL:-}" ]; then
+            "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
+              -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD"
+          else
+            echo "Sem UNITY_SERIAL: tentando ativacao Personal com email/senha"
+            "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
+              -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD"
+          fi
+      - name: Instalar Unity do projeto + modulo Android (se Hub disponivel)
+        script: |
+          set -uo pipefail
+          HUB=""
+          for c in "$(command -v unityhub || true)" "$HOME/Unity Hub/unityhub" "/opt/unityhub/unityhub" "/usr/bin/unityhub"; do
+            if [ -n "$c" ] && [ -x "$c" ]; then HUB="$c"; break; fi
+          done
+          if [ -z "$HUB" ]; then
+            echo "Unity Hub nao encontrado; usando editor preinstalado: $UNITY_BIN"
+            exit 0
+          fi
+          echo "Hub: $HUB"
+          yes Y | "$HUB" --headless install --version "$UNITY_VERSION" --changeset "$UNITY_VERSION_CHANGESET" || true
+          yes Y | "$HUB" --headless install-modules --version "$UNITY_VERSION" -m android android-sdk-ndk-tools android-open-jdk || true
+          NEW_BIN="$HOME/Unity/Hub/Editor/$UNITY_VERSION/Editor/Unity"
+          if [ -x "$NEW_BIN" ]; then
+            echo "UNITY_BIN=$NEW_BIN" >> "$CM_ENV"
+            echo "Unity do projeto instalado: $NEW_BIN"
+          else
+            echo "Versao do projeto nao instalada; seguindo com $UNITY_BIN"
+          fi
+      - name: Build APK (NexusBuildScript.BuildAndroid)
+        script: |
+          set -euo pipefail
+          export GITHUB_RUN_NUMBER="${BUILD_NUMBER:-0}"
+          "$UNITY_BIN" -batchmode -quit -logFile - \
+            -projectPath "$CM_BUILD_DIR" -buildTarget Android \
+            -executeMethod NexusBuildScript.BuildAndroid -nographics
+          test -s "$CM_BUILD_DIR/build/Android/NEXUS-STRIKE.apk"
+          cp "$CM_BUILD_DIR/build/Android/NEXUS-STRIKE.apk" "$CM_BUILD_DIR/NEXUS-STRIKE.apk"
+          ls -lh "$CM_BUILD_DIR/NEXUS-STRIKE.apk"
+    artifacts:
+      - $CM_BUILD_DIR/NEXUS-STRIKE.apk
+    publishing:
+      scripts:
+        - name: Devolver licenca Unity
+          script: |
+            "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
+              -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || true
