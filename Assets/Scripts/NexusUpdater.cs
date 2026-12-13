@@ -264,7 +264,7 @@ public sealed class NexusUpdater : MonoBehaviour
         float btnW = Mathf.Clamp(w * 0.20f, 150f, 230f);
         float btnH = 44f;
         float x = Mathf.Max(10f, w * 0.015f);
-        float y = h - btnH - Mathf.Clamp(h * 0.085f, 34f, 64f);
+        float y = h - btnH - Mathf.Clamp(h * 0.16f, 76f, 120f);
 
         string label = state == State.UpdateAvailable
             ? "ATUALIZAR (!)"
@@ -280,7 +280,7 @@ public sealed class NexusUpdater : MonoBehaviour
 
         float panelW = Mathf.Clamp(w * 0.52f, 300f, 560f);
         float panelH = state == State.UpdateAvailable ? 168f : 118f;
-        Rect panel = new Rect(x, y - panelH - 8f, panelW, panelH);
+        Rect panel = new Rect(x, Mathf.Max(12f, y - panelH - 8f), panelW, panelH);
         NexusVisualTheme.DrawAngularPanel(panel, NexusVisualTheme.Panel,
             NexusVisualTheme.Cyan, 10f);
 

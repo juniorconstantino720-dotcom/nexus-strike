@@ -578,3 +578,32 @@ sem depender de link manual, Android e iOS.
       com o IPA certo / baixa o APK (Android) e confirma no sistema
 - [ ] Ja atualizado: "Voce ja esta na build mais nova"
 - [ ] Sem internet: mensagem de erro, jogo segue normal
+
+## Rodada 282 - personagens, sem vibracao, atualizador (2026-12-13)
+
+Gilson testou a 281: botao ATUALIZAR apareceu mas meio bugado, pediu
+tirar a vibracao tatil e arrumar os personagens, juntando tudo que foi
+combinado (plano pre-282).
+
+- **Vibracao removida**: todos os `Handheld.Vibrate()` (tiro, faca,
+  lobby) apagados.
+- **Personagens** (`NexusRound282`, camada aditiva): capsula vermelha
+  restante escondida (so o renderer), nameplate alinhada sobre o
+  capacete, soldado procedural no pedestal do lobby quando o operador
+  nao aparece, faca com lamina de aco (era verde blocada). Bots ja
+  tinham soldado camuflado/arma/animacao das rodadas 8/12.
+- **Atualizador**: botao/painel reposicionados pra nao sobrepor a
+  barra inferior do lobby; fluxo SideStore/APK mantido.
+- Sistemas existentes mantidos: visual dia claro, viewmodel com maos,
+  HUD/controles, loja/arsenal/skins, missoes/passe/rank, modos,
+  granadas, sons, minimapa, gyro. Meta 60 FPS.
+- Assets parados (boneco rigged/GLB fora de Resources, sem importador
+  confirmado): nao ativados as cegas; fallback procedural seguro.
+
+### Checklist - rodada 282
+- [ ] Sem vibracao ao atirar/clicar
+- [ ] Sem capsula vermelha; nameplate sobre a cabeca
+- [ ] Personagem visivel no lobby sobre o pedestal
+- [ ] Faca de aco na mao; armas com maos
+- [ ] Painel ATUALIZAR sem sobrepor o lobby; INSTALAR abre SideStore
+- [ ] FPS perto de 60

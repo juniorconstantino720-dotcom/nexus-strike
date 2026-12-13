@@ -31,7 +31,6 @@ public class FPSWeapon : MonoBehaviour
     private float weaponKick;
     private float bobPhase;
     private float spreadBloom;
-    private float nextHitHapticAt;
     private float nextDryFireClickAt;
     private bool automatic = true;
     private bool prevFireHeld;
@@ -294,11 +293,6 @@ private void ResolvePlayerController()
                         {
                             fleshHit = true;
                             HitConfirmed?.Invoke();
-                            if (Application.isMobilePlatform && Time.unscaledTime >= nextHitHapticAt)
-                            {
-                                Handheld.Vibrate();
-                                nextHitHapticAt = Time.unscaledTime + 0.14f;
-                            }
                             NexusStandoffHUD.AddKillMarker(headshot);
                             // Audible hit confirmation on every landed shot; the
                             // lethal shot keeps its distinct kill sound below.

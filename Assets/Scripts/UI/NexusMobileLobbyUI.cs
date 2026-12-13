@@ -167,8 +167,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             editingHud = false;
             modeSelectionOpen = false;
             GUI.FocusControl(null);
-            if (Application.isMobilePlatform) Handheld.Vibrate();
-            return;
+                        return;
         }
 
         string pageTitle = tab == Tab.Weapons ? "ARSENAL" :
@@ -377,7 +376,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         GUI.Label(new Rect(tx,profile.y+17*z,tw,13*z),"NÍVEL "+NexusAccountProgression.Level+" / "+NexusAccountProgression.RankName,NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleLeft,false));
         GUI.Label(new Rect(tx,profile.y+29*z,tw,11*z),NexusAccountProgression.XPIntoLevel+" / "+NexusAccountProgression.XPForNextLevel+" XP",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft,false));
         Rect xp=new Rect(tx,profile.yMax-5*z,tw,3*z);GUI.color=new Color(.20f,.30f,.32f,1);GUI.DrawTexture(xp,Texture2D.whiteTexture);GUI.color=NexusVisualTheme.Cyan;GUI.DrawTexture(new Rect(xp.x,xp.y,xp.width*Mathf.Clamp01(NexusAccountProgression.LevelProgress),xp.height),Texture2D.whiteTexture);GUI.color=previous;
-        if(GUI.Button(profile,GUIContent.none,GUIStyle.none)){tab=Tab.Profile;if(Application.isMobilePlatform)Handheld.Vibrate();}
+        if(GUI.Button(profile,GUIContent.none,GUIStyle.none)){tab=Tab.Profile;}
         float size=48*z,gap=6*z,right=width-8*z;Rect settings=new Rect(right-size,6*z,size,height-12*z),mail=new Rect(settings.x-size-gap,settings.y,size,settings.height);
         float currencyW=Mathf.Min(80*z,Mathf.Max(56*z,(mail.x-profile.xMax-12*z)*.43f));Rect gems=new Rect(mail.x-currencyW-gap,settings.y,currencyW,settings.height);Rect credits=new Rect(gems.x-currencyW-gap,settings.y,currencyW,settings.height);
         if(credits.x>profile.xMax+5*z){NexusVisualTheme.DrawAngularPanel(credits,new Color(.015f,.06f,.075f,.78f),new Color(.42f,.34f,.16f,.55f),7*z);DrawCurrencyMark(new Rect(credits.x+3*z,credits.center.y-8*z,16*z,16*z),false);GUI.Label(new Rect(credits.x+19*z,credits.y,credits.width-20*z,credits.height),"MOEDAS +",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.DeepYellow,TextAnchor.MiddleCenter));if(GUI.Button(credits,GUIContent.none,GUIStyle.none))tab=Tab.Store;
@@ -399,7 +398,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         DrawHeaderVectorIcon(new Rect(rect.x+6*z,rect.y+2*z,rect.width-12*z,rect.height-17*z),label=="CONFIG");
         GUI.Label(new Rect(rect.x+1*z,rect.yMax-17*z,rect.width-2*z,13*z),label,FitLabel(label,rect.width-4*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(7*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter));
         if(label=="CORREIO" && mailHasNew){GUI.color=NexusVisualTheme.Red;GUI.DrawTexture(new Rect(rect.xMax-9*z,rect.y+2*z,7*z,7*z),Texture2D.whiteTexture);GUI.color=Color.white;}
-        if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){action();if(Application.isMobilePlatform)Handheld.Vibrate();}
+        if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){action();}
     }
         private void DrawTeamColumn(float width,float top,float height,float bottomBarHeight)
     {
@@ -407,13 +406,13 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         string[] labels={"JOGAR","ARMAS","PERSONAGENS","EVENTOS","LOJA"};Tab[] tabs={Tab.Play,Tab.Weapons,Tab.Characters,Tab.Events,Tab.Store};
         int[] iconKinds={4,0,1,3,2};
         float bw=80*z,bh=48*z,gap=Mathf.Max(1*z,Mathf.Min(4*z,(height-top-bottomBarHeight-10*z-bh*5)/4f)),x=8*z,y=top+4*z;
-        for(int i=0;i<5;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-11*z,r.y+2*z,22*z,22*z),iconKinds[i],selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-19*z,r.width-4*z,16*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(7*z),selected?Color.white:NexusVisualTheme.Muted,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];if(Application.isMobilePlatform)Handheld.Vibrate();}}
+        for(int i=0;i<5;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-11*z,r.y+2*z,22*z,22*z),iconKinds[i],selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-19*z,r.width-4*z,16*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(7*z),selected?Color.white:NexusVisualTheme.Muted,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];}}
     }
 
     private void DrawBottomStatus(float width,float height,float barHeight)
     {
         float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);Color old=GUI.color;GUI.color=new Color(.008f,.035f,.048f,.64f);GUI.DrawTexture(new Rect(0,height-barHeight,width,barHeight),Texture2D.whiteTexture);GUI.color=old;
-        Rect invite=new Rect(82*z,height-barHeight+2*z,Mathf.Min(170*z,width*.32f),barHeight-4*z);DrawNavIcon(new Rect(invite.x+4*z,invite.y+2*z,19*z,19*z),1,NexusVisualTheme.Cyan);GUI.Label(new Rect(invite.x+27*z,invite.y,invite.width-30*z,invite.height),"CONVITE DE EQUIPE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft));if(GUI.Button(invite,GUIContent.none,GUIStyle.none)){notice="Convites de equipe / EM BREVE";if(Application.isMobilePlatform)Handheld.Vibrate();}
+        Rect invite=new Rect(82*z,height-barHeight+2*z,Mathf.Min(170*z,width*.32f),barHeight-4*z);DrawNavIcon(new Rect(invite.x+4*z,invite.y+2*z,19*z,19*z),1,NexusVisualTheme.Cyan);GUI.Label(new Rect(invite.x+27*z,invite.y,invite.width-30*z,invite.height),"CONVITE DE EQUIPE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft));if(GUI.Button(invite,GUIContent.none,GUIStyle.none)){notice="Convites de equipe / EM BREVE";}
         bool online=Application.internetReachability!=NetworkReachability.NotReachable;Rect dot=new Rect(width-104*z,height-barHeight+(barHeight-8*z)*.5f,8*z,8*z);GUI.color=online?new Color(.20f,.82f,.34f,1f):NexusVisualTheme.Red;GUI.DrawTexture(dot,Texture2D.whiteTexture);GUI.color=old;GUI.Label(new Rect(dot.x+12*z,height-barHeight,85*z,barHeight),online?"ONLINE":"OFFLINE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),online?new Color(.48f,.94f,.55f,1f):new Color(1f,.48f,.45f,1f),TextAnchor.MiddleLeft));
     }
 
@@ -440,7 +439,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         Rect showcase=new Rect(14*z,top+8*z,Mathf.Min(240*z,width*.34f),52*z);NexusVisualTheme.DrawAngularPanel(showcase,new Color(.02f,.05f,.07f,.90f),new Color(.85f,.65f,.15f,.85f),8*z);GUI.Label(new Rect(showcase.x+8*z,showcase.y+3*z,showcase.width-16*z,18*z),"VITRINE - SKIN EM DESTAQUE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Muted,TextAnchor.MiddleLeft,false));GUI.Label(new Rect(showcase.x+8*z,showcase.y+20*z,showcase.width-16*z,26*z),NexusWeaponSystem.CurrentSkinName+" ["+NexusWeaponSystem.CurrentSkinRarity+"]  KILLS "+NexusWeaponSystem.CurrentSkinKills,NexusVisualTheme.Label(Mathf.RoundToInt(14*z),NexusVisualTheme.Yellow,TextAnchor.MiddleLeft));
         Rect play=new Rect(rightX,modeCard.yMax+gap,rightWidth,playH);NexusVisualTheme.DrawAngularPanel(play,new Color(.96f,.31f,.045f,1f),new Color(1f,.64f,.25f,1f),11*z);float playPulse=0.96f+Mathf.Sin(Time.unscaledTime*2.1f)*0.04f;GUI.color=new Color(1f,playPulse,playPulse,1f);GUI.DrawTexture(play,NexusVisualTheme.OrangeGradient);GUI.color=Color.white;float shineWidth=play.width*0.18f;float shineX=Mathf.PingPong(Time.unscaledTime*play.width*0.42f,Mathf.Max(1f,play.width-shineWidth));GUI.color=new Color(1f,1f,1f,0.12f+Mathf.Sin(Time.unscaledTime*1.7f)*0.025f);GUI.DrawTexture(new Rect(play.x+shineX,play.y+3f*z,shineWidth,play.height-6f*z),Texture2D.whiteTexture);GUI.color=Color.white;
         GUI.Label(new Rect(play.x+4*z,play.y+2*z,play.width-8*z,32*z),"JOGAR",NexusVisualTheme.Label(Mathf.RoundToInt(24*z),Color.white,TextAnchor.MiddleCenter));GUI.Label(new Rect(play.x+4*z,play.y+33*z,play.width-8*z,20*z),"BUSCAR PARTIDA",NexusVisualTheme.Label(Mathf.RoundToInt(12*z),new Color(1f,.94f,.88f,1f),TextAnchor.MiddleCenter));
-        if(GUI.Button(play,GUIContent.none,GUIStyle.none)){if(Application.isMobilePlatform)Handheld.Vibrate();StartMatch();}if(modeSelectionOpen)DrawModeSelection(modeCard,width,bottom);
+        if(GUI.Button(play,GUIContent.none,GUIStyle.none)){StartMatch();}if(modeSelectionOpen)DrawModeSelection(modeCard,width,bottom);
     }
         private void DrawModeSelection(Rect anchor, float width, float bottom)
     {
@@ -467,8 +466,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             {
                 mode = i;
                 modeSelectionOpen = false;
-                if (Application.isMobilePlatform) Handheld.Vibrate();
-            }
+                            }
         }
     }
 
@@ -611,8 +609,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             if (GUI.Button(card, GUIContent.none, GUIStyle.none))
             {
                 arsenalSelection = i;
-                if (Application.isMobilePlatform) Handheld.Vibrate();
-            }
+                            }
         }
 
         // Preview panel (right half, previously empty)
@@ -947,8 +944,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         if (GUI.Button(card, GUIContent.none, GUIStyle.none))
         {
             onTap();
-            if (Application.isMobilePlatform) Handheld.Vibrate();
-        }
+                    }
     }
 
     private void DrawSettings(float top, float bottom, float w)
