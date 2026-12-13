@@ -761,7 +761,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         GUI.DrawTexture(new Rect(rect.x, rect.y, 2f, rect.height), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(rect.xMax - 2f, rect.y, 2f, rect.height), Texture2D.whiteTexture);
 
-        float radius = 42f;
+        float radius = 30f; // Round 284: tighter, readable minimap
         Vector2 center = rect.center;
         Vector2 half = new Vector2(rect.width * 0.5f, rect.height * 0.5f);
         DrawMinimapCover(rect, center, half, radius, player);
@@ -838,8 +838,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             coverCacheAt = Time.unscaledTime;
             Collider[] cols = FindObjectsByType<Collider>(FindObjectsSortMode.None);
             System.Collections.Generic.List<Bounds> list =
-                new System.Collections.Generic.List<Bounds>(80);
-            for (int i = 0; i < cols.Length && list.Count < 80; i++)
+                new System.Collections.Generic.List<Bounds>(160);
+            for (int i = 0; i < cols.Length && list.Count < 160; i++)
             {
                 Collider c = cols[i];
                 if (c == null || c.isTrigger) continue;
@@ -871,8 +871,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             float h = Mathf.Clamp(b.size.z / radius * half.y * 0.88f, 3f, rect.height * 0.4f);
             // Round 9: buildings read as solid blocks, low cover dimmer.
             GUI.color = b.size.y > 3f
-                ? new Color(0.62f, 0.70f, 0.74f, 0.78f)
-                : new Color(0.45f, 0.52f, 0.55f, 0.45f);
+                ? new Color(0.72f, 0.80f, 0.84f, 0.92f)
+                : new Color(0.55f, 0.62f, 0.65f, 0.65f);
             GUI.DrawTexture(new Rect(point.x - w * 0.5f, point.y - h * 0.5f, w, h),
                 Texture2D.whiteTexture);
             if (b.size.y > 3f)

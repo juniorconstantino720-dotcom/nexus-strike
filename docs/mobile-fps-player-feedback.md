@@ -635,3 +635,23 @@ pistola sumiu de novo. Pediu melhorar tudo ja.
 - [ ] Pistola e todas as armas visiveis na mao
 - [ ] Sem vibracao; atualizador segue funcionando
 - [ ] FPS perto de 60; regressao lobby/modos/treino/minimapa
+
+## Rodada 284 (prints 286: lobby vazio, bots palito, pistola verde, retangulos pretos, 53-56 FPS)
+
+- **Personagem original restaurado** (pedido do Gilson: bots/jogadores com o
+  mesmo personagem antigo do lobby): bots e lobby sempre nasceram do mesmo
+  `botPrefab`; a rodada 8 escondia os renderers do prefab (<4 renderers) e a
+  283 construia outro soldado sem religar o original. `NexusRound284` religa
+  renderers+Animator originais, esconde so os procedurais R8/R283/R12 e, no
+  lobby, religa o operador na layer 5 (unica que a camera do lobby renderiza;
+  o fallback R282 ficava na layer 0 e era culled, pedestal vazio).
+- Retangulos pretos grandes nos predios viram vidro azul.
+- Skin nao pinta mao/luva/manga; pistola em posicao visivel.
+- Minimapa raio 30, ate 160 blocos, mais brilhante.
+- Governador: downscale a partir de 93% do alvo (53-56 FPS a 100% nunca
+  baixava), sombra 32m no Equilibrado. Sem vibracao.
+
+Checklist 284: lobby com operador original no pedestal; bots com o mesmo
+personagem do lobby (animacao, sem palito/bloco); pistola+maos visiveis;
+sem retangulos pretos; minimapa legivel; FPS ~60; regressao
+login/modos/treino/atualizador.

@@ -48,7 +48,7 @@ public static class NexusMobilePerformance
         // Round 8: ~30 FPS in video. Balanced targets a stable 60:
         // shorter shadow range and no HDR unless Quality preset.
         QualitySettings.shadowDistance = QualityPreset == 0 ? 28f :
-            QualityPreset == 2 ? 45f : 38f;
+            QualityPreset == 2 ? 40f : 32f;
         QualitySettings.shadowResolution =
             UnityEngine.ShadowResolution.Medium;
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
@@ -164,11 +164,11 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         float fps = 1f / smoothedDeltaTime;
         float target = NexusMobilePerformance.TargetFrameRate;
 
-        if (fps < target * 0.82f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
+        if (fps < target * 0.93f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
         {
             // Sustained shortfall: trade a little sharpness for stable aim,
             // input response, and lower thermal pressure.
-            float step = fps < target * 0.62f ? RenderScaleStep * 2f : RenderScaleStep;
+            float step = fps < target * 0.80f ? RenderScaleStep * 2f : RenderScaleStep * 0.7f;
             urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - step);
             goodEvaluations = 0;
         }
