@@ -190,12 +190,13 @@ workflows:
     scripts:
       - name: Baixar assets Git LFS
         script: |
-          set -euo pipefail
+          set -uo pipefail
           git lfs install --local || true
           for attempt in 1 2 3; do
             git lfs pull && break
             sleep 15
           done
+          true
       - name: Injetar chave Firebase
         script: |
           set -euo pipefail
@@ -211,56 +212,118 @@ workflows:
               json.dump(cfg, f, indent=2)
           print("Firebase config injected:", cfg["projectId"])
           PY
-      - name: Localizar Unity (Linux)
+      # A maquina Linux do Codemagic NAO vem com Unity (environment: unity
+      # so existe no macOS). Por isso: instalar Hub -> instalar editor +
+      # modulo Android -> so depois localizar o binario. Nada aborta cedo.
+      - name: Instalar Unity Hub (Linux)
         script: |
-          set -euo pipefail
-          echo "UNITY_HOME=${UNITY_HOME:-}"
-          ls -la "${UNITY_HOME:-/opt}" || true
+          set -uo pipefail
+          # Dependencias do Hub/editor no Linux (best-effort, sem travar)
+          if command -v apt-get >/dev/null 2>&1; then
+            sudo -n apt-get update -qq || true
+            sudo -n apt-get install -y -qq xvfb libgtk-3-0 libnss3 libasound2t64 libasound2 libgbm1 libxss1 libxtst6 cpio xz-utils || \
+            sudo -n apt-get install -y -qq xvfb libgtk-3-0 libnss3 libgbm1 cpio xz-utils || true
+          fi
+          HUB=""
+          for c in "$(command -v unityhub || true)" "$HOME/Unity Hub/unityhub" "/opt/unityhub/unityhub" "/usr/bin/unityhub" "$HOME/unityhub/unityhub"; do
+            if [ -n "$c" ] && [ -x "$c" ]; then HUB="$c"; break; fi
+          done
+          if [ -z "$HUB" ]; then
+            echo "Baixando Unity Hub (AppImage oficial)..."
+            mkdir -p "$HOME/unityhub-dl" && cd "$HOME/unityhub-dl"
+            curl -fL --retry 3 -o UnityHub.AppImage \
+              "https://public-cdn.cloud.unity3d.com/hub/prod/UnityHub.AppImage" || true
+            if [ -s UnityHub.AppImage ]; then
+              chmod +x UnityHub.AppImage
+              # Extrair em vez de montar (FUSE pode nao existir no CI)
+              ./UnityHub.AppImage --appimage-extract >/dev/null 2>&1 || true
+              if [ -x squashfs-root/unityhub ]; then
+                mkdir -p "$HOME/unityhub"
+                cp -a squashfs-root/. "$HOME/unityhub/" || true
+                HUB="$HOME/unityhub/unityhub"
+              elif [ -x squashfs-root/AppRun ]; then
+                mkdir -p "$HOME/unityhub"
+                cp -a squashfs-root/. "$HOME/unityhub/" || true
+                HUB="$HOME/unityhub/AppRun"
+              fi
+            fi
+          fi
+          echo "HUB=${HUB:-}" >> "$CM_ENV"
+          echo "Unity Hub: ${HUB:-nao instalado (fallback direto sera usado)}"
+          true
+      - name: Instalar Unity 6000.6 + modulo Android (Hub CLI)
+        script: |
+          set -uo pipefail
+          EDITOR_DIR="$HOME/Unity/Hub/Editor/$UNITY_VERSION"
+          if [ -x "$EDITOR_DIR/Editor/Unity" ]; then
+            echo "Editor $UNITY_VERSION ja instalado"
+          elif [ -n "${HUB:-}" ] && [ -x "$HUB" ]; then
+            # Hub no Linux precisa de display virtual
+            RUN=""
+            command -v xvfb-run >/dev/null 2>&1 && RUN="xvfb-run -a"
+            mkdir -p "$HOME/Unity/Hub/Editor"
+            yes Y | $RUN "$HUB" --headless install-path --set "$HOME/Unity/Hub/Editor" || true
+            echo "Instalando editor $UNITY_VERSION via Hub..."
+            yes Y | $RUN "$HUB" --headless install \
+              --version "$UNITY_VERSION" --changeset "$UNITY_VERSION_CHANGESET" || true
+            echo "Instalando modulo Android + SDK/NDK + OpenJDK via Hub..."
+            yes Y | $RUN "$HUB" --headless install-modules \
+              --version "$UNITY_VERSION" \
+              -m android android-sdk-ndk-tools android-open-jdk || true
+          fi
+          # Fallback: download direto do editor + modulo Android (sem Hub)
+          if [ ! -x "$EDITOR_DIR/Editor/Unity" ]; then
+            echo "Hub nao instalou; tentando download direto do Unity $UNITY_VERSION..."
+            mkdir -p "$EDITOR_DIR" "$HOME/unity-dl" && cd "$HOME/unity-dl"
+            BASE="https://download.unity3d.com/download_unity/$UNITY_VERSION_CHANGESET"
+            curl -fL --retry 3 -o Unity.tar.xz "$BASE/LinuxEditorInstaller/Unity.tar.xz" || true
+            if [ -s Unity.tar.xz ]; then
+              tar -xf Unity.tar.xz -C "$EDITOR_DIR" || true
+            fi
+            if [ -x "$EDITOR_DIR/Editor/Unity" ]; then
+              curl -fL --retry 3 -o Android.tar.xz \
+                "$BASE/LinuxEditorTargetInstaller/UnitySetup-Android-Support-for-Editor-$UNITY_VERSION.tar.xz" || true
+              if [ -s Android.tar.xz ]; then
+                tar -xf Android.tar.xz -C "$EDITOR_DIR" || true
+              fi
+            fi
+          fi
+          ls -la "$EDITOR_DIR/Editor" 2>/dev/null || echo "Editor ainda nao presente apos instalacao"
+          true
+      - name: Localizar Unity (Linux, apos instalar)
+        script: |
+          set -uo pipefail
           UNITY_BIN=""
-          for c in "${UNITY_HOME:-}/Editor/Unity" "${UNITY_HOME:-}/Unity" "$HOME/Unity/Hub/Editor/$UNITY_VERSION/Editor/Unity" "/opt/unity/Editor/Unity"; do
-            if [ -x "$c" ]; then UNITY_BIN="$c"; break; fi
+          for c in "$HOME/Unity/Hub/Editor/$UNITY_VERSION/Editor/Unity" \
+                   "${UNITY_HOME:-}/Editor/Unity" "${UNITY_HOME:-}/Unity" \
+                   "/opt/unity/Editor/Unity"; do
+            if [ -n "$c" ] && [ -x "$c" ]; then UNITY_BIN="$c"; break; fi
           done
           if [ -z "$UNITY_BIN" ]; then
-            UNITY_BIN=$(find "$HOME" /opt -maxdepth 6 -type f -name Unity -path '*Editor*' 2>/dev/null | sort | head -n 1 || true)
+            UNITY_BIN=$(find "$HOME/Unity" /opt -maxdepth 7 -type f -name Unity -path '*Editor*' 2>/dev/null | sort | head -n 1 || true)
           fi
           if [ -z "$UNITY_BIN" ] || [ ! -x "$UNITY_BIN" ]; then
-            echo "ERRO: Unity nao encontrado na maquina Linux" >&2; exit 1
+            echo "ERRO: Unity nao encontrado mesmo apos instalar via Hub/download direto" >&2
+            find "$HOME" -maxdepth 4 -iname '*unity*' 2>/dev/null | head -n 50 || true
+            exit 1
           fi
           echo "UNITY_BIN=$UNITY_BIN" >> "$CM_ENV"
           echo "Unity: $UNITY_BIN"
           "$UNITY_BIN" -version || true
       - name: Ativar licenca Unity (serial se houver, senao Personal)
         script: |
-          set -euo pipefail
+          set -uo pipefail
           if [ -n "${UNITY_SERIAL:-}" ]; then
             "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
-              -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD"
+              -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || \
+              echo "AVISO: ativacao com serial retornou erro; build vai confirmar"
           else
             echo "Sem UNITY_SERIAL: tentando ativacao Personal com email/senha"
             "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
-              -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD"
+              -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || \
+              echo "AVISO: ativacao Personal retornou erro; build vai confirmar"
           fi
-      - name: Instalar Unity do projeto + modulo Android (se Hub disponivel)
-        script: |
-          set -uo pipefail
-          HUB=""
-          for c in "$(command -v unityhub || true)" "$HOME/Unity Hub/unityhub" "/opt/unityhub/unityhub" "/usr/bin/unityhub"; do
-            if [ -n "$c" ] && [ -x "$c" ]; then HUB="$c"; break; fi
-          done
-          if [ -z "$HUB" ]; then
-            echo "Unity Hub nao encontrado; usando editor preinstalado: $UNITY_BIN"
-            exit 0
-          fi
-          echo "Hub: $HUB"
-          yes Y | "$HUB" --headless install --version "$UNITY_VERSION" --changeset "$UNITY_VERSION_CHANGESET" || true
-          yes Y | "$HUB" --headless install-modules --version "$UNITY_VERSION" -m android android-sdk-ndk-tools android-open-jdk || true
-          NEW_BIN="$HOME/Unity/Hub/Editor/$UNITY_VERSION/Editor/Unity"
-          if [ -x "$NEW_BIN" ]; then
-            echo "UNITY_BIN=$NEW_BIN" >> "$CM_ENV"
-            echo "Unity do projeto instalado: $NEW_BIN"
-          else
-            echo "Versao do projeto nao instalada; seguindo com $UNITY_BIN"
-          fi
+          true
       - name: Build APK (NexusBuildScript.BuildAndroid)
         script: |
           set -euo pipefail
@@ -277,5 +340,7 @@ workflows:
       scripts:
         - name: Devolver licenca Unity
           script: |
-            "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
-              -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || true
+            if [ -n "${UNITY_BIN:-}" ] && [ -x "$UNITY_BIN" ]; then
+              "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
+                -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || true
+            fi
