@@ -559,6 +559,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         if (health == null)
             return;
 
+        Rect rect = NexusHUDLayout.GetRect("health");
         bool mobile = Application.isMobilePlatform || Screen.width < 900;
         if (mobile)
         {
@@ -612,17 +613,17 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 }
             }
 
-            float armorRatio = health.MaxArmor > 0
+            float mArmorRatio = health.MaxArmor > 0
                 ? Mathf.Clamp01(health.CurrentArmor / (float)health.MaxArmor) : 0f;
-            Rect armorBar = new Rect(x, y + 45f, width * 0.72f, 6f);
+            Rect mArmorBar = new Rect(x, y + 45f, width * 0.72f, 6f);
             GUI.color = new Color(0.08f, 0.12f, 0.13f, 0.85f);
-            GUI.DrawTexture(armorBar, Texture2D.whiteTexture);
+            GUI.DrawTexture(mArmorBar, Texture2D.whiteTexture);
             GUI.color = new Color(0.30f, 0.72f, 1f, 0.98f);
-            GUI.DrawTexture(new Rect(armorBar.x, armorBar.y,
-                armorBar.width * armorRatio, armorBar.height),
+            GUI.DrawTexture(new Rect(mArmorBar.x, mArmorBar.y,
+                mArmorBar.width * mArmorRatio, mArmorBar.height),
                 Texture2D.whiteTexture);
             GUI.color = Color.white;
-            GUI.Label(new Rect(armorBar.xMax + 6f, y + 38f, 70f, 18f),
+            GUI.Label(new Rect(mArmorBar.xMax + 6f, y + 38f, 70f, 18f),
                 health.CurrentArmor + " COLETE", themeSmall);
             GUI.color = oldColor;
             return;
