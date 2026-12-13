@@ -24,6 +24,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private bool stylesReady;
     private bool editingHud;
     private bool modeSelectionOpen;
+    private int arsenalSelection; // Round 9: previewed weapon in Arsenal
+    private GUIStyle sliderTrack;
+    private GUIStyle sliderThumb;
     private Tab tab = Tab.Play;
     private int mode = 0; // 0 = Team DM, 1 = Defuse, 2 = Counter Squad
     private string notice = "";
@@ -552,53 +555,400 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             "Precisao e tatica  /  elite", "");
     }
 
+    // Round 9 (prints build 273): Arsenal was a left column with the right
+    // half empty and action buttons clipped by the card edge. Now: weapon
+    // list on the left, big preview + stat bars + actions on the right,
+    // every button fully inside its panel.
+    private static readonly string[] ArsenalNames =
+        { "RIFLE", "PISTOLA", "SNIPER", "FACA", "SMG", "SHOTGUN" };
+    private static readonly string[] ArsenalDesc =
+    {
+        "34 dano / 30 tiros / medio alcance",
+        "40 dano / 15 tiros / curta distancia",
+        "100 dano / 5 tiros / longo alcance",
+        "55 dano / corpo a corpo",
+        "22 dano / 32 tiros / tiro rapido",
+        "8 projeteis / 6 tiros / de perto"
+    };
+    // dano, cadencia, alcance (0..1) for the preview bars
+    private static readonly float[,] ArsenalStats =
+    {
+        { 0.55f, 0.75f, 0.70f }, { 0.45f, 0.45f, 0.35f },
+        { 1.00f, 0.15f, 1.00f }, { 0.65f, 0.35f, 0.05f },
+        { 0.35f, 1.00f, 0.40f }, { 0.90f, 0.25f, 0.20f }
+    };
+
     private void DrawWeapons(float top, float bottom, float w)
     {
         float h = bottom - top;
-        float gap = 8f;
-        float cardH = (h - gap * 5f) / 6f;
-        float x = 16f;
-        float cardW = Mathf.Min(w - 32f, 560f);
+        float gap = 10f;
+        float listW = Mathf.Clamp(w * 0.36f, 220f, 430f);
+        float cardH = (h - 12f - gap * 5f) / 6f;
+        arsenalSelection = Mathf.Clamp(arsenalSelection, 0, 5);
 
-        DrawBigCard(new Rect(x, top + 6f, cardW, cardH), "AK", "RIFLE  /  SKIN: " + NexusWeaponSystem.CurrentSkinName + " [" +
-            NexusWeaponSystem.CurrentSkinRarity + "] KILLS " +
-            NexusWeaponSystem.CurrentSkinKills,
-            "34 dano  /  30 tiros  /  medio alcance", "TROCAR SKIN",
-            () => NexusWeaponSystem.CycleSkin());
-        DrawBigCard(new Rect(x, top + 6f + (cardH + gap), cardW, cardH), "PS",
-            "PISTOLA  /  ADESIVO: " + NexusWeaponSystem.CurrentStickerName,
-            "40 dano  /  15 tiros  /  curta distancia", "ADESIVO",
-            () => NexusWeaponSystem.CycleSticker());
-        DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 2f, cardW, cardH), "AW",
-            "SNIPER  /  AMULETO: " + NexusWeaponSystem.CurrentCharmName,
-            "100 dano  /  5 tiros  /  longo alcance  /  escopo dedicado", "AMULETO",
-            () => NexusWeaponSystem.CycleCharm());
-        DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 3f, cardW, cardH), "FK", "FACA",
-            "55 dano  /  corpo a corpo", "");
-        DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 4f, cardW, cardH), "SM",
-            "SMG  /  SILENCIADOR " + (PlayerPrefs.GetInt("NEXUS_SILENCER", 0) == 1 ? "ON" : "OFF"),
-            "22 dano  /  32 tiros  /  tiro rapido, curta distancia",
-            "SILENCIADOR",
-            () =>
+        for (int i = 0; i < 6; i++)
+        {
+            Rect card = new Rect(16f, top + 6f + i * (cardH + gap), listW, cardH);
+            bool selected = i == arsenalSelection;
+            NexusVisualTheme.DrawAngularPanel(card,
+                selected ? new Color(0.020f, 0.10f, 0.12f, 0.97f)
+                         : new Color(0.02f, 0.04f, 0.05f, 0.88f),
+                selected ? NexusVisualTheme.Cyan : NexusVisualTheme.Yellow, 10f);
+            DrawWeaponSilhouette(new Rect(card.x + 8f, card.y + 6f,
+                Mathf.Min(92f, listW * 0.34f), cardH - 12f), i,
+                selected ? NexusVisualTheme.Cyan : NexusVisualTheme.Muted);
+            float tx = card.x + Mathf.Min(104f, listW * 0.38f);
+            GUI.Label(new Rect(tx, card.y + 4f, card.xMax - tx - 10f, cardH * 0.52f),
+                ArsenalNames[i], FitLabel(ArsenalNames[i], card.xMax - tx - 10f,
+                    cardTitle.fontSize, 13,
+                    selected ? Color.white : NexusVisualTheme.Cyan,
+                    TextAnchor.MiddleLeft));
+            GUI.Label(new Rect(tx, card.y + cardH * 0.52f, card.xMax - tx - 10f,
+                cardH * 0.44f), ArsenalDesc[i],
+                FitLabel(ArsenalDesc[i], card.xMax - tx - 10f,
+                    cardBody.fontSize, 10, NexusVisualTheme.Muted,
+                    TextAnchor.MiddleLeft));
+            if (GUI.Button(card, GUIContent.none, GUIStyle.none))
+            {
+                arsenalSelection = i;
+                if (Application.isMobilePlatform) Handheld.Vibrate();
+            }
+        }
+
+        // Preview panel (right half, previously empty)
+        float px = 16f + listW + gap;
+        Rect panel = new Rect(px, top + 6f, w - px - 16f, h - 12f);
+        NexusVisualTheme.DrawAngularPanel(panel,
+            new Color(0.012f, 0.035f, 0.045f, 0.96f), NexusVisualTheme.Cyan, 12f);
+        int sel = arsenalSelection;
+        GUI.Label(new Rect(panel.x + 16f, panel.y + 8f, panel.width - 32f, 34f),
+            ArsenalNames[sel], title);
+        string sub = sel == 0
+            ? "SKIN: " + NexusWeaponSystem.CurrentSkinName + " [" +
+              NexusWeaponSystem.CurrentSkinRarity + "]  KILLS " +
+              NexusWeaponSystem.CurrentSkinKills
+            : sel == 1 ? "ADESIVO: " + NexusWeaponSystem.CurrentStickerName
+            : sel == 2 ? "AMULETO: " + NexusWeaponSystem.CurrentCharmName +
+                         "  /  escopo dedicado"
+            : sel == 4 ? "SILENCIADOR " +
+                         (PlayerPrefs.GetInt("NEXUS_SILENCER", 0) == 1 ? "ON" : "OFF")
+            : ArsenalDesc[sel];
+        GUI.Label(new Rect(panel.x + 16f, panel.y + 42f, panel.width - 32f, 26f),
+            sub, FitLabel(sub, panel.width - 32f, cardTitle.fontSize, 12,
+                NexusVisualTheme.Cyan, TextAnchor.MiddleLeft));
+
+        // Skin colour backdrop + big silhouette
+        Rect stage = new Rect(panel.x + 16f, panel.y + 74f,
+            panel.width - 32f,
+            Mathf.Clamp(panel.height - 268f, 52f, panel.height * 0.34f));
+        Color old = GUI.color;
+        GUI.color = sel == 0
+            ? new Color(NexusWeaponSystem.SkinColorAt(
+                  NexusWeaponSystem.CurrentSkinIndex).r,
+                  NexusWeaponSystem.SkinColorAt(
+                  NexusWeaponSystem.CurrentSkinIndex).g,
+                  NexusWeaponSystem.SkinColorAt(
+                  NexusWeaponSystem.CurrentSkinIndex).b, 0.35f)
+            : new Color(0.05f, 0.10f, 0.12f, 0.9f);
+        GUI.DrawTexture(stage, Texture2D.whiteTexture);
+        GUI.color = old;
+        DrawWeaponSilhouette(stage, sel, Color.white);
+
+        // Stat bars
+        string[] statNames = { "DANO", "CADENCIA", "ALCANCE" };
+        float barY = stage.yMax + 12f;
+        float barH = Mathf.Clamp(panel.height * 0.055f, 14f, 22f);
+        for (int i = 0; i < 3; i++)
+        {
+            GUI.Label(new Rect(panel.x + 16f, barY, 110f, barH), statNames[i],
+                cardBody);
+            Rect track = new Rect(panel.x + 126f, barY + barH * 0.22f,
+                panel.width - 126f - 70f, barH * 0.56f);
+            GUI.color = new Color(0.10f, 0.16f, 0.18f, 1f);
+            GUI.DrawTexture(track, Texture2D.whiteTexture);
+            GUI.color = NexusVisualTheme.Cyan;
+            GUI.DrawTexture(new Rect(track.x, track.y,
+                track.width * ArsenalStats[sel, i], track.height),
+                Texture2D.whiteTexture);
+            GUI.color = old;
+            GUI.Label(new Rect(track.xMax + 8f, barY, 54f, barH),
+                Mathf.RoundToInt(ArsenalStats[sel, i] * 100f) + "", cardBody);
+            barY += barH + 6f;
+        }
+
+        // Actions, fully inside the panel
+        float btnH = Mathf.Clamp(panel.height * 0.13f, 36f, 52f);
+        Rect btn = new Rect(panel.x + 16f, panel.yMax - btnH - 14f,
+            panel.width - 32f, btnH);
+        if (sel == 0)
+        {
+            if (GUI.Button(btn, "TROCAR SKIN (suas skins)", navSelected))
+                NexusWeaponSystem.CycleSkin();
+        }
+        else if (sel == 1)
+        {
+            if (GUI.Button(btn, "TROCAR ADESIVO", navSelected))
+                NexusWeaponSystem.CycleSticker();
+        }
+        else if (sel == 2)
+        {
+            if (GUI.Button(btn, "TROCAR AMULETO", navSelected))
+                NexusWeaponSystem.CycleCharm();
+        }
+        else if (sel == 4)
+        {
+            if (GUI.Button(btn, "SILENCIADOR: " +
+                    (PlayerPrefs.GetInt("NEXUS_SILENCER", 0) == 1 ? "ON" : "OFF"),
+                    navSelected))
             {
                 PlayerPrefs.SetInt("NEXUS_SILENCER",
                     PlayerPrefs.GetInt("NEXUS_SILENCER", 0) == 1 ? 0 : 1);
                 PlayerPrefs.Save();
-            });
-        DrawBigCard(new Rect(x, top + 6f + (cardH + gap) * 5f, cardW, cardH), "SG", "SHOTGUN",
-            "8 projeteis  /  6 tiros  /  devastadora de perto", "");
+            }
+        }
+        else
+        {
+            GUI.Label(btn, ArsenalDesc[sel], subtitle);
+        }
+        Rect shopBtn = new Rect(panel.x + 16f, btn.y - btnH - 8f,
+            panel.width - 32f, btnH);
+        if (GUI.Button(shopBtn, "LOJA DE SKINS  /  SALDO " +
+                NexusAccountProgression.Credits, nav))
+            tab = Tab.Store;
     }
 
+    /// <summary>Procedural side-profile silhouette per weapon (lines only).</summary>
+    private static void DrawWeaponSilhouette(Rect rect, int weapon, Color color)
+    {
+        Vector2 c = rect.center;
+        float u = Mathf.Min(rect.width, rect.height);
+        float t = Mathf.Max(3f, u * 0.07f);
+        float len = rect.width * 0.42f;
+        switch (weapon)
+        {
+            case 1: // pistol
+                DrawVectorLine(c + new Vector2(-len * 0.5f, -u * 0.10f),
+                    c + new Vector2(len * 0.55f, -u * 0.10f), t, color);
+                DrawVectorLine(c + new Vector2(-len * 0.28f, -u * 0.10f),
+                    c + new Vector2(-len * 0.42f, u * 0.34f), t, color);
+                DrawVectorLine(c + new Vector2(len * 0.30f, -u * 0.10f),
+                    c + new Vector2(len * 0.30f, u * 0.06f), t * 0.8f, color);
+                break;
+            case 3: // knife
+                DrawVectorLine(c + new Vector2(-len * 0.55f, u * 0.28f),
+                    c + new Vector2(len * 0.62f, -u * 0.30f), t, color);
+                DrawVectorLine(c + new Vector2(-len * 0.55f, u * 0.28f),
+                    c + new Vector2(-len * 0.78f, u * 0.42f), t * 1.2f, color);
+                break;
+            case 4: // SMG: short body, long mag
+                DrawVectorLine(c + new Vector2(-len * 0.62f, -u * 0.08f),
+                    c + new Vector2(len * 0.72f, -u * 0.08f), t, color);
+                DrawVectorLine(c + new Vector2(len * 0.05f, -u * 0.08f),
+                    c + new Vector2(-len * 0.05f, u * 0.42f), t, color);
+                DrawVectorLine(c + new Vector2(-len * 0.62f, -u * 0.08f),
+                    c + new Vector2(-len * 0.80f, u * 0.10f), t * 0.8f, color);
+                DrawVectorLine(c + new Vector2(len * 0.30f, -u * 0.22f),
+                    c + new Vector2(len * 0.30f, -u * 0.08f), t * 0.8f, color);
+                break;
+            case 5: // shotgun: long tube + pump
+                DrawVectorLine(c + new Vector2(-len * 0.85f, -u * 0.06f),
+                    c + new Vector2(len * 0.90f, -u * 0.06f), t, color);
+                DrawVectorLine(c + new Vector2(-len * 0.85f, u * 0.08f),
+                    c + new Vector2(len * 0.70f, u * 0.08f), t * 0.7f, color);
+                DrawVectorLine(c + new Vector2(len * 0.25f, u * 0.08f),
+                    c + new Vector2(len * 0.55f, u * 0.08f), t * 1.3f, color);
+                DrawVectorLine(c + new Vector2(-len * 0.55f, -u * 0.06f),
+                    c + new Vector2(-len * 0.85f, u * 0.24f), t, color);
+                break;
+            case 2: // sniper: very long barrel + scope
+                DrawVectorLine(c + new Vector2(-len * 0.80f, 0f),
+                    c + new Vector2(len * 0.95f, 0f), t * 0.8f, color);
+                DrawVectorLine(c + new Vector2(-len * 0.10f, -u * 0.20f),
+                    c + new Vector2(len * 0.35f, -u * 0.20f), t, color);
+                DrawVectorLine(c + new Vector2(-len * 0.45f, 0f),
+                    c + new Vector2(-len * 0.70f, u * 0.26f), t, color);
+                DrawVectorLine(c + new Vector2(len * 0.45f, 0f),
+                    c + new Vector2(len * 0.60f, u * 0.30f), t * 0.7f, color);
+                break;
+            default: // rifle
+                DrawVectorLine(c + new Vector2(-len * 0.85f, -u * 0.05f),
+                    c + new Vector2(len * 0.90f, -u * 0.05f), t, color);
+                DrawVectorLine(c + new Vector2(len * 0.02f, -u * 0.05f),
+                    c + new Vector2(-len * 0.14f, u * 0.38f), t, color);
+                DrawVectorLine(c + new Vector2(-len * 0.55f, -u * 0.05f),
+                    c + new Vector2(-len * 0.85f, u * 0.18f), t, color);
+                DrawVectorLine(c + new Vector2(len * 0.28f, -u * 0.20f),
+                    c + new Vector2(len * 0.28f, -u * 0.05f), t * 0.8f, color);
+                break;
+        }
+    }
+
+    // Round 9: functional local store. Credits are earned in matches and
+    // missions (NexusAccountProgression), never real money. Tap a card to
+    // buy (if affordable) or equip (if owned).
     private void DrawStore(float top, float bottom, float w)
     {
-        float x = 16f;
-        float cardW = Mathf.Min(w - 32f, 620f);
-        DrawBigCard(new Rect(x, top + 8f, cardW, Mathf.Min(bottom * 0.46f, 150f)), "$",
-            "LOJA DE OPERAÇÃO",
-            "Skins de armas, uniformes e itens cosméticos. Loja em atualização futura.", "");
-        DrawBigCard(new Rect(x, top + Mathf.Min(bottom * 0.52f, 170f), cardW, Mathf.Min(bottom * 0.28f, 96f)),
-            "C", "CRÉDITOS",
-            "Seus créditos ficam disponíveis aqui quando a loja for ativada.", "");
+        float h = bottom - top;
+        float headerH = Mathf.Clamp(h * 0.14f, 44f, 64f);
+        Rect header = new Rect(16f, top + 6f, w - 32f, headerH);
+        NexusVisualTheme.DrawAngularPanel(header,
+            new Color(0.02f, 0.05f, 0.06f, 0.96f), NexusVisualTheme.Yellow, 10f);
+        GUI.Label(new Rect(header.x + 16f, header.y, header.width * 0.55f, headerH),
+            "LOJA DE OPERACAO", title);
+        GUI.Label(new Rect(header.x + header.width * 0.55f, header.y,
+                header.width * 0.45f - 16f, headerH),
+            "SALDO: " + NexusAccountProgression.Credits + " CREDITOS",
+            FitLabel("SALDO: " + NexusAccountProgression.Credits + " CREDITOS",
+                header.width * 0.45f - 16f, cardTitle.fontSize, 12,
+                NexusVisualTheme.Cyan, TextAnchor.MiddleRight));
+
+        // Items: 9 skins + 4 stickers + 4 charms = 17 cards, 4 columns.
+        int total = NexusWeaponSystem.SkinCount +
+                    (NexusWeaponSystem.StickerCount - 1) +
+                    (NexusWeaponSystem.CharmCount - 1);
+        int cols = w >= 900f ? 5 : 4;
+        int rows = Mathf.CeilToInt(total / (float)cols);
+        float gap = 8f;
+        float gridTop = top + 6f + headerH + gap;
+        float cardW = (w - 32f - gap * (cols - 1)) / cols;
+        float cardH = (bottom - gridTop - 6f - gap * (rows - 1)) / rows;
+
+        for (int n = 0; n < total; n++)
+        {
+            int col = n % cols;
+            int row = n / cols;
+            Rect card = new Rect(16f + col * (cardW + gap),
+                gridTop + row * (cardH + gap), cardW, cardH);
+            DrawStoreCard(card, n);
+        }
+    }
+
+    private void DrawStoreCard(Rect card, int n)
+    {
+        int skinCount = NexusWeaponSystem.SkinCount;
+        int stickerCount = NexusWeaponSystem.StickerCount - 1;
+        string kind;
+        string name;
+        string rarity;
+        Color swatch;
+        int price;
+        bool owned;
+        bool equipped;
+        System.Action onTap;
+
+        if (n < skinCount)
+        {
+            int i = n;
+            kind = "SKIN RIFLE";
+            name = NexusWeaponSystem.SkinNameAt(i);
+            rarity = NexusWeaponSystem.SkinRarityAt(i);
+            swatch = NexusWeaponSystem.SkinColorAt(i);
+            price = NexusWeaponSystem.SkinPriceAt(i);
+            owned = NexusWeaponSystem.IsSkinOwned(i);
+            equipped = NexusWeaponSystem.CurrentSkinIndex == i;
+            onTap = () =>
+            {
+                if (NexusWeaponSystem.IsSkinOwned(i))
+                    NexusWeaponSystem.EquipSkin(i);
+                else if (NexusAccountProgression.SpendCredits(
+                             NexusWeaponSystem.SkinPriceAt(i)))
+                {
+                    NexusWeaponSystem.UnlockSkin(i);
+                    NexusWeaponSystem.EquipSkin(i);
+                    notice = "Skin " + NexusWeaponSystem.SkinNameAt(i) + " comprada!";
+                }
+                else notice = "Creditos insuficientes. Jogue partidas e missoes.";
+            };
+        }
+        else if (n < skinCount + stickerCount)
+        {
+            int i = n - skinCount + 1;
+            kind = "ADESIVO";
+            name = NexusWeaponSystem.StickerNameAt(i);
+            rarity = "RARA";
+            swatch = NexusWeaponSystem.StickerColorAt(i);
+            price = NexusWeaponSystem.StickerPriceAt(i);
+            owned = NexusWeaponSystem.IsStickerOwned(i);
+            equipped = NexusWeaponSystem.CurrentStickerIndex == i;
+            onTap = () =>
+            {
+                if (NexusWeaponSystem.IsStickerOwned(i))
+                    NexusWeaponSystem.EquipSticker(i);
+                else if (NexusAccountProgression.SpendCredits(
+                             NexusWeaponSystem.StickerPriceAt(i)))
+                {
+                    NexusWeaponSystem.UnlockSticker(i);
+                    NexusWeaponSystem.EquipSticker(i);
+                    notice = "Adesivo " + NexusWeaponSystem.StickerNameAt(i) + " comprado!";
+                }
+                else notice = "Creditos insuficientes. Jogue partidas e missoes.";
+            };
+        }
+        else
+        {
+            int i = n - skinCount - stickerCount + 1;
+            kind = "AMULETO";
+            name = NexusWeaponSystem.CharmNameAt(i);
+            rarity = "EPICA";
+            swatch = NexusWeaponSystem.CharmColorAt(i);
+            price = NexusWeaponSystem.CharmPriceAt(i);
+            owned = NexusWeaponSystem.IsCharmOwned(i);
+            equipped = NexusWeaponSystem.CurrentCharmIndex == i;
+            onTap = () =>
+            {
+                if (NexusWeaponSystem.IsCharmOwned(i))
+                    NexusWeaponSystem.EquipCharm(i);
+                else if (NexusAccountProgression.SpendCredits(
+                             NexusWeaponSystem.CharmPriceAt(i)))
+                {
+                    NexusWeaponSystem.UnlockCharm(i);
+                    NexusWeaponSystem.EquipCharm(i);
+                    notice = "Amuleto " + NexusWeaponSystem.CharmNameAt(i) + " comprado!";
+                }
+                else notice = "Creditos insuficientes. Jogue partidas e missoes.";
+            };
+        }
+
+        Color edge = equipped ? NexusVisualTheme.Cyan
+            : rarity == "LENDARIA" ? new Color(0.95f, 0.72f, 0.20f)
+            : rarity == "EPICA" ? new Color(0.62f, 0.35f, 0.95f)
+            : rarity == "RARA" ? new Color(0.25f, 0.55f, 0.95f)
+            : NexusVisualTheme.Yellow;
+        NexusVisualTheme.DrawAngularPanel(card,
+            new Color(0.02f, 0.04f, 0.05f, 0.94f), edge, 8f);
+
+        Color old = GUI.color;
+        GUI.color = swatch;
+        GUI.DrawTexture(new Rect(card.x + 8f, card.y + 8f,
+            card.width - 16f, Mathf.Max(14f, card.height * 0.30f)),
+            Texture2D.whiteTexture);
+        GUI.color = old;
+        DrawWeaponSilhouette(new Rect(card.x + 8f, card.y + 8f,
+            card.width - 16f, Mathf.Max(14f, card.height * 0.30f)),
+            kind == "SKIN RIFLE" ? 0 : 1, Color.white);
+
+        float ty = card.y + card.height * 0.36f;
+        GUI.Label(new Rect(card.x + 8f, ty, card.width - 16f, card.height * 0.24f),
+            name, FitLabel(name, card.width - 16f, cardTitle.fontSize, 11,
+                Color.white, TextAnchor.MiddleLeft));
+        GUI.Label(new Rect(card.x + 8f, ty + card.height * 0.24f,
+                card.width - 16f, card.height * 0.20f),
+            kind + " / " + rarity,
+            FitLabel(kind + " / " + rarity, card.width - 16f,
+                cardBody.fontSize, 9, edge, TextAnchor.MiddleLeft));
+        string action = equipped ? "EQUIPADO"
+            : owned ? "EQUIPAR"
+            : price + " CREDITOS";
+        GUI.Label(new Rect(card.x + 8f, card.yMax - card.height * 0.24f,
+                card.width - 16f, card.height * 0.22f), action,
+            FitLabel(action, card.width - 16f, cardBody.fontSize, 10,
+                equipped ? NexusVisualTheme.Cyan : NexusVisualTheme.Text,
+                TextAnchor.MiddleCenter));
+        if (GUI.Button(card, GUIContent.none, GUIStyle.none))
+        {
+            onTap();
+            if (Application.isMobilePlatform) Handheld.Vibrate();
+        }
     }
 
     private void DrawSettings(float top, float bottom, float w)
@@ -669,7 +1019,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         y += 42f;
 
         float available = contentHeight - (y - contentTop) - 8f;
-        float unit = Mathf.Clamp(available / 6.4f, 34f, 66f);
+        float unit = Mathf.Clamp(available / 7.6f, 36f, 72f); // Round 9: fill screen without overflow (7.47 units of rows)
         bool twoColumns = contentW >= 620f;
         float colW = twoColumns ? (contentW - 42f) * 0.5f : contentW - 28f;
         float leftX = x + 14f;
@@ -772,9 +1122,34 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         string shown = format == "0%"
             ? Mathf.RoundToInt(value * 100f) + "%"
             : value.ToString(format);
-        GUI.Label(new Rect(x, y, w, unit * 0.42f), label + "  " + shown, cardBody);
-        return GUI.HorizontalSlider(
-            new Rect(x, y + unit * 0.46f, w, unit * 0.55f), value, min, max);
+        GUI.Label(new Rect(x, y, w, unit * 0.42f), label + "  " + shown,
+            FitLabel(label + "  " + shown, w, cardTitle.fontSize, 13,
+                NexusVisualTheme.Text, TextAnchor.MiddleLeft));
+        // Round 9: thick touch-friendly track + big thumb (was hairline).
+        if (sliderTrack == null)
+        {
+            sliderTrack = new GUIStyle(GUI.skin.horizontalSlider)
+            {
+                fixedHeight = 14f
+            };
+            sliderThumb = new GUIStyle(GUI.skin.horizontalSliderThumb)
+            {
+                fixedWidth = 30f,
+                fixedHeight = 30f
+            };
+        }
+        Rect track = new Rect(x, y + unit * 0.50f, w, unit * 0.52f);
+        Color oldColor = GUI.color;
+        GUI.color = new Color(0.08f, 0.16f, 0.18f, 1f);
+        GUI.DrawTexture(new Rect(track.x, track.center.y - 5f, track.width, 10f),
+            Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Cyan;
+        float frac = max > min ? Mathf.Clamp01((value - min) / (max - min)) : 0f;
+        GUI.DrawTexture(new Rect(track.x, track.center.y - 5f,
+            track.width * frac, 10f), Texture2D.whiteTexture);
+        GUI.color = oldColor;
+        return GUI.HorizontalSlider(track, value, min, max,
+            sliderTrack, sliderThumb);
     }
 
     private bool DrawSettingsToggle(float x, float y, float w, float unit,

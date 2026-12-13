@@ -224,17 +224,21 @@ public sealed class NexusRound7Overlay : MonoBehaviour
     {
         NexusDeathmatchManager match = NexusDeathmatchManager.Instance;
         if (match == null || !match.IsRunning) return;
-        float w = Mathf.Clamp(Screen.width * 0.34f, 190f, 320f);
-        Rect panel = new Rect(Screen.width - w - 10f, Screen.height * 0.30f, w, 132f);
+        // Round 9 (prints): panel was clipped at the right edge / under the
+        // fire button. Anchor inside the safe area, top-right, narrower.
+        Rect safe = Screen.safeArea;
+        float safeTop = Screen.height - safe.yMax;
+        float w = Mathf.Clamp(Screen.width * 0.26f, 170f, 260f);
+        Rect panel = new Rect(safe.xMax - w - 12f, safeTop + 56f, w, 132f);
         GUI.Box(panel, GUIContent.none);
         GUI.Label(new Rect(panel.x, panel.y + 2f, w, 22f),
             "TREINO - MUNICAO INFINITA", smallStyle);
         float bw = (w - 18f) * 0.5f;
         if (GUI.Button(new Rect(panel.x + 6f, panel.y + 28f, bw, 40f),
-                "BOTS ATIRAM: " + (botsShoot ? "ON" : "OFF"), buttonStyle))
+                "ATIRAM: " + (botsShoot ? "ON" : "OFF"), buttonStyle))
             botsShoot = !botsShoot;
         if (GUI.Button(new Rect(panel.x + 12f + bw, panel.y + 28f, bw, 40f),
-                "BOTS MOVEM: " + (botsMove ? "ON" : "OFF"), buttonStyle))
+                "MOVEM: " + (botsMove ? "ON" : "OFF"), buttonStyle))
             botsMove = !botsMove;
         if (GUI.Button(new Rect(panel.x + 6f, panel.y + 76f, w - 12f, 40f),
                 "RESPAWN ALVOS", buttonStyle))

@@ -25,6 +25,10 @@ public sealed class NexusRound8 : MonoBehaviour
 
     private static Material facadeMat;
     private static Material facadeMat2;
+    private static Material facadeMat3;
+    private static Material facadeMat4;
+    private static Material pantsMat;
+    private static Material bootMat;
     private static Material asphaltMat;
     private static Material concreteMat;
     private static Material darkMetal;
@@ -69,33 +73,46 @@ public sealed class NexusRound8 : MonoBehaviour
         return mat;
     }
 
-    private static Texture2D FacadeTexture(Color wall, Color trim)
+    // Round 9 (prints build 273): facades read as a uniform yellow-window
+    // grid. Now per-building seed: fewer lit windows (warm/cool), some
+    // windows missing/shuttered, pilasters, cornice and a darker base band.
+    private static Texture2D FacadeTexture(Color wall, Color trim, int seed)
     {
-        const int w = 128, h = 256;
+        const int w = 160, h = 256;
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, true);
         Color[] px = new Color[w * h];
         for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
         {
-            // subtle panel noise so walls stop reading as flat colour
-            float n = 0.94f + 0.06f * Mathf.PerlinNoise(x * 0.08f, y * 0.08f);
+            float n = 0.92f + 0.10f * Mathf.PerlinNoise(
+                x * 0.06f + seed * 13.7f, y * 0.06f + seed * 7.1f);
             Color c = wall * n;
-            int col = x / 32, row = y / 42;
-            int lx = x % 32, ly = y % 42;
-            if (lx >= 7 && lx <= 24 && ly >= 10 && ly <= 32)
+            int col = x / 40, row = y / 42;
+            int lx = x % 40, ly = y % 42;
+            int hash = (col * 31 + row * 17 + seed * 43) % 23;
+            bool hasWindow = hash != 0 && hash != 5; // some bays are blank wall
+            if (hasWindow && lx >= 10 && lx <= 29 && ly >= 9 && ly <= 31)
             {
-                // window: some lit, most dark glass
-                bool lit = ((col * 7 + row * 13) % 5) == 0;
-                c = lit ? new Color(0.95f, 0.78f, 0.45f)
-                        : new Color(0.10f, 0.16f, 0.22f);
-                if (lx == 7 || lx == 24 || ly == 10 || ly == 32) c = trim;
+                bool lit = hash == 3 || hash == 11; // ~2 of 23 windows lit
+                bool cool = hash == 11;
+                c = lit
+                    ? (cool ? new Color(0.75f, 0.85f, 0.95f)
+                            : new Color(0.92f, 0.72f, 0.38f))
+                    : new Color(0.09f + 0.03f * (hash % 3), 0.14f, 0.20f);
+                if (lx == 10 || lx == 29 || ly == 9 || ly == 31 || lx == 19)
+                    c = trim; // frame + centre mullion
+                if (hash == 7 && lx > 19) c = trim * 1.15f; // shutter half
             }
-            if (ly == 0) c = trim * 0.8f; // floor band
+            if (lx <= 2) c = wall * 0.82f;          // pilaster shadow
+            if (ly == 0) c = trim * 0.75f;          // floor band
+            if (y > h - 10) c = trim * 0.9f;        // cornice at tile top
+            if (y < 14) c = wall * 0.72f;           // darker base band
             px[y * w + x] = c;
         }
         tex.SetPixels(px);
         tex.Apply(true, true);
         tex.wrapMode = TextureWrapMode.Repeat;
+        tex.anisoLevel = 4;
         return tex;
     }
 
@@ -107,12 +124,41 @@ public sealed class NexusRound8 : MonoBehaviour
         for (int y = 0; y < s; y++)
         for (int x = 0; x < s; x++)
         {
-            float n = 0.82f + 0.30f * Mathf.PerlinNoise(x * 0.35f, y * 0.35f);
-            px[y * s + x] = new Color(0.16f, 0.165f, 0.175f) * n;
+            // Round 9: lighter asphalt (was near-black in prints) with
+            // aggregate speckle and soft repair patches.
+            float n = 0.86f + 0.26f * Mathf.PerlinNoise(x * 0.30f, y * 0.30f);
+            float patch = Mathf.PerlinNoise(x * 0.03f + 9f, y * 0.03f + 4f);
+            Color c = new Color(0.235f, 0.24f, 0.25f) * n;
+            if (patch > 0.68f) c *= 0.82f;
+            int hash = (x * 73 + y * 149) % 29;
+            if (hash == 0) c *= 1.35f;       // light aggregate
+            else if (hash == 1) c *= 0.70f;  // dark aggregate
+            px[y * s + x] = c;
         }
         tex.SetPixels(px);
         tex.Apply(true, true);
         tex.wrapMode = TextureWrapMode.Repeat;
+        tex.anisoLevel = 4;
+        return tex;
+    }
+
+    private static Texture2D ConcreteTexture()
+    {
+        const int s = 128;
+        Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, true);
+        Color[] px = new Color[s * s];
+        for (int y = 0; y < s; y++)
+        for (int x = 0; x < s; x++)
+        {
+            float n = 0.90f + 0.16f * Mathf.PerlinNoise(x * 0.22f, y * 0.22f);
+            Color c = new Color(0.58f, 0.57f, 0.54f) * n;
+            if (x % 32 == 0 || y % 32 == 0) c *= 0.72f; // slab joints
+            px[y * s + x] = c;
+        }
+        tex.SetPixels(px);
+        tex.Apply(true, true);
+        tex.wrapMode = TextureWrapMode.Repeat;
+        tex.anisoLevel = 4;
         return tex;
     }
 
@@ -120,18 +166,26 @@ public sealed class NexusRound8 : MonoBehaviour
     {
         if (facadeMat != null) return;
         facadeMat = MakeMat(Color.white,
-            FacadeTexture(new Color(0.62f, 0.58f, 0.52f), new Color(0.30f, 0.30f, 0.32f)),
+            FacadeTexture(new Color(0.64f, 0.60f, 0.53f), new Color(0.32f, 0.31f, 0.30f), 1),
             new Vector2(2f, 1.5f));
         facadeMat2 = MakeMat(Color.white,
-            FacadeTexture(new Color(0.52f, 0.55f, 0.60f), new Color(0.24f, 0.26f, 0.30f)),
+            FacadeTexture(new Color(0.53f, 0.56f, 0.61f), new Color(0.25f, 0.27f, 0.31f), 2),
             new Vector2(3f, 2f));
+        facadeMat3 = MakeMat(Color.white,
+            FacadeTexture(new Color(0.58f, 0.47f, 0.40f), new Color(0.30f, 0.24f, 0.21f), 3),
+            new Vector2(2.5f, 1.8f));
+        facadeMat4 = MakeMat(Color.white,
+            FacadeTexture(new Color(0.47f, 0.52f, 0.48f), new Color(0.23f, 0.27f, 0.24f), 4),
+            new Vector2(3.5f, 2.2f));
         asphaltMat = MakeMat(Color.white, AsphaltTexture(), new Vector2(28f, 28f));
-        concreteMat = MakeMat(new Color(0.55f, 0.55f, 0.54f), null, Vector2.one);
+        concreteMat = MakeMat(Color.white, ConcreteTexture(), new Vector2(10f, 10f));
+        pantsMat = MakeMat(new Color(0.20f, 0.22f, 0.19f), null, Vector2.one);
+        bootMat = MakeMat(new Color(0.10f, 0.09f, 0.08f), null, Vector2.one);
         darkMetal = MakeMat(new Color(0.13f, 0.14f, 0.15f), null, Vector2.one);
         uniformMat = MakeMat(new Color(0.23f, 0.27f, 0.22f), null, Vector2.one);
         skinMat = MakeMat(new Color(0.72f, 0.54f, 0.42f), null, Vector2.one);
         vestAlly = MakeMat(new Color(0.12f, 0.42f, 0.30f), null, Vector2.one);
-        vestEnemy = MakeMat(new Color(0.45f, 0.16f, 0.12f), null, Vector2.one);
+        vestEnemy = MakeMat(new Color(0.38f, 0.20f, 0.14f), null, Vector2.one); // Round 9: muted, was flat bright red
         lampMat = MakeMat(new Color(1f, 0.85f, 0.55f), null, Vector2.one);
         if (lampMat.HasProperty("_EmissionColor"))
         {
@@ -173,12 +227,16 @@ public sealed class NexusRound8 : MonoBehaviour
             }
             else if (bigFlat)
             {
-                // alternate two facade tones so the skyline varies
-                r.sharedMaterial = ((facades & 1) == 0) ? facadeMat : facadeMat2;
+                // Round 9: rotate four facade tones/seeds by position hash
+                int pick = Mathf.Abs(Mathf.RoundToInt(b.center.x * 0.37f +
+                             b.center.z * 0.73f)) % 4;
+                r.sharedMaterial = pick == 0 ? facadeMat
+                    : pick == 1 ? facadeMat2
+                    : pick == 2 ? facadeMat3 : facadeMat4;
                 facades++;
             }
             // Frame rate: small or far props do not need to cast shadows.
-            if (size.magnitude < 2.2f && r.shadowCastingMode != ShadowCastingMode.Off)
+            if (size.magnitude < 3.2f && r.shadowCastingMode != ShadowCastingMode.Off)
             {
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 trimmed++;
@@ -248,6 +306,8 @@ public sealed class NexusRound8 : MonoBehaviour
             Lamp(p, new Vector3(8.2f, 0f, spots[i]), -90f);
             Lamp(p, new Vector3(-8.2f, 0f, spots[i]), 90f);
         }
+        // Round 9 FPS: street detail shares materials; batch it static.
+        StaticBatchingUtility.Combine(root);
     }
 
     private static void Lamp(Transform parent, Vector3 pos, float yaw)
@@ -316,21 +376,32 @@ public sealed class NexusRound8 : MonoBehaviour
         Material vest = ally ? vestAlly : vestEnemy;
 
         // Legs (pivot at hip so they can swing), torso+vest, arms, head, gun.
-        Transform legL = Limb(s, "LegL", new Vector3(-0.13f, 0.92f, 0f),
-            new Vector3(0.17f, 0.92f, 0.20f), uniformMat);
-        Transform legR = Limb(s, "LegR", new Vector3(0.13f, 0.92f, 0f),
-            new Vector3(0.17f, 0.92f, 0.20f), uniformMat);
-        Part(s, new Vector3(0f, 1.18f, 0f), new Vector3(0.46f, 0.55f, 0.28f), uniformMat);
-        Part(s, new Vector3(0f, 1.22f, 0.02f), new Vector3(0.50f, 0.42f, 0.34f), vest);
-        Transform armL = Limb(s, "ArmL", new Vector3(-0.31f, 1.42f, 0f),
-            new Vector3(0.14f, 0.62f, 0.16f), uniformMat);
-        Transform armR = Limb(s, "ArmR", new Vector3(0.31f, 1.42f, 0f),
-            new Vector3(0.14f, 0.62f, 0.16f), uniformMat);
+        // Round 9: narrower torso, darker pants/boots, pouches, visor and
+        // backpack so bots stop reading as a flat red block (prints).
+        Transform legL = Limb(s, "LegL", new Vector3(-0.12f, 0.92f, 0f),
+            new Vector3(0.16f, 0.92f, 0.19f), pantsMat);
+        Transform legR = Limb(s, "LegR", new Vector3(0.12f, 0.92f, 0f),
+            new Vector3(0.16f, 0.92f, 0.19f), pantsMat);
+        Part(legL, new Vector3(0f, -0.88f, 0.04f), new Vector3(0.17f, 0.10f, 0.28f), bootMat);
+        Part(legR, new Vector3(0f, -0.88f, 0.04f), new Vector3(0.17f, 0.10f, 0.28f), bootMat);
+        Part(s, new Vector3(0f, 0.96f, 0f), new Vector3(0.36f, 0.16f, 0.24f), pantsMat); // hips/belt
+        Part(s, new Vector3(0f, 1.20f, 0f), new Vector3(0.42f, 0.52f, 0.26f), uniformMat);
+        Part(s, new Vector3(0f, 1.24f, 0.03f), new Vector3(0.44f, 0.38f, 0.30f), vest);
+        Part(s, new Vector3(-0.12f, 1.12f, 0.20f), new Vector3(0.13f, 0.16f, 0.06f), pantsMat); // pouches
+        Part(s, new Vector3(0.12f, 1.12f, 0.20f), new Vector3(0.13f, 0.16f, 0.06f), pantsMat);
+        Part(s, new Vector3(0f, 1.28f, -0.22f), new Vector3(0.34f, 0.42f, 0.14f), pantsMat); // backpack
+        Transform armL = Limb(s, "ArmL", new Vector3(-0.28f, 1.42f, 0f),
+            new Vector3(0.13f, 0.60f, 0.15f), uniformMat);
+        Transform armR = Limb(s, "ArmR", new Vector3(0.28f, 1.42f, 0f),
+            new Vector3(0.13f, 0.60f, 0.15f), uniformMat);
         armL.localRotation = Quaternion.Euler(-55f, 0f, 12f);
         armR.localRotation = Quaternion.Euler(-55f, 0f, -12f);
-        Part(s, new Vector3(0f, 1.62f, 0f), new Vector3(0.26f, 0.30f, 0.26f), skinMat);
-        Part(s, new Vector3(0f, 1.76f, -0.01f), new Vector3(0.32f, 0.14f, 0.34f), uniformMat); // helmet
+        Part(s, new Vector3(0f, 1.62f, 0f), new Vector3(0.24f, 0.28f, 0.24f), skinMat);
+        Part(s, new Vector3(0f, 1.64f, 0.12f), new Vector3(0.22f, 0.07f, 0.03f), darkMetal); // visor
+        Part(s, new Vector3(0f, 1.77f, -0.01f), new Vector3(0.30f, 0.13f, 0.32f), uniformMat); // helmet
+        Part(s, new Vector3(0f, 1.72f, 0.15f), new Vector3(0.30f, 0.03f, 0.10f), uniformMat); // brim
         Part(s, new Vector3(0.10f, 1.28f, 0.42f), new Vector3(0.07f, 0.12f, 0.72f), darkMetal); // rifle
+        Part(s, new Vector3(0.10f, 1.36f, 0.30f), new Vector3(0.05f, 0.07f, 0.10f), darkMetal); // sight
 
         botRoots.Add(root);
         lastBotPos.Add(root.position);

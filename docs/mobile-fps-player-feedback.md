@@ -403,3 +403,49 @@ mapa de caixas planas sem textura, bots como cápsulas vermelhas e
 - [ ] FPS perto de 60 no Equilibrado; temperatura
 - [ ] Configurações legíveis e agrupadas
 - [ ] Regressão: login, modos, treino, granadas, HUD editor
+
+## Rodada 9 — prints da build 273 (2026-12-13)
+
+Fonte: prints do Gilson (Arsenal, Configurações, Loja, gameplay/treino):
+"muita coisa pra melhorar". Processo (pedido do Gilson, estilo agente de
+código Claude Code/Cursor): loop autônomo planejar → editar → verificar →
+iterar; antes do push, auto-revisão completa do diff (compilação mental
+linha a linha, APIs Unity 6000.6, tipos ambíguos UnityEngine vs URP,
+referências cruzadas entre arquivos), corrigindo o que a revisão achar;
+só então um push único agrupado. Build não é teste.
+
+- **Arsenal**: lista de armas à esquerda + preview grande à direita
+  (silhueta procedural por arma sobre a cor da skin, barras
+  dano/cadência/alcance, ações dentro do painel — nada cortado na borda,
+  metade direita não fica mais vazia).
+- **Loja local funcional**: grade de 17 itens (9 skins, 4 adesivos,
+  4 amuletos) com raridade/preço/equipar e saldo visível. Créditos são
+  locais (sem compra real): +10 por kill, +300 missão diária, +800
+  semanal, bônus inicial único de 1000. Posse em PlayerPrefs; o que já
+  estava equipado antes da loja continua seu; TROCAR SKIN/ADESIVO/
+  AMULETO cicla só itens possuídos.
+- **Configurações**: linhas maiores preenchendo a tela, sliders com
+  trilho grosso preenchido e thumb grande tocável, valores em destaque;
+  faixa BOTOES/HUD/OPACIDADE com fonte/botões maiores.
+- **Gameplay visual**: 4 fachadas com seed (poucas janelas acesas
+  quentes/frias, vãos sem janela, veneziana, pilastras, cornija, base
+  escura), asfalto mais claro com speckle/manchas, calçada com juntas;
+  bot com proporções melhores (torso estreito, calça/bota escuras,
+  bolsos, mochila, viseira, aba do capacete) e colete inimigo menos
+  saturado; minimapa com prédios como blocos sólidos com borda, cover
+  baixo mais apagado, ruas mais largas; painel de treino dentro da
+  safe area (não corta mais na direita); vida segmentada estilo Standoff
+  com número grande e colete em barra azul abaixo.
+- **FPS**: detalhe de rua com static batching (materiais compartilhados),
+  corte de sombra em props até 3,2m, cache de cover do minimapa 12s
+  (mapa estático), estilo de vida cacheado (sem alocação por frame).
+
+### Checklist iPhone/Android — rodada 9
+- [ ] Arsenal: preview + barras; botões dentro do painel; selecionar armas
+- [ ] Loja: saldo, comprar skin/adesivo/amuleto, equipar, sem crédito avisa
+- [ ] Créditos sobem ao matar/completar missões
+- [ ] Configurações preenchem a tela; sliders grossos arrastáveis
+- [ ] Fachadas variadas, poucas janelas acesas; chão mais claro
+- [ ] Minimapa com blocos de prédio; painel treino inteiro na tela
+- [ ] Vida segmentada + colete legíveis; bot não é bloco vermelho
+- [ ] FPS mais estável; regressão login/modos/granadas/HUD editor

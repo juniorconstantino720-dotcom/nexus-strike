@@ -94,6 +94,87 @@ public sealed class NexusWeaponSystem : MonoBehaviour
     public static int CurrentSkinKills =>
         PlayerPrefs.GetInt("NEXUS_STATTRAK_" + skinIndex, 0);
 
+
+    // ---- Round 9: cosmetic catalog for Arsenal preview + local store.
+    // Ownership is local (PlayerPrefs); index 0 of each kind is always owned.
+    public static int SkinCount => SkinNames.Length;
+    public static int StickerCount => StickerNames.Length;
+    public static int CharmCount => CharmNames.Length;
+    public static int CurrentSkinIndex => skinIndex;
+    public static int CurrentStickerIndex => stickerIndex;
+    public static int CurrentCharmIndex => charmIndex;
+
+    public static string SkinNameAt(int i) =>
+        SkinNames[Mathf.Clamp(i, 0, SkinNames.Length - 1)];
+    public static string SkinRarityAt(int i) =>
+        SkinRarities[Mathf.Clamp(i, 0, SkinRarities.Length - 1)];
+    public static Color SkinColorAt(int i) =>
+        SkinColors[Mathf.Clamp(i, 0, SkinColors.Length - 1)];
+    public static string StickerNameAt(int i) =>
+        StickerNames[Mathf.Clamp(i, 0, StickerNames.Length - 1)];
+    public static Color StickerColorAt(int i) =>
+        StickerColors[Mathf.Clamp(i, 0, StickerColors.Length - 1)];
+    public static string CharmNameAt(int i) =>
+        CharmNames[Mathf.Clamp(i, 0, CharmNames.Length - 1)];
+    public static Color CharmColorAt(int i) =>
+        CharmColors[Mathf.Clamp(i, 0, CharmColors.Length - 1)];
+
+    public static int SkinPriceAt(int i)
+    {
+        string rarity = SkinRarityAt(i);
+        if (rarity == "LENDARIA") return 2500;
+        if (rarity == "EPICA") return 1500;
+        if (rarity == "RARA") return 800;
+        return 400;
+    }
+    public static int StickerPriceAt(int i) => i <= 0 ? 0 : 300 + i * 100;
+    public static int CharmPriceAt(int i) => i <= 0 ? 0 : 350 + i * 100;
+
+    public static bool IsSkinOwned(int i) =>
+        i <= 0 || PlayerPrefs.GetInt("NEXUS_OWN_SKIN_" + i, 0) == 1;
+    public static bool IsStickerOwned(int i) =>
+        i <= 0 || PlayerPrefs.GetInt("NEXUS_OWN_STICKER_" + i, 0) == 1;
+    public static bool IsCharmOwned(int i) =>
+        i <= 0 || PlayerPrefs.GetInt("NEXUS_OWN_CHARM_" + i, 0) == 1;
+
+    public static void UnlockSkin(int i)
+    {
+        PlayerPrefs.SetInt("NEXUS_OWN_SKIN_" + i, 1);
+        PlayerPrefs.Save();
+    }
+    public static void UnlockSticker(int i)
+    {
+        PlayerPrefs.SetInt("NEXUS_OWN_STICKER_" + i, 1);
+        PlayerPrefs.Save();
+    }
+    public static void UnlockCharm(int i)
+    {
+        PlayerPrefs.SetInt("NEXUS_OWN_CHARM_" + i, 1);
+        PlayerPrefs.Save();
+    }
+
+    public static void EquipSkin(int i)
+    {
+        skinIndex = Mathf.Clamp(i, 0, SkinNames.Length - 1);
+        PlayerPrefs.SetInt("NEXUS_WEAPON_SKIN", skinIndex);
+        PlayerPrefs.Save();
+        RefreshAllSkins();
+    }
+    public static void EquipSticker(int i)
+    {
+        stickerIndex = Mathf.Clamp(i, 0, StickerNames.Length - 1);
+        PlayerPrefs.SetInt("NEXUS_STICKER", stickerIndex);
+        PlayerPrefs.Save();
+        RefreshAllSkins();
+    }
+    public static void EquipCharm(int i)
+    {
+        charmIndex = Mathf.Clamp(i, 0, CharmNames.Length - 1);
+        PlayerPrefs.SetInt("NEXUS_CHARM", charmIndex);
+        PlayerPrefs.Save();
+        RefreshAllSkins();
+    }
+
     /// <summary>Round 7: StatTrak-style local kill counter per skin.</summary>
     public static void RegisterSkinKill()
     {
@@ -124,6 +205,11 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         stickerIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_STICKER", 0), 0, StickerNames.Length - 1);
         charmIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_CHARM", 0), 0, CharmNames.Length - 1);
         skinIndex = Mathf.Clamp(PlayerPrefs.GetInt("NEXUS_WEAPON_SKIN", 0), 0, SkinNames.Length - 1);
+        // Round 9 grandfathering: whatever was equipped before the store
+        // existed stays owned.
+        if (skinIndex > 0) UnlockSkin(skinIndex);
+        if (stickerIndex > 0) UnlockSticker(stickerIndex);
+        if (charmIndex > 0) UnlockCharm(charmIndex);
         // Tactical-shooter rule (CS/Standoff style): every round starts with the pistol.
         Apply(1);
         ApplySkin();
@@ -472,7 +558,11 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
     public static void CycleSkin()
     {
-        skinIndex = (skinIndex + 1) % SkinNames.Length;
+        for (int step = 0; step < SkinNames.Length; step++)
+        {
+            skinIndex = (skinIndex + 1) % SkinNames.Length;
+            if (IsSkinOwned(skinIndex)) break;
+        }
         PlayerPrefs.SetInt("NEXUS_WEAPON_SKIN", skinIndex);
         PlayerPrefs.Save();
         NexusWeaponSystem[] systems = FindObjectsOfType<NexusWeaponSystem>();
@@ -591,7 +681,11 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
     public static void CycleSticker()
     {
-        stickerIndex = (stickerIndex + 1) % StickerNames.Length;
+        for (int step = 0; step < StickerNames.Length; step++)
+        {
+            stickerIndex = (stickerIndex + 1) % StickerNames.Length;
+            if (IsStickerOwned(stickerIndex)) break;
+        }
         PlayerPrefs.SetInt("NEXUS_STICKER", stickerIndex);
         PlayerPrefs.Save();
         RefreshAllSkins();
@@ -600,7 +694,11 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
     public static void CycleCharm()
     {
-        charmIndex = (charmIndex + 1) % CharmNames.Length;
+        for (int step = 0; step < CharmNames.Length; step++)
+        {
+            charmIndex = (charmIndex + 1) % CharmNames.Length;
+            if (IsCharmOwned(charmIndex)) break;
+        }
         PlayerPrefs.SetInt("NEXUS_CHARM", charmIndex);
         PlayerPrefs.Save();
         RefreshAllSkins();

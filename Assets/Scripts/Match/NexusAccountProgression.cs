@@ -104,6 +104,39 @@ public static class NexusAccountProgression
         totalXP = Mathf.Max(0, PlayerPrefs.GetInt(preferenceKey, 0));
     }
 
+    // ---- Round 9: local credits for the cosmetic store (no real money).
+    // Earned in matches/missions; a one-time starter grant makes the store
+    // usable on first open. Stored per account like the rest of progress.
+    public static int Credits
+    {
+        get
+        {
+            string key = preferenceKey + "_CREDITS";
+            if (!PlayerPrefs.HasKey(key))
+            {
+                PlayerPrefs.SetInt(key, 1000);
+                PlayerPrefs.Save();
+            }
+            return Mathf.Max(0, PlayerPrefs.GetInt(key, 0));
+        }
+    }
+
+    public static void AddCredits(int amount)
+    {
+        if (amount <= 0) return;
+        PlayerPrefs.SetInt(preferenceKey + "_CREDITS",
+            Mathf.Min(9999999, Credits + amount));
+        PlayerPrefs.Save();
+    }
+
+    public static bool SpendCredits(int amount)
+    {
+        if (amount < 0 || Credits < amount) return false;
+        PlayerPrefs.SetInt(preferenceKey + "_CREDITS", Credits - amount);
+        PlayerPrefs.Save();
+        return true;
+    }
+
     public static void AddXP(int amount)
     {
         if (amount <= 0) return;
@@ -156,7 +189,10 @@ public static class NexusAccountProgression
         PlayerPrefs.SetString(preferenceKey + "_WEEK", week);
         PlayerPrefs.SetInt(preferenceKey + "_WEEKLY", weekly);
         if (weekly == WeeklyKillGoal)
+        {
             AddXP(500);
+            AddCredits(800);
+        }
         PlayerPrefs.SetInt(preferenceKey + "_KILLS", TotalKills + 1);
         if (headshot)
             PlayerPrefs.SetInt(preferenceKey + "_HS", TotalHeadshots + 1);
@@ -165,9 +201,11 @@ public static class NexusAccountProgression
         PlayerPrefs.SetString(preferenceKey + "_DAY", today);
         PlayerPrefs.SetInt(preferenceKey + "_DAILY", daily);
         PlayerPrefs.Save();
+        AddCredits(10);
         if (daily == DailyKillGoal)
         {
             AddXP(200);
+            AddCredits(300);
             return true;
         }
         return false;
