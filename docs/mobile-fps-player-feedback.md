@@ -655,3 +655,19 @@ Checklist 284: lobby com operador original no pedestal; bots com o mesmo
 personagem do lobby (animacao, sem palito/bloco); pistola+maos visiveis;
 sem retangulos pretos; minimapa legivel; FPS ~60; regressao
 login/modos/treino/atualizador.
+
+
+## Rodada 285 (prints build 287)
+
+- Personagem original voltou, mas o procedural verde ficou sobreposto
+  (lobby e bots, dois bonecos um dentro do outro).
+- Correcao: R282/R283 nao sao mais instanciadas; nova camada
+  NexusRound285 desativa as raizes procedurais R8/R283/R12-detail e o
+  fallback R282, e mantem um unico grupo de modelo em altura humana
+  por bot/lobby (arma e nameplate preservados).
+- Faca de aco, nameplate alinhada e capsula vermelha migraram pra R285.
+- FPS (30 a 68% no print): alvo salvo de 30 sobe pra 60 uma vez, piso
+  de render scale do Qualidade 68% -> 55%, sombra <= 32m, HDR mobile off.
+- Checklist: um personagem so no lobby e nos bots, sem boneco verde
+  sobreposto, pistola/mãos visiveis, FPS perto de 60, sem vibracao,
+  atualizador ok, regressao lobby/modos/treino/minimapa.

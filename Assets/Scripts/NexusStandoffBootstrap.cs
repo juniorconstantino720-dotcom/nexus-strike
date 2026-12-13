@@ -70,22 +70,18 @@ public static class NexusStandoffBootstrap
             round12Object.AddComponent<NexusRound12>();
         }
 
-        if (Object.FindAnyObjectByType<NexusRound282>() == null)
-        {
-            GameObject round282Object = new GameObject("NexusRound282");
-            round282Object.AddComponent<NexusRound282>();
-        }
-
-        if (Object.FindAnyObjectByType<NexusRound283>() == null)
-        {
-            GameObject round283Object = new GameObject("NexusRound283");
-            round283Object.AddComponent<NexusRound283>();
-        }
-
         if (Object.FindAnyObjectByType<NexusRound284>() == null)
         {
             GameObject round284Object = new GameObject("NexusRound284");
             round284Object.AddComponent<NexusRound284>();
+        }
+
+        // Round 285: R282/R283 nao sao mais instanciadas (recriavam o
+        // procedural verde sobreposto ao personagem original).
+        if (Object.FindAnyObjectByType<NexusRound285>() == null)
+        {
+            GameObject round285Object = new GameObject("NexusRound285");
+            round285Object.AddComponent<NexusRound285>();
         }
 
         if (Object.FindAnyObjectByType<NexusUpdater>() == null)

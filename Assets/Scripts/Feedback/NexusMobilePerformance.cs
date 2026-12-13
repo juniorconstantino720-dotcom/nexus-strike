@@ -29,7 +29,7 @@ public static class NexusMobilePerformance
         Mathf.Clamp(PlayerPrefs.GetInt(QualityPresetKey, 1), 0, 2);
 
     public static float MinRenderScale =>
-        QualityPreset == 0 ? 0.5f : QualityPreset == 2 ? 0.68f : 0.55f;
+        QualityPreset == 0 ? 0.5f : QualityPreset == 2 ? 0.55f : 0.5f;
 
     public static void SetQualityPreset(int preset)
     {
@@ -48,13 +48,13 @@ public static class NexusMobilePerformance
         // Round 8: ~30 FPS in video. Balanced targets a stable 60:
         // shorter shadow range and no HDR unless Quality preset.
         QualitySettings.shadowDistance = QualityPreset == 0 ? 28f :
-            QualityPreset == 2 ? 40f : 32f;
+            QualityPreset == 2 ? 32f : 30f;
         QualitySettings.shadowResolution =
             UnityEngine.ShadowResolution.Medium;
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
         for (int i = 0; i < cameras.Length; i++)
             if (cameras[i] != null)
-                cameras[i].allowHDR = QualityPreset == 2;
+                cameras[i].allowHDR = false; // Round 285: 30 FPS a 68% no print
     }
 
     /// <summary>Apply a new FPS target immediately (Settings preset).</summary>
@@ -109,6 +109,15 @@ public static class NexusMobilePerformance
 
     private static int ResolveTargetFrameRate()
     {
+        // Round 285: alvo salvo de 30 FPS (print 30 FPS a 68%) sobe pra
+        // 60 uma vez; quem quiser 30 de novo escolhe nas configuracoes.
+        if (PlayerPrefs.GetInt("NEXUS_FPS_MIGRATED_285", 0) != 1)
+        {
+            PlayerPrefs.SetInt("NEXUS_FPS_MIGRATED_285", 1);
+            if (PlayerPrefs.GetInt(TargetFpsKey, DefaultTargetFrameRate) < 60)
+                PlayerPrefs.SetInt(TargetFpsKey, 60);
+            PlayerPrefs.Save();
+        }
         int requested = PlayerPrefs.GetInt(TargetFpsKey, DefaultTargetFrameRate);
         // Snap to the tiers players expect from mobile FPS settings menus.
         if (requested >= 120)
