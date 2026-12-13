@@ -503,7 +503,7 @@ public sealed class NexusRound12 : MonoBehaviour
         textGo.transform.SetParent(plateGo.transform, false);
         textGo.transform.localPosition = new Vector3(0f, 0.10f, 0f);
         TextMesh tm = textGo.AddComponent<TextMesh>();
-        tm.text = Callsigns[Mathf.Abs(root.GetInstanceID()) % Callsigns.Length];
+        tm.text = Callsigns[Mathf.Abs(root.GetEntityId().GetHashCode()) % Callsigns.Length];
         tm.fontSize = 48;
         tm.characterSize = 0.028f;
         tm.anchor = TextAnchor.MiddleCenter;
