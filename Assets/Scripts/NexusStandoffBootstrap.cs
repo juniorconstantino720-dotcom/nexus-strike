@@ -58,6 +58,12 @@ public static class NexusStandoffBootstrap
             round8Object.AddComponent<NexusRound8>();
         }
 
+        if (Object.FindObjectOfType<NexusRound10>() == null)
+        {
+            GameObject round10Object = new GameObject("NexusRound10");
+            round10Object.AddComponent<NexusRound10>();
+        }
+
         if (Object.FindObjectOfType<NexusRound7Overlay>() == null)
         {
             GameObject round7Object = new GameObject("NexusRound7Overlay");
@@ -95,7 +101,7 @@ public static class NexusStandoffBootstrap
         QualitySettings.vSyncCount = 0;
         QualitySettings.antiAliasing = 0;
         QualitySettings.pixelLightCount = 1;
-        QualitySettings.shadowResolution = ShadowResolution.Low;
+        QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Medium;
         QualitySettings.shadowDistance = 35f;
         QualitySettings.lodBias = 0.85f;
         Application.backgroundLoadingPriority = ThreadPriority.Low;

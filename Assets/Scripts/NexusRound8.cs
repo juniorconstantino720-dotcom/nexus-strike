@@ -98,7 +98,7 @@ public sealed class NexusRound8 : MonoBehaviour
                 c = lit
                     ? (cool ? new Color(0.75f, 0.85f, 0.95f)
                             : new Color(0.92f, 0.72f, 0.38f))
-                    : new Color(0.09f + 0.03f * (hash % 3), 0.14f, 0.20f);
+                    : new Color(0.30f + 0.04f * (hash % 3), 0.48f, 0.66f);
                 if (lx == 10 || lx == 29 || ly == 9 || ly == 31 || lx == 19)
                     c = trim; // frame + centre mullion
                 if (hash == 7 && lx > 19) c = trim * 1.15f; // shutter half
@@ -128,7 +128,7 @@ public sealed class NexusRound8 : MonoBehaviour
             // aggregate speckle and soft repair patches.
             float n = 0.86f + 0.26f * Mathf.PerlinNoise(x * 0.30f, y * 0.30f);
             float patch = Mathf.PerlinNoise(x * 0.03f + 9f, y * 0.03f + 4f);
-            Color c = new Color(0.235f, 0.24f, 0.25f) * n;
+            Color c = new Color(0.40f, 0.405f, 0.42f) * n;
             if (patch > 0.68f) c *= 0.82f;
             int hash = (x * 73 + y * 149) % 29;
             if (hash == 0) c *= 1.35f;       // light aggregate
@@ -166,23 +166,23 @@ public sealed class NexusRound8 : MonoBehaviour
     {
         if (facadeMat != null) return;
         facadeMat = MakeMat(Color.white,
-            FacadeTexture(new Color(0.64f, 0.60f, 0.53f), new Color(0.32f, 0.31f, 0.30f), 1),
+            FacadeTexture(new Color(0.80f, 0.76f, 0.68f), new Color(0.32f, 0.31f, 0.30f), 1),
             new Vector2(2f, 1.5f));
         facadeMat2 = MakeMat(Color.white,
-            FacadeTexture(new Color(0.53f, 0.56f, 0.61f), new Color(0.25f, 0.27f, 0.31f), 2),
+            FacadeTexture(new Color(0.70f, 0.73f, 0.78f), new Color(0.25f, 0.27f, 0.31f), 2),
             new Vector2(3f, 2f));
         facadeMat3 = MakeMat(Color.white,
-            FacadeTexture(new Color(0.58f, 0.47f, 0.40f), new Color(0.30f, 0.24f, 0.21f), 3),
+            FacadeTexture(new Color(0.76f, 0.64f, 0.55f), new Color(0.30f, 0.24f, 0.21f), 3),
             new Vector2(2.5f, 1.8f));
         facadeMat4 = MakeMat(Color.white,
-            FacadeTexture(new Color(0.47f, 0.52f, 0.48f), new Color(0.23f, 0.27f, 0.24f), 4),
+            FacadeTexture(new Color(0.65f, 0.70f, 0.66f), new Color(0.23f, 0.27f, 0.24f), 4),
             new Vector2(3.5f, 2.2f));
         asphaltMat = MakeMat(Color.white, AsphaltTexture(), new Vector2(28f, 28f));
         concreteMat = MakeMat(Color.white, ConcreteTexture(), new Vector2(10f, 10f));
-        pantsMat = MakeMat(new Color(0.20f, 0.22f, 0.19f), null, Vector2.one);
+        pantsMat = MakeMat(new Color(0.30f, 0.32f, 0.28f), null, Vector2.one);
         bootMat = MakeMat(new Color(0.10f, 0.09f, 0.08f), null, Vector2.one);
         darkMetal = MakeMat(new Color(0.13f, 0.14f, 0.15f), null, Vector2.one);
-        uniformMat = MakeMat(new Color(0.23f, 0.27f, 0.22f), null, Vector2.one);
+        uniformMat = MakeMat(new Color(0.34f, 0.40f, 0.32f), null, Vector2.one);
         skinMat = MakeMat(new Color(0.72f, 0.54f, 0.42f), null, Vector2.one);
         vestAlly = MakeMat(new Color(0.12f, 0.42f, 0.30f), null, Vector2.one);
         vestEnemy = MakeMat(new Color(0.38f, 0.20f, 0.14f), null, Vector2.one); // Round 9: muted, was flat bright red

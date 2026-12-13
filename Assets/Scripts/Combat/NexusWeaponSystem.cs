@@ -445,6 +445,19 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         if (shotgunVisual != null) shotgunVisual.SetActive(index == 5);
         inspectUntil = 0f;
         RestoreInspectTarget();
+        // Round 10: viewmodel sempre visivel (pistola/sniper invisiveis
+        // nos prints) - pose/escala normalizadas e renderers ligados.
+        GameObject activeVisual = ActiveVisual();
+        if (activeVisual != null)
+        {
+            activeVisual.transform.localPosition = Vector3.zero;
+            activeVisual.transform.localScale = Vector3.one;
+            Renderer[] visualRenderers =
+                activeVisual.GetComponentsInChildren<Renderer>(true);
+            for (int r = 0; r < visualRenderers.Length; r++)
+                if (visualRenderers[r] != null)
+                    visualRenderers[r].enabled = true;
+        }
 
         bool meleeSelected = index == 3;
         if (weapon != null)

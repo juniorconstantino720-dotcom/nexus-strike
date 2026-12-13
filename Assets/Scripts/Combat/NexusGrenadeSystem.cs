@@ -84,20 +84,20 @@ public sealed class NexusGrenadeSystem : MonoBehaviour
             GameObject obj = new GameObject("NEXUS_Grenade_Trajectory");
             trajectory = obj.AddComponent<LineRenderer>();
             trajectory.useWorldSpace = true;
-            trajectory.startWidth = 0.035f;
-            trajectory.endWidth = 0.035f;
+            trajectory.startWidth = 0.015f;
+            trajectory.endWidth = 0.015f;
             Shader shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader != null)
             {
                 Material material = new Material(shader);
-                material.color = new Color(1f, 0.85f, 0.30f, 0.85f);
+                material.color = new Color(1f, 0.85f, 0.30f, 0.45f);
                 trajectory.material = material;
             }
         }
         const int points = 26;
         trajectory.positionCount = points;
-        Vector3 pos = aimCamera.transform.position + aimCamera.transform.forward * 0.55f;
+        Vector3 pos = aimCamera.transform.position + aimCamera.transform.forward * 1.1f;
         Vector3 vel = aimCamera.transform.forward * throwForce + Vector3.up * 2.2f;
         float dt = 0.09f;
         for (int i = 0; i < points; i++)

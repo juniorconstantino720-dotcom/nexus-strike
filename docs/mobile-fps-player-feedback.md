@@ -449,3 +449,43 @@ só então um push único agrupado. Build não é teste.
 - [ ] Minimapa com blocos de prédio; painel treino inteiro na tela
 - [ ] Vida segmentada + colete legíveis; bot não é bloco vermelho
 - [ ] FPS mais estável; regressão login/modos/granadas/HUD editor
+
+## Rodada 10 — gráficos (prints build 273, 2026-12-13)
+
+Fonte: prints do Gilson — cena escura, cone/seta amarela gigante no
+centro, retângulos pretos nos prédios, caixas flutuando, pistola/sniper
+invisíveis na mão, 30 FPS travado a 80% de render.
+
+- **Artefato amarelo**: novo `NexusRound10` desliga a geometria de
+  awareness (arcos amarelos de campo de visão) e LineRenderers amarelos
+  de debug; trajetória de granada mais fina/translúcida e começando mais
+  longe da câmera. Nada cobre o centro da tela.
+- **Planos pretos/props flutuantes**: scan esconde renderers de planos
+  finos quase pretos (janela/painel mal escalado) encostados em prédio,
+  mantendo colliders/gameplay.
+- **Luz do dia estilo Standoff**: sol 2.3, ambiente trilight claro
+  (intensidade 1.45), céu/fog claros, sombras suaves mais fracas;
+  fachadas claras com janelas azuis de reflexo (não pretas), asfalto
+  claro, uniforme dos bots mais claro.
+- **Personagens**: soldado rigged do repo (~31 MB) não está em
+  Resources e não pode ser copiado pelo conector — bots seguem com o
+  humanoide procedural (rodadas 8/9), cores de time discretas. Troca
+  pelo rigged exige copiar o asset pra Resources com validação de
+  rig/animação em aparelho.
+- **Armas na mão**: pose/escala do viewmodel normalizadas e renderers
+  religados a cada troca de arma e a 1 Hz (todas, pistola/sniper
+  inclusas); near clip 0.03.
+- **FPS 30 travado**: causa provável nos prints — preset Qualidade +
+  alvo 120 com MSAA 4x, sombra High, HDR e piso de render scale 80%
+  (governador sem margem). Agora Qualidade usa MSAA 2x, sombra Medium,
+  distância 45m, piso 68%; governador avalia a 0.5s com passo maior.
+  Meta 60 estável no Equilibrado e no Qualidade.
+
+### Checklist iPhone/Android — rodada 10
+- [ ] Sem cone/seta amarela no centro; trajetória fina só mirando
+- [ ] Sem retângulos pretos/caixas flutuando nos prédios
+- [ ] Dia claro: prédios claros, janelas azuis, chão claro
+- [ ] Pistola/sniper/todas as armas visíveis na mão
+- [ ] Bots soldados legíveis, cor de time discreta
+- [ ] FPS perto de 60 (Equilibrado e Qualidade); temperatura
+- [ ] Regressão: login, modos, treino, granadas, minimapa/HUD
