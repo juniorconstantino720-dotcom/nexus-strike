@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEXUS STRIKE — Download</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,system-ui,sans-serif;background:linear-gradient(160deg,#06121c,#0a2436 55%,#071018);color:#fff;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{width:100%;max-width:460px;text-align:center}
+h1{font-size:42px;letter-spacing:2px;font-weight:900}
+h1 span{color:#ffb02e}
+.sub{color:#9fc6dd;margin:8px 0 26px;font-size:15px}
+.build{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:16px;margin-bottom:22px}
+.build b{font-size:20px}
+.build small{display:block;color:#9fc6dd;margin-top:4px}
+a.btn{display:block;text-decoration:none;color:#06121c;font-weight:800;font-size:21px;padding:20px;border-radius:16px;margin:14px 0}
+.ipa{background:linear-gradient(90deg,#ffb02e,#ff7a1a)}
+.apk{background:linear-gradient(90deg,#2ee6a8,#12b5e5)}
+a.btn:active{transform:scale(.98)}
+.note{color:#7fa8bf;font-size:13px;margin-top:20px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>NEXUS <span>STRIKE</span></h1>
+<p class="sub">Build mais recente, sempre atualizada</p>
+<div class="build"><b id="build">Procurando build…</b><small id="date"></small></div>
+<a class="btn ipa" id="ipa" href="https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-275/NEXUS-STRIKE.ipa">📱 BAIXAR IPA (iPhone)</a>
+<a class="btn apk" id="apk" href="https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/android-build-275/NEXUS-STRIKE.apk">🤖 BAIXAR APK (Android)</a>
+<p class="note">iPhone: baixe e instale pelo SideStore.<br>Salve esta página na tela inicial — ela sempre aponta pra build mais nova.</p>
+</div>
+<script>
+const API="https://api.github.com/repos/juniorconstantino720-dotcom/nexus-strike/releases?per_page=30";
+fetch(API).then(r=>r.json()).then(rels=>{
+  let ios=null,apk=null;
+  for(const rel of rels){
+    for(const a of (rel.assets||[])){
+      if(!ios&&a.name.endsWith(".ipa"))ios={rel,a};
+      if(!apk&&a.name.endsWith(".apk"))apk={rel,a};
+    }
+    if(ios&&apk)break;
+  }
+  const num=t=>{const m=(t||"").match(/(\d+)/);return m?m[1]:"?"};
+  if(ios){document.getElementById("ipa").href=ios.a.browser_download_url;
+    document.getElementById("build").textContent="Build #"+num(ios.rel.tag_name);
+    document.getElementById("date").textContent=new Date(ios.rel.published_at).toLocaleString("pt-BR");}
+  if(apk)document.getElementById("apk").href=apk.a.browser_download_url;
+}).catch(()=>{document.getElementById("build").textContent="Build conhecida (275)";});
+</script>
+</body>
+</html>
