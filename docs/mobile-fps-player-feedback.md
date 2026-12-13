@@ -607,3 +607,31 @@ combinado (plano pre-282).
 - [ ] Faca de aco na mao; armas com maos
 - [ ] Painel ATUALIZAR sem sobrepor o lobby; INSTALAR abre SideStore
 - [ ] FPS perto de 60
+
+## Rodada 283 - soldado camuflado de volta, pistola visivel (2026-12-13)
+
+Gilson testou a 282: atualizacao dentro do jogo funcionou, mas o
+personagem voltou blocado (humanoide plano verde/colete vermelho) e a
+pistola sumiu de novo. Pediu melhorar tudo ja.
+
+- **Personagens** (`NexusRound283`, camada aditiva ligada no
+  bootstrap): substitui o visual blocado de fallback (rodada 8) por
+  soldado camuflado detalhado - textura camo procedural, membros
+  arredondados, capacete/viseira/colete/mochila/fuzil, faixa de time
+  (azul aliado, vermelha inimigo), pernas/bracos animados pelo
+  movimento. Modelo real carregado (muitos renderers, sem fallback)
+  e mantido intacto. Nunca desativa player/camera/bot, so esconde
+  renderers do visual antigo.
+- **Armas na mao**: garante viewmodel visivel a cada 0,5s - renderers
+  religados, escala quebrada normalizada, sem sombra no viewmodel
+  (pistola inclusa).
+- **Sem vibracao** (removida na 282, continua fora) e meta 60 FPS
+  (`targetFrameRate = 60`, materiais compartilhados, scan 0,5s).
+- Sem mudanca de assinatura/login/Firebase/bundle ID; nada deletado.
+
+### Checklist - rodada 283
+- [ ] Bots soldados camuflados detalhados, sem blocado/colete vermelho
+- [ ] Faixa de time legivel; animacao de andar/mirar
+- [ ] Pistola e todas as armas visiveis na mao
+- [ ] Sem vibracao; atualizador segue funcionando
+- [ ] FPS perto de 60; regressao lobby/modos/treino/minimapa
