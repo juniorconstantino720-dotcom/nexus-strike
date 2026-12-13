@@ -29,14 +29,15 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private string notice = "";
     private bool mailHasNew;
 
-    private static readonly string[] ModeNames = { "TEAM DM", "DEFUSE", "COUNTER SQUAD" };
+    private static readonly string[] ModeNames = { "TEAM DM", "DEFUSE", "COUNTER SQUAD", "TREINO" };
     private static readonly string[] ModeDesc =
     {
         "Combate por equipes contra operadores controlados pela IA",
         "Plante ou defuse o dispositivo nos sites A e B",
-        "Esquadrao tatico contra IA com economia por round"
+        "Esquadrao tatico contra IA com economia por round",
+        "Estande de treino: alvos com respawn e municao infinita"
     };
-    private static readonly string[] ModeKeys = { "deathmatch", "defuse", "squad" };
+    private static readonly string[] ModeKeys = { "deathmatch", "defuse", "squad", "training" };
     private static readonly string[] NavNames = { "ARMAS", "PERSONAGENS", "EVENTOS", "LOJA", "PASSE" };
 
     public void Initialize(NexusLobbyUI lobby)
@@ -430,8 +431,10 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         Rect modeCard=new Rect(rightX,blockY,rightWidth,cardH);NexusVisualTheme.DrawAngularPanel(modeCard,new Color(.008f,.035f,.05f,.94f),new Color(.16f,.68f,.75f,.88f),9*z);
         float arrowW=34*z;DrawVectorLine(new Vector2(modeCard.x+24*z,modeCard.center.y-7*z),new Vector2(modeCard.x+14*z,modeCard.center.y),2.2f*z,NexusVisualTheme.Cyan);DrawVectorLine(new Vector2(modeCard.x+14*z,modeCard.center.y),new Vector2(modeCard.x+24*z,modeCard.center.y+7*z),2.2f*z,NexusVisualTheme.Cyan);
         DrawVectorLine(new Vector2(modeCard.xMax-24*z,modeCard.center.y-7*z),new Vector2(modeCard.xMax-14*z,modeCard.center.y),2.2f*z,NexusVisualTheme.Cyan);DrawVectorLine(new Vector2(modeCard.xMax-14*z,modeCard.center.y),new Vector2(modeCard.xMax-24*z,modeCard.center.y+7*z),2.2f*z,NexusVisualTheme.Cyan);
-        GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+5*z,modeCard.width-arrowW*2,23*z),ModeNames[mode],FitLabel(ModeNames[mode],modeCard.width-arrowW*2-4*z,Mathf.RoundToInt(15*z),14,NexusVisualTheme.Text,TextAnchor.MiddleCenter));GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+29*z,modeCard.width-arrowW*2,17*z),mode==0?"CONTRA BOTS":mode==1?"SITES A/B / PLANTAR E DEFUSAR":"SQUAD / CONTRA IA",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter,false));
+        GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+5*z,modeCard.width-arrowW*2,23*z),ModeNames[mode],FitLabel(ModeNames[mode],modeCard.width-arrowW*2-4*z,Mathf.RoundToInt(15*z),14,NexusVisualTheme.Text,TextAnchor.MiddleCenter));GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+29*z,modeCard.width-arrowW*2,17*z),mode==0?"CONTRA BOTS":mode==1?"SITES A/B / PLANTAR E DEFUSAR":mode==3?"ALVOS / MUNICAO INFINITA":"SQUAD / CONTRA IA",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter,false));
         Rect prev=new Rect(modeCard.x,modeCard.y,arrowW,modeCard.height),next=new Rect(modeCard.xMax-arrowW,modeCard.y,arrowW,modeCard.height);if(GUI.Button(prev,GUIContent.none,GUIStyle.none))mode=(mode+ModeNames.Length-1)%ModeNames.Length;if(GUI.Button(next,GUIContent.none,GUIStyle.none))mode=(mode+1)%ModeNames.Length;if(GUI.Button(new Rect(modeCard.x+arrowW,modeCard.y,modeCard.width-arrowW*2,modeCard.height),GUIContent.none,GUIStyle.none))modeSelectionOpen=!modeSelectionOpen;
+        // Round 7: featured-skin showcase (rarity + StatTrak kills).
+        Rect showcase=new Rect(14*z,top+8*z,Mathf.Min(240*z,width*.34f),52*z);NexusVisualTheme.DrawAngularPanel(showcase,new Color(.02f,.05f,.07f,.90f),new Color(.85f,.65f,.15f,.85f),8*z);GUI.Label(new Rect(showcase.x+8*z,showcase.y+3*z,showcase.width-16*z,18*z),"VITRINE - SKIN EM DESTAQUE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Muted,TextAnchor.MiddleLeft,false));GUI.Label(new Rect(showcase.x+8*z,showcase.y+20*z,showcase.width-16*z,26*z),NexusWeaponSystem.CurrentSkinName+" ["+NexusWeaponSystem.CurrentSkinRarity+"]  KILLS "+NexusWeaponSystem.CurrentSkinKills,NexusVisualTheme.Label(Mathf.RoundToInt(14*z),NexusVisualTheme.Yellow,TextAnchor.MiddleLeft));
         Rect play=new Rect(rightX,modeCard.yMax+gap,rightWidth,playH);NexusVisualTheme.DrawAngularPanel(play,new Color(.96f,.31f,.045f,1f),new Color(1f,.64f,.25f,1f),11*z);float playPulse=0.96f+Mathf.Sin(Time.unscaledTime*2.1f)*0.04f;GUI.color=new Color(1f,playPulse,playPulse,1f);GUI.DrawTexture(play,NexusVisualTheme.OrangeGradient);GUI.color=Color.white;float shineWidth=play.width*0.18f;float shineX=Mathf.PingPong(Time.unscaledTime*play.width*0.42f,Mathf.Max(1f,play.width-shineWidth));GUI.color=new Color(1f,1f,1f,0.12f+Mathf.Sin(Time.unscaledTime*1.7f)*0.025f);GUI.DrawTexture(new Rect(play.x+shineX,play.y+3f*z,shineWidth,play.height-6f*z),Texture2D.whiteTexture);GUI.color=Color.white;
         GUI.Label(new Rect(play.x+4*z,play.y+2*z,play.width-8*z,32*z),"JOGAR",NexusVisualTheme.Label(Mathf.RoundToInt(24*z),Color.white,TextAnchor.MiddleCenter));GUI.Label(new Rect(play.x+4*z,play.y+33*z,play.width-8*z,20*z),"BUSCAR PARTIDA",NexusVisualTheme.Label(Mathf.RoundToInt(12*z),new Color(1f,.94f,.88f,1f),TextAnchor.MiddleCenter));
         if(GUI.Button(play,GUIContent.none,GUIStyle.none)){if(Application.isMobilePlatform)Handheld.Vibrate();StartMatch();}if(modeSelectionOpen)DrawModeSelection(modeCard,width,bottom);
@@ -440,12 +443,12 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     {
         float z = Mathf.Clamp(Screen.dpi > 0f ? Screen.dpi / 160f : (Application.isMobilePlatform ? 2.5f : 1f), 1f, 3f);
         float panelWidth = Mathf.Min(300f * z, width - 24f * z);
-        float panelHeight = 156f * z;
+        float panelHeight = 205f * z;
         Rect panel = new Rect(Mathf.Clamp(anchor.x - 4f * z, 8f * z, width - panelWidth - 8f * z),
             Mathf.Max(8f * z, anchor.y - panelHeight - 6f * z), panelWidth, panelHeight);
         NexusVisualTheme.DrawAngularPanel(panel, new Color(0.008f, 0.022f, 0.035f, 0.99f),
             NexusVisualTheme.Cyan, 12f);
-        string[] options = { "TEAM DEATHMATCH  /  DM", "DEFUSE  /  SITES A E B", "COUNTER SQUAD  /  TATICO" };
+        string[] options = { "TEAM DEATHMATCH  /  DM", "DEFUSE  /  SITES A E B", "COUNTER SQUAD  /  TATICO", "TREINO  /  ESTANDE DE TIRO" };
         for (int i = 0; i < options.Length; i++)
         {
             Rect option = new Rect(panel.x + 8f * z, panel.y + 6f * z + i * 49f * z, panel.width - 16f * z, 44f * z);
@@ -557,7 +560,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float x = 16f;
         float cardW = Mathf.Min(w - 32f, 560f);
 
-        DrawBigCard(new Rect(x, top + 6f, cardW, cardH), "AK", "RIFLE  /  SKIN: " + NexusWeaponSystem.CurrentSkinName,
+        DrawBigCard(new Rect(x, top + 6f, cardW, cardH), "AK", "RIFLE  /  SKIN: " + NexusWeaponSystem.CurrentSkinName + " [" +
+            NexusWeaponSystem.CurrentSkinRarity + "] KILLS " +
+            NexusWeaponSystem.CurrentSkinKills,
             "34 dano  /  30 tiros  /  medio alcance", "TROCAR SKIN",
             () => NexusWeaponSystem.CycleSkin());
         DrawBigCard(new Rect(x, top + 6f + (cardH + gap), cardW, cardH), "PS",
@@ -871,6 +876,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 objective.ActivateIfSelected();
         }
         if (owner != null)
-            owner.LaunchMode(mode == 0 ? 0 : 1);
+            // Round 7: training reuses the deathmatch spawner/respawn.
+            owner.LaunchMode(mode == 0 || mode == 3 ? 0 : 1);
     }
 }

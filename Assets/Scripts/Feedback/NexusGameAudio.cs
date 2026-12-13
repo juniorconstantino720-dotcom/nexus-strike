@@ -68,6 +68,13 @@ public static class NexusGameAudio
         Play2D(hitmarkerClip, 0.7f, 1.35f);
     }
 
+    /// <summary>Round 7: multi-kill sting, pitch climbs with the streak.</summary>
+    public static void PlayMultiKill(int streak)
+    {
+        EnsureReady();
+        Play2D(hitmarkerClip, 0.8f, 1.2f + Mathf.Clamp(streak, 2, 6) * 0.12f);
+    }
+
     public static void PlayReloadStart(Vector3 position)
     {
         EnsureReady();

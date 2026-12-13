@@ -304,6 +304,9 @@ public class FPSPlayerController : MonoBehaviour
 
         float speed = sliding ? slideSpeed : crouching ? crouchSpeed :
             (silentWalking ? silentWalkSpeed : (sprinting ? sprintSpeed : walkSpeed));
+        // Round 7: knife out = faster movement (tactical FPS rule).
+        if (!sliding && weaponSystemCache != null && weaponSystemCache.IsMelee)
+            speed *= 1.12f;
         Vector3 desiredVelocity = sliding
             ? slideDirection * speed
             : (transform.right * moveInput.x + transform.forward * moveInput.y) * speed;

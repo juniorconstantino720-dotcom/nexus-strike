@@ -15,6 +15,7 @@ public class NexusPlayerHealth : MonoBehaviour
 
     private int currentHealth;
     private int currentArmor;
+    private int bonusArmor;
     private CharacterController controller;
     private FPSPlayerController playerController;
     private NexusPlayerNoiseEmitter noiseEmitter;
@@ -27,7 +28,8 @@ public class NexusPlayerHealth : MonoBehaviour
     public int CurrentHealth => currentHealth;
     public int MaxHealth => maxHealth;
     public int CurrentArmor => currentArmor;
-    public int MaxArmor => maxArmor;
+    public int MaxArmor => maxArmor + bonusArmor;
+    public bool HasBonusArmor => bonusArmor > 0;
     public bool IsDead => isDead;
     public bool IsSpawnProtected => Time.time < protectionUntil;
     public float RespawnRemaining => isDead ? Mathf.Max(0f, respawnAt - Time.time) : 0f;
@@ -74,9 +76,19 @@ public class NexusPlayerHealth : MonoBehaviour
 
     public bool AddArmor(int amount)
     {
-        if (amount <= 0 || currentArmor >= maxArmor) return false;
-        currentArmor = Mathf.Min(maxArmor, currentArmor + amount);
-        ArmorChanged?.Invoke(currentArmor, maxArmor);
+        if (amount <= 0 || currentArmor >= MaxArmor) return false;
+        currentArmor = Mathf.Min(MaxArmor, currentArmor + amount);
+        ArmorChanged?.Invoke(currentArmor, MaxArmor);
+        return true;
+    }
+
+    /// <summary>Round 7: second armor tier, 100 base + 50 bonus (150 cap).</summary>
+    public bool AddBonusArmor()
+    {
+        if (bonusArmor > 0) return false;
+        bonusArmor = 50;
+        currentArmor = Mathf.Min(MaxArmor, currentArmor + 50);
+        ArmorChanged?.Invoke(currentArmor, MaxArmor);
         return true;
     }
 

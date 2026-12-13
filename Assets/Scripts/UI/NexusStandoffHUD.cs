@@ -89,6 +89,15 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 (playerKillStreak == 3 ? "TRIPLE KILL" :
                 (playerKillStreak == 2 ? "DOUBLE KILL" : "FIRST KILL")));
             ShowBanner(callout, 1.65f);
+            // Round 7: multi-kill sting, StatTrak counter, 5-kill finisher.
+            NexusWeaponSystem.RegisterSkinKill();
+            if (playerKillStreak >= 2)
+                NexusGameAudio.PlayMultiKill(playerKillStreak);
+            if (playerKillStreak == 5)
+            {
+                NexusRound7.Finisher();
+                ShowBanner("FINISHER! PENTA KILL", 2f);
+            }
         }
     }
 
@@ -729,12 +738,43 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 NexusBotAI bot = cachedBots[i];
                 if (bot == null)
                     continue;
+                // Round 7: minimap shows allies (green), not enemies;
+                // training shows targets in red so the range is readable.
+                bool ally = NexusTeamMember.ResolveTeam(bot.gameObject) == 0;
+                if (!ally && !NexusRound7.IsTraining)
+                    continue;
+                if (!bot.gameObject.activeInHierarchy)
+                    continue;
                 Vector3 local = inverse * (bot.transform.position - origin);
                 if (new Vector2(local.x, local.z).sqrMagnitude > radius * radius)
                     continue;
-                Vector2 point = center + new Vector2(local.x, local.z) / radius * half * 0.88f;
-                GUI.color = new Color(1f, 0.30f, 0.24f, 0.95f);
+                Vector2 point = center + new Vector2(local.x, -local.z) / radius * half * 0.88f;
+                GUI.color = ally
+                    ? new Color(0.35f, 1f, 0.45f, 0.95f)
+                    : new Color(1f, 0.30f, 0.24f, 0.95f);
                 GUI.DrawTexture(new Rect(point.x - 3f, point.y - 3f, 6f, 6f), Texture2D.whiteTexture);
+            }
+        }
+
+        // Round 7: Defuse sites A/B and planted bomb marker (pulsing).
+        NexusDefuseObjective defuse = FindObjectOfType<NexusDefuseObjective>();
+        if (defuse != null && defuse.HasSites)
+        {
+            Quaternion inv = Quaternion.Inverse(player.rotation);
+            DrawMinimapMarker(center, half, radius, inv, player.position,
+                defuse.SiteAPosition, new Color(0.45f, 0.85f, 1f, 0.9f), "A");
+            DrawMinimapMarker(center, half, radius, inv, player.position,
+                defuse.SiteBPosition, new Color(0.45f, 0.85f, 1f, 0.9f), "B");
+            if (defuse.IsPlanted)
+            {
+                float pulse = 7f + Mathf.Sin(Time.unscaledTime * 6f) * 2.5f;
+                Vector3 local = inv * (defuse.PlantedPosition - player.position);
+                Vector2 clamped = Vector2.ClampMagnitude(
+                    new Vector2(local.x, -local.z), radius);
+                Vector2 point = center + clamped / radius * half * 0.88f;
+                GUI.color = new Color(1f, 0.55f, 0.10f, 1f);
+                GUI.DrawTexture(new Rect(point.x - pulse * 0.5f,
+                    point.y - pulse * 0.5f, pulse, pulse), Texture2D.whiteTexture);
             }
         }
 
@@ -742,6 +782,16 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         GUI.DrawTexture(new Rect(center.x - 4f, center.y - 4f, 8f, 8f), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(center.x - 1f, center.y - 12f, 2f, 9f), Texture2D.whiteTexture);
         GUI.color = old;
+    }
+
+    private void DrawMinimapMarker(Vector2 center, Vector2 half, float radius,
+        Quaternion inverse, Vector3 origin, Vector3 world, Color color, string labelText)
+    {
+        Vector3 local = inverse * (world - origin);
+        Vector2 clamped = Vector2.ClampMagnitude(new Vector2(local.x, -local.z), radius);
+        Vector2 point = center + clamped / radius * half * 0.88f;
+        GUI.color = color;
+        GUI.Label(new Rect(point.x - 8f, point.y - 8f, 16f, 16f), labelText, small);
     }
 
     private void DrawKillfeed()
@@ -841,7 +891,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             buyNotice = Purchase(economy != null && economy.PurchaseWeapon(5), "SHOTGUN");
 
         y += buttonH + gap;
-        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "COLETE  $650", buyButtonStyle))
+        if (GUI.Button(new Rect(x1, y, buttonW, buttonH), "COLETE 100+50", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseArmor(), "COLETE");
         if (GUI.Button(new Rect(x2, y, buttonW, buttonH), "MUNICAO  $250", buyButtonStyle))
             buyNotice = Purchase(economy != null && economy.PurchaseAmmo(), "MUNICAO");

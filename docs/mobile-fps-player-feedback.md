@@ -314,3 +314,49 @@ auto-fit por bounds, chão em y=0 e BoxCollider:
 - [ ] Pistola com modelo real, tamanho/orientação certos na mão
 - [ ] FPS/temperatura sem piora visível (texturas novas no build)
 - [ ] Regressão: login, HUD, modos, troca de arma, respawn
+
+## Rodada 7 — aprendizados da playlist FPS-com-IA (2026-12-12)
+
+Fonte pedida pelo Gilson: playlist do YouTube "Criando um Jogo FPS do
+ZERO com IA (Sem Saber Programar)" (Mira Bamba),
+https://youtube.com/playlist?list=PLI31Xk0gYvBM — técnicas adaptadas
+ao mobile (procedural, sem copiar assets/IP), iOS + Android:
+
+- **Minimapa**: já existia, mas mostrava todos os bots em vermelho.
+  Agora mostra aliados (verde), sites A/B e bomba plantada pulsando
+  (Defuse); inimigos ocultos (no treino, alvos em vermelho). Eixo de
+  frente corrigido. Bomba "caída" não existe no Defuse atual (plant
+  é por permanência no site), então o marcador é o da plantada.
+- **Kill feed + multi-kill**: já existiam (double→penta); rodada 7
+  adiciona som de multi-kill com pitch subindo por streak.
+- **Dano flutuante**: número + região (CABECA/TORSO/PERNA) projetado
+  do ponto de impacto, some em ~0,85s, teto de 24 popups.
+- **Granadas do jogador**: frag/smoke/flash já existiam; agora têm
+  prévia de trajetória (linha pontilhada ao mirar ADS ou segurar G,
+  mesma física do arremesso) e a flash cega também o próprio jogador
+  que olhar pra ela, com overlay branco + ícone de olho procedural.
+- **Estande de treino**: modo TREINO no lobby (4º modo), reusa o
+  spawner/respawn do deathmatch; painel com toggles BOTS ATIRAM /
+  BOTS MOVEM, respawn de alvos (~2s + botão), munição e granadas
+  infinitas.
+- **Refinos**: wallbang (1 parede fina até ~2,2m, 45% do dano,
+  marcador [WB]); quick-switch pra arma anterior (Q / botão TROCA /
+  gamepad Y); faca na mão = +12% de velocidade; colete em 2 tiers
+  (100 por $650, +50 bônus por $400, teto 150); bot desacelera 45%
+  por 0,6s ao ser atingido.
+- **Cosmético local**: raridade por skin (COMUM/RARA/EPICA/LENDARIA),
+  contador de kills por skin (StatTrak local, PlayerPrefs), finisher
+  simples aos 5 kills seguidos (banner + moldura dourada + som) e
+  vitrine da skin em destaque no lobby (nome, raridade, kills).
+
+### Checklist iPhone/Android — rodada 7
+- [ ] Minimapa: aliados verdes, sem inimigos; Defuse mostra A/B e
+      bomba plantada pulsando; frente do mapa = frente do jogador
+- [ ] Dano flutuante com região ao acertar; headshot em vermelho
+- [ ] Multi-kill com som subindo; 5 seguidos = FINISHER
+- [ ] Granadas: trajetória ao mirar; flash própria cega com olho
+- [ ] TREINO no lobby: toggles, respawn, munição infinita
+- [ ] Wallbang atrás de caixa fina ([WB]); parede grossa bloqueia
+- [ ] Quick-switch (botão TROCA), faca mais rápida, colete 150
+- [ ] Vitrine no lobby; raridade/kills ao trocar skin
+- [ ] Regressão: login, HUD, modos, FPS/temperatura

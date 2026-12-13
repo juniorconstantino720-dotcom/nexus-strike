@@ -86,9 +86,21 @@ public sealed class NexusMatchEconomy : MonoBehaviour
     public bool PurchaseArmor()
     {
         NexusPlayerHealth health = FindAnyObjectByType<NexusPlayerHealth>();
-        if (health == null || health.CurrentArmor >= health.MaxArmor || !TrySpend(armorCost))
+        if (health == null) return false;
+        // Round 7: tier 1 fills to 100 ($650), tier 2 adds +50 bonus ($400).
+        if (health.CurrentArmor < 100)
+        {
+            if (!TrySpend(armorCost)) return false;
+            health.AddArmor(100);
+            return true;
+        }
+        if (!health.HasBonusArmor)
+        {
+            if (!TrySpend(400)) return false;
+            return health.AddBonusArmor();
+        }
+        if (health.CurrentArmor >= health.MaxArmor || !TrySpend(armorCost))
             return false;
-
         health.AddArmor(health.MaxArmor);
         return true;
     }

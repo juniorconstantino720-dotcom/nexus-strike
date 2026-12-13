@@ -52,6 +52,12 @@ public static class NexusStandoffBootstrap
         if (weapon != null && weapon.GetComponent<NexusWeaponSystem>() == null)
             weapon.gameObject.AddComponent<NexusWeaponSystem>();
 
+        if (Object.FindObjectOfType<NexusRound7Overlay>() == null)
+        {
+            GameObject round7Object = new GameObject("NexusRound7Overlay");
+            round7Object.AddComponent<NexusRound7Overlay>();
+        }
+
         if (Object.FindObjectOfType<NexusDefuseObjective>() == null)
         {
             GameObject defuseObject = new GameObject("NexusDefuseObjective");

@@ -29,6 +29,10 @@ public class NexusBotAI : MonoBehaviour
     private float nextShot;
     private float flashUntil;
     public bool IsFlashed => Time.time < flashUntil;
+    // Round 7 training range toggles (set by NexusRound7Overlay).
+    public static bool HoldFire;
+    public static bool FreezeMovement;
+    private float slowUntil;
     private float verticalVelocity;
     private float retargetAt;
     private float targetAcquiredAt;
@@ -134,6 +138,8 @@ private float wanderUntil;
 
     private void OnDamaged(int amount)
     {
+        // Round 7: hit reaction - bot slows briefly when tagged.
+        slowUntil = Time.time + 0.6f;
         if (target == null) return;
         // Return fire faster when hit.
         nextShot = Mathf.Min(nextShot, Time.time + ReactionDelay() * 0.5f);
@@ -174,18 +180,19 @@ private float wanderUntil;
 
     private float SpeedMultiplier()
     {
+        float hitSlow = Time.time < slowUntil ? 0.55f : 1f;
         switch (difficulty)
         {
-            case BotDifficulty.Recruit: return 0.85f;
-            case BotDifficulty.Elite: return 1.25f;
-            default: return 1f;
+            case BotDifficulty.Recruit: return 0.85f * hitSlow;
+            case BotDifficulty.Elite: return 1.25f * hitSlow;
+            default: return hitSlow;
         }
     }
 
 private void Update()
     {
         EnsureComponents();
-        if (Time.time < flashUntil)
+        if (Time.time < flashUntil || FreezeMovement)
         {
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
             verticalVelocity += gravity * Time.deltaTime;
@@ -446,6 +453,7 @@ private bool HasSightTo(FPSDamageable candidate)
 
     private void TryShoot()
     {
+        if (HoldFire) return;
         if (target == null || Time.time < nextShot ||
             Time.time < targetAcquiredAt + ReactionDelay())
             return;

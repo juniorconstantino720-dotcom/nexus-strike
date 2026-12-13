@@ -70,7 +70,11 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         new Color(0.42f, 0.18f, 0.62f)
     };
 
+    // Round 7: skin rarities (local cosmetics only).
+    private static readonly string[] SkinRarities =
+        { "COMUM", "RARA", "LENDARIA", "EPICA", "RARA", "EPICA", "COMUM", "EPICA", "LENDARIA" };
     private static int skinIndex;
+    private int previousIndex = 1;
     private static bool rifleUpgraded;
     private int index;
     private float nextSwitch;
@@ -86,6 +90,16 @@ public sealed class NexusWeaponSystem : MonoBehaviour
     public static string CurrentCharmName => CharmNames[charmIndex];
     public int CurrentIndex => index;
     public static string CurrentSkinName => SkinNames[skinIndex];
+    public static string CurrentSkinRarity => SkinRarities[skinIndex];
+    public static int CurrentSkinKills =>
+        PlayerPrefs.GetInt("NEXUS_STATTRAK_" + skinIndex, 0);
+
+    /// <summary>Round 7: StatTrak-style local kill counter per skin.</summary>
+    public static void RegisterSkinKill()
+    {
+        PlayerPrefs.SetInt("NEXUS_STATTRAK_" + skinIndex, CurrentSkinKills + 1);
+        PlayerPrefs.Save();
+    }
 
     private void Awake()
     {
@@ -278,6 +292,10 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         }
         if (kb != null && kb.vKey.wasPressedThisFrame)
             CycleSkin();
+        if (kb != null && kb.qKey.wasPressedThisFrame)
+            QuickSwitch();
+        if (pad != null && pad.buttonNorth.wasPressedThisFrame)
+            QuickSwitch();
         if (kb != null && kb.iKey.wasPressedThisFrame)
             StartInspect();
         UpdateInspect();
@@ -286,6 +304,15 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
         if (wanted >= 0 && wanted < profiles.Length && wanted != index && Time.time >= nextSwitch)
             Apply(wanted);
+    }
+
+    /// <summary>Round 7: quick-switch back to the previous weapon (Q).</summary>
+    public void QuickSwitch()
+    {
+        if (profiles != null && previousIndex != index &&
+            previousIndex >= 0 && previousIndex < profiles.Length &&
+            Time.time >= nextSwitch)
+            Apply(previousIndex);
     }
 
     public void NextWeapon()
@@ -321,6 +348,7 @@ public sealed class NexusWeaponSystem : MonoBehaviour
             reserveBySlot[index] = weapon.reserveAmmo;
         }
 
+        if (i != index) previousIndex = index;
         index = Mathf.Clamp(i, 0, profiles.Length - 1);
 
         if (akmVisual != null) akmVisual.SetActive(index == 0);
@@ -450,7 +478,8 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         NexusWeaponSystem[] systems = FindObjectsOfType<NexusWeaponSystem>();
         for (int i = 0; i < systems.Length; i++)
             systems[i].ApplySkin();
-        NexusStandoffHUD.ShowBanner("SKIN: " + SkinNames[skinIndex], 1.2f);
+        NexusStandoffHUD.ShowBanner("SKIN: " + SkinNames[skinIndex] + " [" +
+            SkinRarities[skinIndex] + "] KILLS " + CurrentSkinKills, 1.2f);
     }
 
 

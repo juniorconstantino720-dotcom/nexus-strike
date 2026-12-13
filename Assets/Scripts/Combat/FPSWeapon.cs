@@ -261,6 +261,10 @@ private void ResolvePlayerController()
                         int appliedDamage = Mathf.Max(1,
                             Mathf.RoundToInt(damage * regionFactor * falloff));
                         target.TakeDamage(appliedDamage);
+                        // Round 7: floating damage number + body region.
+                        NexusRound7.DamageNumber(hit.point, appliedDamage,
+                            headshot ? "CABECA" : (regionFactor < 1f ? "PERNA" : "TORSO"),
+                            headshot);
 
                         if (target.health < healthBefore)
                         {
@@ -301,6 +305,16 @@ private void ResolvePlayerController()
                         }
                     }
                 }
+                else
+                {
+                    // Round 7 wallbang: one thin wall, 45% damage through it.
+                    Vector3 wbEnd;
+                    if (TryWallbang(origin, direction, hit, out wbEnd))
+                    {
+                        fleshHit = true;
+                        endPoint = wbEnd;
+                    }
+                }
                 CreateImpact(hit, fleshHit);
             }
 
@@ -326,6 +340,72 @@ private void ResolvePlayerController()
         }
 
         weaponKick = 0.065f;
+    }
+
+    /// <summary>
+    /// Round 7: bullet penetrates a single thin obstacle (cover/crate/wall
+    /// edge up to ~2m of material) and hits the first enemy behind it with
+    /// 45% damage. Thick geometry still blocks fully.
+    /// </summary>
+    private bool TryWallbang(Vector3 origin, Vector3 direction,
+        RaycastHit wallHit, out Vector3 endPoint)
+    {
+        endPoint = wallHit.point;
+        RaycastHit[] hits = Physics.RaycastAll(origin, direction, range,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        int ownerTeam = NexusTeamMember.ResolveTeam(transform.root.gameObject);
+        int blockers = 0;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            FPSDamageable target = hits[i].collider.GetComponentInParent<FPSDamageable>();
+            if (target == null)
+            {
+                blockers++;
+                if (blockers > 1) return false;
+                continue;
+            }
+            if (target.health <= 0) continue;
+            int targetTeam = NexusTeamMember.ResolveTeam(target.gameObject);
+            if (blockers == 0 || (ownerTeam >= 0 && targetTeam == ownerTeam))
+                return false;
+            if (hits[i].distance - wallHit.distance > 2.2f)
+                return false;
+            bool headshot = hits[i].point.y >= target.transform.position.y + 1.42f;
+            float regionFactor = headshot ? 2f :
+                (hits[i].point.y < target.transform.position.y + 0.75f ? 0.75f : 1f);
+            int applied = Mathf.Max(1,
+                Mathf.RoundToInt(damage * regionFactor * 0.45f));
+            int healthBefore = target.health;
+            target.TakeDamage(applied);
+            if (target.health >= healthBefore) return false;
+            endPoint = hits[i].point;
+            NexusRound7.DamageNumber(hits[i].point, applied,
+                headshot ? "CABECA" : (regionFactor < 1f ? "PERNA" : "TORSO"),
+                headshot, true);
+            HitConfirmed?.Invoke();
+            NexusStandoffHUD.AddKillMarker(headshot);
+            if (target.health > 0)
+                NexusGameAudio.PlayHitmarker(headshot);
+            if (healthBefore > 0 && target.health <= 0)
+            {
+                NexusGameAudio.PlayKill();
+                NexusAccountProgression.RegisterKill(headshot);
+                NexusDeathmatchManager manager = NexusDeathmatchManager.Instance;
+                if (cachedSquad == null)
+                    cachedSquad = FindObjectOfType<NexusSquadMatchController>();
+                if (manager != null && manager.IsRunning)
+                    NexusDeathmatchManager.ReportPlayerKill(displayName, headshot);
+                else if (cachedSquad != null && cachedSquad.IsActive)
+                {
+                    NexusMatchEconomy.Instance?.RewardKill();
+                    NexusAccountProgression.AddXP(50);
+                    NexusStandoffHUD.AddKill("VOCE", "INIMIGO", displayName, headshot);
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     private void CreateVisualEffects()

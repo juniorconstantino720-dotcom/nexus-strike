@@ -15,6 +15,8 @@ public sealed class NexusGrenadeSystem : MonoBehaviour
     [SerializeField] private float throwForce = 7.5f;
 
     private NexusGrenadeType selectedType = NexusGrenadeType.Frag;
+    private LineRenderer trajectory;
+    private float trajectoryAt;
 
     public NexusGrenadeType SelectedType => selectedType;
     public int SelectedCount => GetCount(selectedType);
@@ -54,6 +56,57 @@ public sealed class NexusGrenadeSystem : MonoBehaviour
             CycleType();
         if (NexusMobileControls.ThrowGrenadePressed(screen))
             ThrowSelected();
+        UpdateTrajectoryPreview();
+    }
+
+    /// <summary>
+    /// Round 7: dotted trajectory preview while a grenade is selected and
+    /// the player is aiming (ADS) or holding G; simulated with the same
+    /// throw velocity/gravity as the real grenade. Updated at 12 Hz.
+    /// </summary>
+    private void UpdateTrajectoryPreview()
+    {
+        bool aiming = false;
+        FPSPlayerController pc = GetComponent<FPSPlayerController>();
+        if (pc != null) aiming = pc.IsAiming;
+        Keyboard kb = Keyboard.current;
+        bool holding = kb != null && kb.gKey.isPressed;
+        bool show = aimCamera != null && SelectedCount > 0 && (aiming || holding);
+        if (!show)
+        {
+            if (trajectory != null) trajectory.enabled = false;
+            return;
+        }
+        if (Time.unscaledTime < trajectoryAt) return;
+        trajectoryAt = Time.unscaledTime + 0.08f;
+        if (trajectory == null)
+        {
+            GameObject obj = new GameObject("NEXUS_Grenade_Trajectory");
+            trajectory = obj.AddComponent<LineRenderer>();
+            trajectory.useWorldSpace = true;
+            trajectory.startWidth = 0.035f;
+            trajectory.endWidth = 0.035f;
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader != null)
+            {
+                Material material = new Material(shader);
+                material.color = new Color(1f, 0.85f, 0.30f, 0.85f);
+                trajectory.material = material;
+            }
+        }
+        const int points = 26;
+        trajectory.positionCount = points;
+        Vector3 pos = aimCamera.transform.position + aimCamera.transform.forward * 0.55f;
+        Vector3 vel = aimCamera.transform.forward * throwForce + Vector3.up * 2.2f;
+        float dt = 0.09f;
+        for (int i = 0; i < points; i++)
+        {
+            trajectory.SetPosition(i, pos);
+            vel += Physics.gravity * dt;
+            pos += vel * dt;
+        }
+        trajectory.enabled = true;
     }
 
     public int GetCount(NexusGrenadeType type)
@@ -294,6 +347,28 @@ public sealed class NexusThrownGrenade : MonoBehaviour
 
             float duration = Mathf.Lerp(3.5f, 1.2f, Mathf.Clamp01(distance / radius));
             bot.ApplyFlash(duration);
+        }
+
+        // Round 7: flash also blinds the local player who looks at it,
+        // including their own grenade (no friendly exemption).
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            Vector3 toFlash = position - cam.transform.position;
+            float dist = toFlash.magnitude;
+            if (dist <= radius && dist > 0.01f)
+            {
+                float facing = Vector3.Dot(cam.transform.forward, toFlash / dist);
+                bool blocked = Physics.Raycast(cam.transform.position,
+                    toFlash / dist, dist, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+                if (!blocked && facing > 0.15f)
+                {
+                    float duration = Mathf.Lerp(3.2f, 0.7f,
+                        Mathf.Clamp01(dist / radius)) * Mathf.Clamp01(facing + 0.25f);
+                    NexusRound7.FlashPlayer(duration);
+                }
+            }
         }
 
         CreateBurst(position, 3.5f, new Color(0.92f, 0.98f, 1f, 0.9f), 0.18f);

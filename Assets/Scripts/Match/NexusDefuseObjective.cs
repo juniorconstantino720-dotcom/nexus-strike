@@ -45,6 +45,11 @@ public sealed class NexusDefuseObjective : MonoBehaviour
     public int EnemyRounds => enemyRounds;
     // Sides swap every half; the player attacks first.
     public bool PlayerAttacking => ((roundNumber - 1) / RoundsPerHalf) % 2 == 0;
+    // Round 7 minimap markers.
+    public bool HasSites => hasSites;
+    public Vector3 SiteAPosition => siteA;
+    public Vector3 SiteBPosition => siteB;
+    public Vector3 PlantedPosition => plantedAt;
 
     private void Start()
     {
