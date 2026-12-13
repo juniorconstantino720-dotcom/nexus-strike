@@ -49,7 +49,7 @@ public static class NexusMobilePerformance
         QualitySettings.shadowDistance = QualityPreset == 0 ? 28f :
             QualityPreset == 2 ? 55f : 38f;
         QualitySettings.shadowResolution = QualityPreset == 2
-            ? ShadowResolution.High : ShadowResolution.Medium;
+            ? UnityEngine.ShadowResolution.High : UnityEngine.ShadowResolution.Medium;
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
         for (int i = 0; i < cameras.Length; i++)
             if (cameras[i] != null)
