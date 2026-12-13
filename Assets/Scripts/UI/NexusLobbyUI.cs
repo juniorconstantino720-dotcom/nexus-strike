@@ -774,6 +774,9 @@ public sealed class NexusLobbyUI : MonoBehaviour
         GUI.Label(new Rect(body.x, y, body.width, 62f),
             "Controles: movimento no lado esquerdo; olhar no lado direito; disparo, mira, pulo, agachar, recarregar e trocar arma pelos botoes na tela.", muted);
 
+        NexusUpdater.DrawSettingsRow(
+            new Rect(body.x, body.yMax - 166f, body.width, 44f), button);
+
         Rect hudButton = new Rect(body.x, body.yMax - 112f, body.width, 44f);
         if (GUI.Button(hudButton, "PERSONALIZAR HUD", button))
             morePage = MorePage.Hud;

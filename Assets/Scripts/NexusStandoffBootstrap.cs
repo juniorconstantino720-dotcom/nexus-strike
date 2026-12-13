@@ -70,6 +70,12 @@ public static class NexusStandoffBootstrap
             round12Object.AddComponent<NexusRound12>();
         }
 
+        if (Object.FindAnyObjectByType<NexusUpdater>() == null)
+        {
+            GameObject updaterObject = new GameObject("NexusUpdater");
+            updaterObject.AddComponent<NexusUpdater>();
+        }
+
         if (Object.FindObjectOfType<NexusRound7Overlay>() == null)
         {
             GameObject round7Object = new GameObject("NexusRound7Overlay");

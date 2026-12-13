@@ -548,3 +548,33 @@ Gilson: "nosso jogo esta muito cru". Camada aditiva `NexusRound12`
 - [ ] Muzzle flash, fumaca e capsula ao atirar; sem artefato no centro
 - [ ] Arco de dano direcional ao tomar tiro; fade ao entrar no lobby
 - [ ] FPS perto de 60; regressao login/modos/treino/granadas/minimapa
+
+## Rodada 13 - atualizador dentro do app (2026-12-13)
+
+Pedido do Gilson (audio): verificar/baixar atualizacao dentro do jogo,
+sem depender de link manual, Android e iOS.
+
+- **Botao ATUALIZAR no lobby** (canto inferior esquerdo) + **secao
+  ATUALIZAR nas Configuracoes** (lobby mobile e desktop): consulta a API
+  publica de releases do GitHub, compara com a build instalada e mostra
+  "Nova versao disponivel: build N" com botao INSTALAR. Verificacao
+  automatica silenciosa ao abrir; manual a qualquer momento.
+- **Build instalada**: o CI carimba o numero da run na versao do player
+  (`0.1.<run>`, `NexusBuildScript.StampCiVersion`; iOS buildNumber e
+  Android versionCode idem). Builds antigas sem carimbo: o botao mostra
+  a mais nova e nao repete o aviso automatico apos tocar INSTALAR
+  (PlayerPrefs), mas a verificacao manual sempre funciona.
+- **Android**: INSTALAR abre o link direto do APK; baixa e confirma a
+  instalacao no instalador do sistema (1 toque).
+- **iOS**: sem SideStore nao instala (sandbox/assinatura Apple) - o
+  botao abre `sidestore://install?url=<IPA>` (fallback AltStore e
+  "Baixar IPA"), com essa explicacao curta na propria UI.
+- Sem mudanca de assinatura/login/Firebase/bundle ID.
+
+### Checklist iPhone/Android - rodada 13
+- [ ] Lobby: botao ATUALIZAR visivel, sem cobrir JOGAR/menus
+- [ ] Configuracoes: secao ATUALIZAR com build instalada + VERIFICAR
+- [ ] Com build nova publicada: aviso + INSTALAR abre SideStore (iOS)
+      com o IPA certo / baixa o APK (Android) e confirma no sistema
+- [ ] Ja atualizado: "Voce ja esta na build mais nova"
+- [ ] Sem internet: mensagem de erro, jogo segue normal

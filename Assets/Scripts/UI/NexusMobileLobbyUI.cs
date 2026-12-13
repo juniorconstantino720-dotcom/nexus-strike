@@ -1019,7 +1019,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         y += 42f;
 
         float available = contentHeight - (y - contentTop) - 8f;
-        float unit = Mathf.Clamp(available / 7.6f, 36f, 72f); // Round 9: fill screen without overflow (7.47 units of rows)
+        float unit = Mathf.Clamp(available / 8.6f, 32f, 72f); // Round 13: +1 row (ATUALIZAR section)
         bool twoColumns = contentW >= 620f;
         float colW = twoColumns ? (contentW - 42f) * 0.5f : contentW - 28f;
         float leftX = x + 14f;
@@ -1114,6 +1114,14 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             editingHud = true;
             GUI.FocusControl(null);
         }
+        bottomY += unit;
+
+        // Round 13: ATUALIZAR section inside Settings (iOS + Android).
+        NexusVisualTheme.DrawAngularPanel(
+            new Rect(x + 14f, bottomY, contentW - 28f, unit * 0.92f),
+            new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
+        NexusUpdater.DrawSettingsRow(
+            new Rect(x + 24f, bottomY + 4f, contentW - 48f, unit * 0.92f - 8f), nav);
     }
 
     private float DrawSettingsSlider(float x, float y, float w, float unit,

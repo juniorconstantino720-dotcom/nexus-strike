@@ -14,9 +14,25 @@ public static class NexusBuildScript
     private const string Scene = "Assets/Scenes/SampleScene.unity";
     private const string Output = "build/iOS";
 
+    // Round 13: stamp the CI run number into the player version
+    // (0.1.<run>) so the in-app updater can compare the installed build
+    // with the latest GitHub release. Bundle ID/signing untouched.
+    private static void StampCiVersion()
+    {
+        string runNumber = Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER");
+        int run;
+        if (int.TryParse(runNumber, out run) && run > 0)
+        {
+            PlayerSettings.bundleVersion = "0.1." + run;
+            PlayerSettings.iOS.buildNumber = run.ToString();
+            PlayerSettings.Android.bundleVersionCode = run;
+        }
+    }
+
     public static void BuildIos()
     {
         NexusBundleIdentifier.EnforceIdentifiers();
+        StampCiVersion();
 
         if (!File.Exists(Scene))
             throw new Exception("NEXUS STRIKE: scene not found: " + Scene);
@@ -101,6 +117,7 @@ public static class NexusBuildScript
     public static void BuildAndroid()
     {
         NexusBundleIdentifier.EnforceIdentifiers();
+        StampCiVersion();
 
         if (!File.Exists(Scene))
             throw new Exception("NEXUS STRIKE: scene not found: " + Scene);
@@ -114,11 +131,6 @@ public static class NexusBuildScript
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         // Sem keystore de release: debug signing do Unity (instalável p/ teste).
         PlayerSettings.Android.useCustomKeystore = false;
-
-        // versionCode único por build do CI, se disponível.
-        string runNumber = Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER");
-        if (int.TryParse(runNumber, out int versionCode) && versionCode > 0)
-            PlayerSettings.Android.bundleVersionCode = versionCode;
 
         const string apkOutput = "build/Android/NEXUS-STRIKE.apk";
         Directory.CreateDirectory("build/Android");
