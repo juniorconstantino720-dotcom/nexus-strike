@@ -55,6 +55,15 @@
       "versions": [
         {
           "version": "0.7.0",
+          "buildVersion": "0713",
+          "date": "2026-12-14T05:48:25Z",
+          "localizedDescription": "Atualizacao do Junior IPAS",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
+          "size": 17678158,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.7.0",
           "buildVersion": "700",
           "date": "2026-12-14T04:55:19Z",
           "localizedDescription": "Atualizacao do Junior IPAS",
@@ -64,10 +73,10 @@
         }
       ],
       "version": "0.7.0",
-      "versionDate": "2026-12-14T04:55:19Z",
+      "versionDate": "2026-12-14T05:48:25Z",
       "versionDescription": "Atualizacao do Junior IPAS",
       "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
-      "size": 17678125
+      "size": 17678158
     }
   ],
   "subtitle": "FPS tatico mobile oficial",
