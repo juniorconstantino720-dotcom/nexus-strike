@@ -402,6 +402,89 @@ jobs:
           files: NEXUS-STRIKE.ipa
           fail_on_unmatched_files: true
 
+      - name: Atualizar source Nexus (Junior IPAS)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          TAG="ios-build-${RUN_NUMBER}"
+          for attempt in 1 2 3 4 5; do
+            if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" > /tmp/release.json 2>/dev/null; then
+              break
+            fi
+            echo "::warning::Release ${TAG} ainda nao visivel (tentativa ${attempt}/5)."
+            sleep 10
+          done
+          test -s /tmp/release.json
+          git fetch origin agents/main
+          rm -rf /tmp/source-wt
+          git worktree add --detach /tmp/source-wt origin/agents/main
+          python3 - "$TAG" <<'PY'
+          import json, sys
+          tag = sys.argv[1]
+          run = tag.removeprefix("ios-build-")
+          with open("/tmp/release.json", encoding="utf-8") as f:
+              release = json.load(f)
+          asset = next((a for a in release.get("assets", [])
+                        if a.get("name") == "NEXUS-STRIKE.ipa"), None)
+          if not asset:
+              raise SystemExit(f"Release {tag} sem NEXUS-STRIKE.ipa")
+          path = "/tmp/source-wt/docs/source.json"
+          with open(path, encoding="utf-8") as f:
+              source = json.load(f)
+          app = next((a for a in source.get("apps", [])
+                      if a.get("bundleIdentifier") == "com.nexusstrike.game"), None)
+          if app is None:
+              raise SystemExit("App com.nexusstrike.game nao encontrado na source")
+          current = app.get("versions", [{}])[0].get("buildVersion", "0")
+          if str(current).isdigit() and int(current) >= int(run):
+              print(f"Source ja esta na build {current}; nada a fazer.")
+              raise SystemExit(0)
+          date = release.get("published_at") or asset.get("updated_at")
+          entry = {
+              "version": f"0.1.{run}",
+              "buildVersion": run,
+              "date": date,
+              "localizedDescription": f"Build {run}",
+              "downloadURL": asset["browser_download_url"],
+              "size": asset["size"],
+              "minOSVersion": "15.0",
+          }
+          versions = [v for v in app.get("versions", [])
+                      if str(v.get("buildVersion")) != run]
+          app["versions"] = [entry] + versions[:4]
+          app["version"] = entry["version"]
+          app["versionDate"] = date
+          app["versionDescription"] = f"Build {run}"
+          app["downloadURL"] = entry["downloadURL"]
+          app["size"] = entry["size"]
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(source, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          print(f"Source atualizada: Nexus {entry['version']} ({entry['size']} bytes)")
+          PY
+          cd /tmp/source-wt
+          if git diff --quiet -- docs/source.json; then
+            echo "Source ja estava atualizada."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/source.json
+          git commit -m "chore: atualizar source Nexus para build ${RUN_NUMBER} [skip ci]"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:agents/main; then
+              echo "Source publicada em agents/main."
+              exit 0
+            fi
+            echo "::warning::Push da source falhou (tentativa ${attempt}/3); rebase."
+            git pull --rebase origin agents/main
+            sleep 5
+          done
+          echo "::error::Nao foi possivel publicar a source."
+          exit 1
+
   build-android:
     name: Build APK Android
     needs: build-ios
