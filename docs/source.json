@@ -39,62 +39,6 @@
       "screenshots": [
         "https://juniorconstantino720-dotcom.github.io/nexus-strike/banner.svg"
       ]
-    },
-    {
-      "name": "Junior IPAS",
-      "bundleIdentifier": "com.junioripas.app",
-      "developerName": "Gilson Junior (@junior9yz)",
-      "subtitle": "Instalador e atualizador de IPAs",
-      "localizedDescription": "Junior IPAS: instale, renove e atualize seus apps (incluindo o Nexus Strike) direto pelo iPhone, com a fonte Nexus ja pre-carregada.\n\nDesenvolvedor: Gilson Junior\nInstagram: @junior9yz (https://www.instagram.com/junior9yz)",
-      "iconURL": "https://github.com/juniorconstantino720-dotcom.png",
-      "tintColor": "00B7C7",
-      "category": "utilities",
-      "screenshots": [
-        "https://github.com/juniorconstantino720-dotcom.png"
-      ],
-      "versions": [
-        {
-          "version": "0.7.0",
-          "buildVersion": "0715",
-          "date": "2026-12-14T07:38:49Z",
-          "localizedDescription": "Atualizacao do Junior IPAS",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
-          "size": 17676584,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "0.7.0",
-          "buildVersion": "0714",
-          "date": "2026-12-14T06:00:47Z",
-          "localizedDescription": "Atualizacao do Junior IPAS",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
-          "size": 17678153,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "0.7.0",
-          "buildVersion": "0713",
-          "date": "2026-12-14T05:48:25Z",
-          "localizedDescription": "Atualizacao do Junior IPAS",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
-          "size": 17678158,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "0.7.0",
-          "buildVersion": "700",
-          "date": "2026-12-14T04:55:19Z",
-          "localizedDescription": "Atualizacao do Junior IPAS",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
-          "minOSVersion": "15.0",
-          "size": 17678125
-        }
-      ],
-      "version": "0.7.0",
-      "versionDate": "2026-12-14T07:38:49Z",
-      "versionDescription": "Atualizacao do Junior IPAS",
-      "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
-      "size": 17676584
     }
   ],
   "subtitle": "FPS tatico mobile oficial",
@@ -104,7 +48,6 @@
   "website": "https://www.instagram.com/junior9yz",
   "tintColor": "FF7A1A",
   "featuredApps": [
-    "com.nexusstrike.game",
-    "com.junioripas.app"
+    "com.nexusstrike.game"
   ]
 }

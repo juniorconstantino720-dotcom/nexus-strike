@@ -5,8 +5,7 @@
       "identifier": "com.nexusstrike.game.source",
       "sourceURL": "https://juniorconstantino720-dotcom.github.io/nexus-strike/source.json",
       "bundleIDs": [
-        "com.nexusstrike.game",
-        "com.junioripas.app"
+        "com.nexusstrike.game"
       ]
     },
     {
