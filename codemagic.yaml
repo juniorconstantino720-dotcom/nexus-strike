@@ -48,14 +48,16 @@ workflows:
       # 2. Ativar licença com o Unity padrão já instalado no build machine
       #    (Unity Hub CLI exige uma licença ativa antes de instalar versões)
       # ---------------------------------------------------------------
-      - name: Activate Unity license (default editor)
+      - name: Activate Unity license Personal (email/senha, sem serial)
         script: |
           set -euo pipefail
+          : "${UNITY_EMAIL:?UNITY_EMAIL ausente no grupo unity_credentials}"
+          : "${UNITY_PASSWORD:?UNITY_PASSWORD ausente no grupo unity_credentials}"
           echo "UNITY_HOME padrao: $UNITY_HOME"
+          echo "Ativacao Unity Personal com email/senha (sem UNITY_SERIAL)"
           "$UNITY_HOME/Contents/MacOS/Unity" -batchmode -quit -logFile - \
-            -serial "${UNITY_SERIAL}" \
-            -username "${UNITY_EMAIL}" \
-            -password "${UNITY_PASSWORD}"
+            -username "$UNITY_EMAIL" \
+            -password "$UNITY_PASSWORD"
 
       # ---------------------------------------------------------------
       # 3. Instalar Unity 6000.6.10f1 + modulo iOS via Unity Hub CLI
@@ -169,9 +171,11 @@ workflows:
       scripts:
         - name: Deactivate Unity license
           script: |
-            UNITY_FOR_LICENSE="${UNITY_HOME_DEFAULT:-$UNITY_HOME}"
-            "$UNITY_FOR_LICENSE/Contents/MacOS/Unity" -batchmode -quit -logFile - -returnlicense \
-              -username "${UNITY_EMAIL}" -password "${UNITY_PASSWORD}"
+            UNITY_FOR_LICENSE="${UNITY_HOME_DEFAULT:-${UNITY_HOME:-}}"
+            if [ -n "$UNITY_FOR_LICENSE" ] && [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
+              "$UNITY_FOR_LICENSE/Contents/MacOS/Unity" -batchmode -quit -logFile - -returnlicense \
+                -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || true
+            fi
 
   nexus-android:
     name: NEXUS STRIKE Android (APK) - Codemagic test
@@ -311,19 +315,17 @@ workflows:
           echo "UNITY_BIN=$UNITY_BIN" >> "$CM_ENV"
           echo "Unity: $UNITY_BIN"
           "$UNITY_BIN" -version || true
-      - name: Ativar licenca Unity (serial se houver, senao Personal)
+      - name: Ativar licenca Unity Personal (email/senha, sem serial)
         script: |
           set -uo pipefail
-          if [ -n "${UNITY_SERIAL:-}" ]; then
-            "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
-              -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || \
-              echo "AVISO: ativacao com serial retornou erro; build vai confirmar"
-          else
-            echo "Sem UNITY_SERIAL: tentando ativacao Personal com email/senha"
-            "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
-              -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || \
-              echo "AVISO: ativacao Personal retornou erro; build vai confirmar"
+          if [ -z "${UNITY_EMAIL:-}" ] || [ -z "${UNITY_PASSWORD:-}" ]; then
+            echo "ERRO: UNITY_EMAIL/UNITY_PASSWORD ausentes no grupo unity_credentials" >&2
+            exit 1
           fi
+          echo "Ativacao Unity Personal com email/senha (sem UNITY_SERIAL)"
+          "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
+            -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || \
+            echo "AVISO: ativacao Personal retornou erro; build vai confirmar"
           true
       - name: Build APK (NexusBuildScript.BuildAndroid)
         script: |
@@ -343,5 +345,5 @@ workflows:
           script: |
             if [ -n "${UNITY_BIN:-}" ] && [ -x "$UNITY_BIN" ]; then
               "$UNITY_BIN" -batchmode -quit -logFile - -nographics \
-                -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || true
+                -returnlicense -username "${UNITY_EMAIL:-}" -password "${UNITY_PASSWORD:-}" || true
             fi
