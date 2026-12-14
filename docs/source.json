@@ -13,20 +13,20 @@
       "category": "games",
       "versions": [
         {
-          "version": "0.1.288",
-          "buildVersion": "288",
-          "date": "2026-12-13T19:37:58Z",
-          "localizedDescription": "Build 288",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-288/NEXUS-STRIKE.ipa",
-          "size": 246606092,
+          "version": "0.1.289",
+          "buildVersion": "289",
+          "date": "2026-12-14T01:56:54Z",
+          "localizedDescription": "Build 289",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-289/NEXUS-STRIKE.ipa",
+          "size": 246610681,
           "minOSVersion": "15.0"
         }
       ],
-      "version": "0.1.288",
-      "versionDate": "2026-12-13T19:37:58Z",
-      "versionDescription": "Build 288",
-      "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-288/NEXUS-STRIKE.ipa",
-      "size": 246606092,
+      "version": "0.1.289",
+      "versionDate": "2026-12-14T01:56:54Z",
+      "versionDescription": "Build 289",
+      "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-289/NEXUS-STRIKE.ipa",
+      "size": 246610681,
       "screenshots": [
         "https://juniorconstantino720-dotcom.github.io/nexus-strike/banner.svg"
       ]
@@ -47,18 +47,18 @@
         {
           "version": "0.7.0",
           "buildVersion": "700",
-          "date": "2026-12-13T22:17:48Z",
+          "date": "2026-12-14T03:27:57Z",
           "localizedDescription": "Atualizacao do Junior IPAS",
           "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
           "minOSVersion": "15.0",
-          "size": 29441198
+          "size": 17673620
         }
       ],
       "version": "0.7.0",
-      "versionDate": "2026-12-13T22:17:48Z",
+      "versionDate": "2026-12-14T03:27:57Z",
       "versionDescription": "Atualizacao do Junior IPAS",
       "downloadURL": "https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa",
-      "size": 29441198
+      "size": 17673620
     }
   ],
   "news": [
