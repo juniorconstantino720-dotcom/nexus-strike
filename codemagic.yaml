@@ -1,6 +1,6 @@
 workflows:
   nexus-strike-unity-ios:
-    name: NEXUS STRIKE - Unity iOS Unsigned IPA
+    name: NEXUS STRIKE - Unity iOS IPA (Codemagic)
     max_build_duration: 120
     instance_type: mac_mini_m2
 
@@ -19,7 +19,7 @@ workflows:
         BUNDLE_ID: com.nexusstrike.game
         UNITY_XCODE: build/ios/Xcode
         UNITY_BUILD_ARCH: arm64
-        IPA_NAME: NEXUS-STRIKE-Unsigned.ipa
+        IPA_NAME: NEXUS-STRIKE.ipa
 
     scripts:
       # ---------------------------------------------------------------
@@ -106,6 +106,7 @@ workflows:
         script: |
           set -euo pipefail
           echo "Unity usado no build: $UNITY_HOME"
+          export GITHUB_RUN_NUMBER="${BUILD_NUMBER:-0}"
           "$UNITY_HOME/Contents/MacOS/Unity" -batchmode -quit -logFile - \
             -projectPath "$CM_BUILD_DIR/$UNITY_PROJECT" \
             -executeMethod NexusBuildScript.BuildIos \
@@ -161,7 +162,7 @@ workflows:
           echo "IPA pronto: $CM_BUILD_DIR/$IPA_NAME"
 
     artifacts:
-      - $CM_BUILD_DIR/NEXUS-STRIKE-Unsigned.ipa
+      - $CM_BUILD_DIR/NEXUS-STRIKE.ipa
       - $CM_BUILD_DIR/build/ios/Xcode/Info.plist
 
     publishing:

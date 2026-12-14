@@ -8,8 +8,8 @@ using UnityEngine.Networking;
 /// Round 13: in-app updater (Gilson's request). Checks the public GitHub
 /// releases of the repo, compares with the installed build (stamped into
 /// Application.version by NexusBuildScript as 0.1.&lt;run_number&gt;) and,
-/// when a newer build exists, offers INSTALAR: on iOS it opens SideStore
-/// (fallback AltStore / direct IPA download), on Android the APK link.
+/// when a newer build exists, offers INSTALAR: on iOS it opens Junior IPAS
+/// (junioripas://, Nexus source preloaded; fallback direct IPA), on Android the APK link.
 /// No signing/login/Firebase/bundle changes; read-only public API.
 /// </summary>
 [DisallowMultipleComponent]
@@ -20,6 +20,10 @@ public sealed class NexusUpdater : MonoBehaviour
     private const string DownloadBase =
         "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/";
     private const string PendingKey = "NEXUS_UPDATE_PENDING_BUILD";
+    // AltSource feed (Junior IPAS): updated by whichever pipeline
+    // (GitHub Actions or Codemagic) published the newest IPA.
+    private const string SourceUrl =
+        "https://juniorconstantino720-dotcom.github.io/nexus-strike/source.json";
 
     private enum State { Idle, Checking, UpToDate, UpdateAvailable, Error }
 
@@ -27,6 +31,7 @@ public sealed class NexusUpdater : MonoBehaviour
 
     private State state = State.Idle;
     private int latestBuild;
+    private string latestDownloadUrl;
     private string status = "";
     private bool panelOpen;
     private bool autoChecked;
@@ -71,6 +76,8 @@ public sealed class NexusUpdater : MonoBehaviour
     {
         get
         {
+            if (!string.IsNullOrEmpty(latestDownloadUrl))
+                return latestDownloadUrl;
             return DownloadBase + PlatformPrefix + "-build-" + latestBuild + "/" + AssetName;
         }
     }
@@ -111,7 +118,7 @@ public sealed class NexusUpdater : MonoBehaviour
         {
             if (GUI.Button(new Rect(rect.xMax - 210f, rect.y, 210f, rect.height),
                     "INSTALAR BUILD " + updater.latestBuild, buttonStyle))
-                updater.Install(PlatformPrefix == "android" ? "download" : "sidestore");
+                updater.Install(PlatformPrefix == "android" ? "download" : "junioripas");
         }
         else if (GUI.Button(new Rect(rect.xMax - 210f, rect.y, 210f, rect.height),
                 updater.state == State.Checking ? "VERIFICANDO..." : "VERIFICAR ATUALIZACAO",
@@ -127,7 +134,7 @@ public sealed class NexusUpdater : MonoBehaviour
         {
             return PlatformPrefix == "android"
                 ? "Android: baixa o APK e confirma a instalacao no sistema."
-                : "iPhone: abre o SideStore com o IPA (a Apple nao deixa instalar direto).";
+                : "iPhone: Atualizar com Junior IPAS (fonte Nexus ja pre-carregada).";
         }
     }
 
@@ -173,6 +180,35 @@ public sealed class NexusUpdater : MonoBehaviour
                 int number;
                 if (int.TryParse(match.Groups[1].Value, out number) && number > found)
                     found = number;
+            }
+
+            latestDownloadUrl = null;
+            if (PlatformPrefix == "ios")
+            {
+                // Second source: the Junior IPAS AltSource feed. Codemagic
+                // builds publish there too, so take the newest of both.
+                using (UnityWebRequest sourceRequest = UnityWebRequest.Get(SourceUrl))
+                {
+                    sourceRequest.timeout = 15;
+                    sourceRequest.SetRequestHeader("User-Agent", "NexusStrike-Updater");
+                    yield return sourceRequest.SendWebRequest();
+                    if (sourceRequest.result == UnityWebRequest.Result.Success)
+                    {
+                        string sourceJson = sourceRequest.downloadHandler.text ?? "";
+                        Match buildMatch = Regex.Match(sourceJson,
+                            "\"buildVersion\"\\s*:\\s*\"(\\d+)\"");
+                        Match urlMatch = Regex.Match(sourceJson,
+                            "\"downloadURL\"\\s*:\\s*\"([^\"]+)\"");
+                        int sourceBuild;
+                        if (buildMatch.Success && urlMatch.Success &&
+                            int.TryParse(buildMatch.Groups[1].Value, out sourceBuild) &&
+                            sourceBuild > found)
+                        {
+                            found = sourceBuild;
+                            latestDownloadUrl = urlMatch.Groups[1].Value;
+                        }
+                    }
+                }
             }
 
             if (found <= 0)
@@ -227,14 +263,11 @@ public sealed class NexusUpdater : MonoBehaviour
             Application.OpenURL(url);
             return;
         }
-        // SideStore/AltStore derive a wrong bundle ID ("NEXUS-STRIKE", from
-        // the IPA file name) from a bare install?url= link and refuse the
-        // install. Open our AltSource instead: it declares the real
-        // bundleIdentifier com.nexusstrike.game.
-        const string sourceUrl =
-            "https://juniorconstantino720-dotcom.github.io/nexus-strike/source.json";
+        // Junior IPAS: open our AltSource (already preloaded in the app):
+        // it declares the real bundleIdentifier com.nexusstrike.game, so
+        // the update installs over this build with the correct identity.
         Application.OpenURL(scheme + "://source?url=" +
-            UnityWebRequest.EscapeURL(sourceUrl));
+            UnityWebRequest.EscapeURL(SourceUrl));
     }
 
     private void EnsureStyles()
@@ -311,15 +344,12 @@ public sealed class NexusUpdater : MonoBehaviour
             }
             else
             {
-                float mainW = (panel.width - 28f) * 0.52f;
-                float sideW = (panel.width - 36f - mainW) * 0.5f;
+                float mainW = (panel.width - 36f) * 0.68f;
+                float sideW = panel.width - 36f - mainW;
                 if (GUI.Button(new Rect(panel.x + 14f, rowY, mainW, 44f),
-                        "INSTALAR (SideStore)", installStyle))
-                    Install("sidestore");
+                        "Atualizar com Junior IPAS", installStyle))
+                    Install("junioripas");
                 if (GUI.Button(new Rect(panel.x + 22f + mainW, rowY, sideW, 44f),
-                        "AltStore", buttonStyle))
-                    Install("altstore");
-                if (GUI.Button(new Rect(panel.x + 30f + mainW + sideW, rowY, sideW, 44f),
                         "Baixar IPA", buttonStyle))
                     Install("download");
             }
