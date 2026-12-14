@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "default": [
+    {
+      "identifier": "com.nexusstrike.game.source",
+      "sourceURL": "https://juniorconstantino720-dotcom.github.io/nexus-strike/source.json",
+      "bundleIDs": [
+        "com.nexusstrike.game",
+        "com.junioripas.app"
+      ]
+    },
+    {
+      "identifier": "com.junioripas.source",
+      "sourceURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/junior-ipas/staging/docs/source.json",
+      "bundleIDs": [
+        "com.junioripas.app"
+      ]
+    },
+    {
+      "identifier": "rec-apps.altstore.io",
+      "sourceURL": "https://apps.altstore.io"
+    },
+    {
+      "identifier": "rec-alt.getutm.app",
+      "sourceURL": "https://alt.getutm.app"
+    },
+    {
+      "identifier": "rec-provenance-emu.com",
+      "sourceURL": "https://provenance-emu.com/apps.json"
+    },
+    {
+      "identifier": "rec-ish.app",
+      "sourceURL": "https://ish.app/altstore.json"
+    },
+    {
+      "identifier": "rec-altstore.oatmealdome.me",
+      "sourceURL": "https://altstore.oatmealdome.me"
+    },
+    {
+      "identifier": "rec-flyinghead.github.io",
+      "sourceURL": "https://flyinghead.github.io/flycast-builds/altstore.json"
+    },
+    {
+      "identifier": "rec-pokemmo.com",
+      "sourceURL": "https://pokemmo.com/altstore"
+    }
+  ],
+  "blocked": []
+}
