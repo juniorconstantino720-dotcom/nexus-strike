@@ -61,18 +61,6 @@
       "size": 17673620
     }
   ],
-  "news": [
-    {
-      "title": "Atualize pelo Junior IPAS",
-      "identifier": "junior-ipas-update",
-      "caption": "A fonte Nexus ja vem pre-carregada no Junior IPAS. Toque em atualizar e instale a build mais nova.",
-      "date": "2026-12-13T22:15:00-03:00",
-      "tintColor": "FF7A1A",
-      "imageURL": "https://juniorconstantino720-dotcom.github.io/nexus-strike/banner.svg",
-      "url": "https://www.instagram.com/junior9yz",
-      "appID": "com.nexusstrike.game"
-    }
-  ],
   "subtitle": "FPS tatico mobile oficial",
   "description": "Fonte oficial do Nexus Strike no Junior IPAS. Atualizacoes diretas do jogo, sem SideStore. Instagram: @junior9yz",
   "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/nexus-strike/refs/heads/agents/main/Assets/Art/AppIcon/NEXUS_STRIKE_AppIcon.png",
