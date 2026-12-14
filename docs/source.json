@@ -37,11 +37,11 @@
       "developerName": "Gilson Junior (@junior9yz)",
       "subtitle": "Instalador e atualizador de IPAs",
       "localizedDescription": "Junior IPAS: instale, renove e atualize seus apps (incluindo o Nexus Strike) direto pelo iPhone, com a fonte Nexus ja pre-carregada.\n\nDesenvolvedor: Gilson Junior\nInstagram: @junior9yz (https://www.instagram.com/junior9yz)",
-      "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/nexus-strike/refs/heads/agents/main/Assets/Art/AppIcon/NEXUS_STRIKE_AppIcon.png",
+      "iconURL": "https://juniorconstantino720-dotcom.github.io/nexus-strike/junior-ipas-icon.svg",
       "tintColor": "00B7C7",
       "category": "utilities",
       "screenshots": [
-        "https://juniorconstantino720-dotcom.github.io/nexus-strike/banner.svg"
+        "https://juniorconstantino720-dotcom.github.io/nexus-strike/junior-ipas-icon.svg"
       ],
       "versions": [
         {
