@@ -13,7 +13,7 @@ project_type: other
 app:
   envs:
   - UNITY_VERSION: 6000.6.10f1
-  - UNITY_CHANGESET: bca7f591b008
+  - UNITY_CHANGESET: 40e81493c67d
   - BUNDLE_ID: com.nexusstrike.game
 workflows:
   primary:
