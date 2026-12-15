@@ -81,6 +81,11 @@ public sealed class NexusRound291 : MonoBehaviour
         if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
         if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
         if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+        if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", 5f);
+        if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", 10f);
+        if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 0f);
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.DisableKeyword("_ALPHATEST_ON");
         if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.1f);
         mat.renderQueue = 3000;
         return mat;
@@ -94,9 +99,17 @@ public sealed class NexusRound291 : MonoBehaviour
         Collider col = go.GetComponent<Collider>();
         if (col != null) Destroy(col);
         go.transform.SetParent(parent, false);
-        go.transform.localPosition = localPos;
+        // Compensa a escala do pai: sites sao planos enormes e o filho
+        // herdava essa escala, virando um cilindro laranja gigante.
+        Vector3 ps = parent.lossyScale;
+        float sx = Mathf.Abs(ps.x) > 0.0001f ? ps.x : 1f;
+        float sy = Mathf.Abs(ps.y) > 0.0001f ? ps.y : 1f;
+        float sz = Mathf.Abs(ps.z) > 0.0001f ? ps.z : 1f;
+        go.transform.localPosition = new Vector3(
+            localPos.x / sx, localPos.y / sy, localPos.z / sz);
         go.transform.localRotation = Quaternion.identity;
-        go.transform.localScale = new Vector3(radius * 2f, height, radius * 2f);
+        go.transform.localScale = new Vector3(
+            radius * 2f / sx, height / sy, radius * 2f / sz);
         Renderer r = go.GetComponent<Renderer>();
         if (r != null)
         {
