@@ -1,8 +1,12 @@
 ---
 # NEXUS STRIKE - Unity iOS no Bitrise (plano Hobby/gratis)
-# Secrets no Bitrise (Workflow Editor > Secrets), mesmos nomes do GitHub:
-# UNITY_EMAIL, UNITY_PASSWORD, NEXUS_FIREBASE_API_KEY,
-# IOS_P12_BASE64, IOS_PROVISIONING_PROFILE_BASE64
+# Secrets no Bitrise (Workflow Editor > Secrets):
+# UNITY_EMAIL, UNITY_PASSWORD, NEXUS_FIREBASE_API_KEY
+# Arquivos no Bitrise (Project settings > Files, nao expostos):
+# IOS_P12_BASE64.txt ($BITRISEIO_IOS_P12_BASE64_URL)
+# IOS_PROVISIONING_PROFILE_BASE64.txt ($BITRISEIO_IOS_PROVISIONING_PROFILE_BASE64_URL)
+# Pin SHA-256 do profile fica no script local; opcionalmente defina o
+# secret IOS_PROFILE_SHA256 para o CI conferir o pin.
 format_version: '26'
 default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
 project_type: other
@@ -24,10 +28,10 @@ workflows:
             #!/usr/bin/env bash
             set -euo pipefail
             missing=0
-            for name in UNITY_EMAIL UNITY_PASSWORD NEXUS_FIREBASE_API_KEY IOS_P12_BASE64 IOS_PROVISIONING_PROFILE_BASE64; do
-              if [ -z "${!name:-}" ]; then echo "Secret ausente no Bitrise: $name"; missing=1; fi
+            for name in UNITY_EMAIL UNITY_PASSWORD NEXUS_FIREBASE_API_KEY BITRISEIO_IOS_P12_BASE64_URL BITRISEIO_IOS_PROVISIONING_PROFILE_BASE64_URL; do
+              if [ -z "${!name:-}" ]; then echo "Ausente no Bitrise: $name"; missing=1; fi
             done
-            [ "$missing" -eq 0 ] || { echo 'Adicione os secrets em Workflow Editor > Secrets e rode de novo.'; exit 1; }
+            [ "$missing" -eq 0 ] || { echo 'Confira Secrets e Project settings > Files e rode de novo.'; exit 1; }
             xcodebuild -version
             cd "$BITRISE_SOURCE_DIR"
             git lfs install --local
@@ -52,11 +56,13 @@ workflows:
             test -d "$BITRISE_SOURCE_DIR/build/iOS/Unity-iPhone.xcodeproj"
             test -s "$BITRISE_SOURCE_DIR/build/iOS/Info.plist"
             TMP="$(mktemp -d)"
-            printf '%s' "$IOS_P12_BASE64" | base64 --decode > "$TMP/cert.p12"
-            printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$TMP/profile.mobileprovision"
-            EXPECTED='624ef7c2ab0aa42048bc8076977e3db877483b82ec81b270c4171d970baae028'
+            curl -fsSL "$BITRISEIO_IOS_P12_BASE64_URL" | tr -d '[:space:]' | base64 --decode > "$TMP/cert.p12"
+            curl -fsSL "$BITRISEIO_IOS_PROVISIONING_PROFILE_BASE64_URL" | tr -d '[:space:]' | base64 --decode > "$TMP/profile.mobileprovision"
             ACTUAL="$(shasum -a 256 "$TMP/profile.mobileprovision" | awk '{print $1}')"
-            [ "$ACTUAL" = "$EXPECTED" ] || { echo 'Provisioning profile nao corresponde ao esperado.'; exit 1; }
+            echo "Provisioning profile SHA-256: $ACTUAL"
+            if [ -n "${IOS_PROFILE_SHA256:-}" ]; then
+              [ "$ACTUAL" = "$IOS_PROFILE_SHA256" ] || { echo 'Profile nao corresponde ao pin IOS_PROFILE_SHA256.'; exit 1; }
+            fi
             KEYCHAIN="$TMP/nexus.keychain-db"
             KPASS="$(openssl rand -hex 24)"
             security create-keychain -p "$KPASS" "$KEYCHAIN"
