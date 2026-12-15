@@ -56,7 +56,11 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         GameObject pistol = null;
         GameObject sniper = null;
         GameObject smg = null;
-        for (int i = 0; i < 40 && (pistol == null || sniper == null || smg == null); i++)
+        GameObject rifle = null;
+        GameObject shotgun = null;
+        GameObject knife = null;
+        for (int i = 0; i < 40 && (pistol == null || sniper == null ||
+             smg == null || rifle == null || shotgun == null || knife == null); i++)
         {
             FPSWeapon weapon = FindAnyObjectByType<FPSWeapon>();
             if (weapon != null)
@@ -64,8 +68,12 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 if (pistol == null) pistol = FindChild(weapon.transform, "NEXUS_Weapon_Pistol");
                 if (sniper == null) sniper = FindChild(weapon.transform, "NEXUS_Weapon_Sniper");
                 if (smg == null) smg = FindChild(weapon.transform, "NEXUS_Weapon_SMG");
+                if (rifle == null) rifle = FindChild(weapon.transform, "NEXUS_Weapon_AKM");
+                if (shotgun == null) shotgun = FindChild(weapon.transform, "NEXUS_Weapon_Shotgun");
+                if (knife == null) knife = FindChild(weapon.transform, "NEXUS_Weapon_Knife");
             }
-            if (pistol == null || sniper == null || smg == null)
+            if (pistol == null || sniper == null || smg == null ||
+                rifle == null || shotgun == null || knife == null)
                 await Task.Delay(250);
         }
 
@@ -80,6 +88,19 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         if (sniper != null)
             await AttachWeaponAsync(sniper, "awp", 1.05f,
                 new Vector3(0f, 0f, 0.30f), hands, new Vector3(0f, -0.13f, 0.06f));
+        // Prints 295: rifle/shotgun seguiam verdes e blocados (sem Meshy
+        // proprio e sem credito sobrando p/ gerar). Reusa os GLB ja
+        // decimados: rifle = SMG alongada (silhueta AK), shotgun = AWP
+        // encurtada e engrossada. Faca ganha lamina detalhada + maos.
+        if (rifle != null)
+            await AttachWeaponAsync(rifle, "smg", 0.98f,
+                new Vector3(0f, -0.01f, 0.26f), hands, new Vector3(0f, -0.13f, 0.05f));
+        if (shotgun != null)
+            await AttachWeaponAsync(shotgun, "awp", 0.88f,
+                new Vector3(0f, -0.01f, 0.24f), hands, new Vector3(0f, -0.13f, 0.05f),
+                1.35f);
+        if (knife != null)
+            await AttachKnifeAsync(knife, hands);
 
         await AttachLobbySoldierAsync();
         Debug.Log("NEXUS Meshy: modelos integrados (pistola/AWP/SMG/maos/lobby).");
@@ -134,7 +155,8 @@ public sealed class NexusMeshyAssets : MonoBehaviour
 
     private async Task AttachWeaponAsync(
         GameObject visual, string resourceName, float targetLength,
-        Vector3 centerOffset, GltfImport hands, Vector3 handsCenter)
+        Vector3 centerOffset, GltfImport hands, Vector3 handsCenter,
+        float thickness = 1f)
     {
         GltfImport gltf = await LoadAsync(resourceName);
         if (gltf == null)
@@ -154,6 +176,12 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             // para +Z (frente do viewmodel), mira para cima.
             holder.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
             FitToLength(holder, targetLength);
+            if (thickness != 1f)
+            {
+                Vector3 sc = holder.transform.localScale;
+                holder.transform.localScale =
+                    new Vector3(sc.x, sc.y * thickness, sc.z * thickness);
+            }
             CenterOn(holder, visual.transform, centerOffset);
             TuneRenderers(holder, false);
 
@@ -186,6 +214,104 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         finally
         {
             visual.SetActive(wasActive);
+        }
+    }
+
+
+    private async Task AttachKnifeAsync(GameObject visual, GltfImport hands)
+    {
+        bool wasActive = visual.activeSelf;
+        visual.SetActive(true);
+        try
+        {
+            GameObject holder = new GameObject("NEXUS_Meshy_Faca");
+            holder.transform.SetParent(visual.transform, false);
+            holder.transform.localPosition = new Vector3(0.02f, -0.06f, 0.10f);
+            holder.transform.localRotation = Quaternion.Euler(-6f, -8f, 4f);
+            Material steel = SimpleMat(new Color(0.72f, 0.76f, 0.80f), 0.75f);
+            Material dark = SimpleMat(new Color(0.10f, 0.10f, 0.11f), 0.35f);
+            Material grip = SimpleMat(new Color(0.16f, 0.15f, 0.13f), 0.15f);
+            // Lamina afilada (caixa fina + ponta girada), fio, guarda,
+            // cabo cilindrico e pomo: nada de "T" blocado dos prints.
+            Part(holder.transform, PrimitiveType.Cube,
+                new Vector3(0f, 0.012f, 0.20f),
+                new Vector3(0.006f, 0.042f, 0.26f), steel, Vector3.zero);
+            Part(holder.transform, PrimitiveType.Cube,
+                new Vector3(0f, 0.004f, 0.355f),
+                new Vector3(0.006f, 0.030f, 0.07f), steel,
+                new Vector3(28f, 0f, 0f));
+            Part(holder.transform, PrimitiveType.Cube,
+                new Vector3(0f, -0.010f, 0.20f),
+                new Vector3(0.007f, 0.006f, 0.25f), dark, Vector3.zero);
+            Part(holder.transform, PrimitiveType.Cube,
+                new Vector3(0f, 0f, 0.065f),
+                new Vector3(0.055f, 0.018f, 0.016f), dark, Vector3.zero);
+            Part(holder.transform, PrimitiveType.Cylinder,
+                new Vector3(0f, 0f, -0.015f),
+                new Vector3(0.034f, 0.075f, 0.034f), grip,
+                new Vector3(90f, 0f, 0f));
+            Part(holder.transform, PrimitiveType.Cylinder,
+                new Vector3(0f, 0f, -0.095f),
+                new Vector3(0.040f, 0.012f, 0.040f), dark,
+                new Vector3(90f, 0f, 0f));
+            TuneRenderers(holder, false);
+
+            if (hands != null)
+            {
+                GameObject handsHolder = await InstantiateAsync(
+                    hands, visual.transform, "NEXUS_Meshy_Maos");
+                if (handsHolder != null)
+                {
+                    handsHolder.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    handsHolder.transform.localScale = Vector3.one * 0.24f;
+                    CenterOn(handsHolder, visual.transform,
+                        new Vector3(0.02f, -0.16f, 0.02f));
+                    TuneRenderers(handsHolder, false);
+                }
+            }
+            for (int i = visual.transform.childCount - 1; i >= 0; i--)
+            {
+                Transform child = visual.transform.GetChild(i);
+                if (!child.name.StartsWith("NEXUS_Meshy_"))
+                    child.gameObject.SetActive(false);
+            }
+        }
+        finally
+        {
+            visual.SetActive(wasActive);
+        }
+    }
+
+    private static Material SimpleMat(Color color, float smoothness)
+    {
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material mat = new Material(shader);
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+        else if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+        if (mat.HasProperty("_Metallic"))
+            mat.SetFloat("_Metallic", smoothness > 0.5f ? 0.85f : 0.1f);
+        return mat;
+    }
+
+    private static void Part(Transform parent, PrimitiveType type,
+        Vector3 pos, Vector3 scale, Material mat, Vector3 euler)
+    {
+        GameObject go = GameObject.CreatePrimitive(type);
+        go.name = "NEXUS_Meshy_FacaParte";
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localRotation = Quaternion.Euler(euler);
+        go.transform.localScale = scale;
+        Collider col = go.GetComponent<Collider>();
+        if (col != null) UnityEngine.Object.Destroy(col);
+        MeshRenderer r = go.GetComponent<MeshRenderer>();
+        if (r != null)
+        {
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
     }
 

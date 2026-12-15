@@ -761,7 +761,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         GUI.color = new Color(1f, 1f, 1f, 0.55f);
         GUI.DrawTexture(rect, RadarRing());
 
-        float radius = 30f; // Round 284: tighter, readable minimap
+        float radius = 38f; // Round 297: radar menos poluido, area maior
         Vector2 center = rect.center;
         Vector2 half = new Vector2(rect.width * 0.5f, rect.height * 0.5f);
         DrawMinimapCover(rect, center, half, radius, player);
@@ -896,12 +896,12 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 new Vector2(local.x, -local.z) / radius * half * 0.88f;
             if (Vector2.Distance(point, center) > half.x * 0.94f)
                 continue;
-            float w = Mathf.Clamp(b.size.x / radius * half.x * 0.88f, 3f, rect.width * 0.4f);
-            float h = Mathf.Clamp(b.size.z / radius * half.y * 0.88f, 3f, rect.height * 0.4f);
+            float w = Mathf.Clamp(b.size.x / radius * half.x * 0.88f, 3f, rect.width * 0.30f);
+            float h = Mathf.Clamp(b.size.z / radius * half.y * 0.88f, 3f, rect.height * 0.30f);
             // Round 9: buildings read as solid blocks, low cover dimmer.
             GUI.color = b.size.y > 3f
-                ? new Color(0.72f, 0.80f, 0.84f, 0.92f)
-                : new Color(0.55f, 0.62f, 0.65f, 0.65f);
+                ? new Color(0.62f, 0.70f, 0.74f, 0.55f)
+                : new Color(0.50f, 0.57f, 0.60f, 0.38f);
             GUI.DrawTexture(new Rect(point.x - w * 0.5f, point.y - h * 0.5f, w, h),
                 Texture2D.whiteTexture);
             if (b.size.y > 3f)
@@ -926,7 +926,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             Vector2 clamped = Vector2.ClampMagnitude(
                 new Vector2(local.x, -local.z), radius);
             Vector2 point = center + clamped / radius * half * 0.88f;
-            GUI.DrawTexture(new Rect(point.x - 7f, point.y - 7f, 14f, 14f),
+            GUI.DrawTexture(new Rect(point.x - 2.5f, point.y - 2.5f, 5f, 5f),
                 Texture2D.whiteTexture);
         }
     }

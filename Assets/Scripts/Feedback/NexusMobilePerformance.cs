@@ -29,7 +29,7 @@ public static class NexusMobilePerformance
         Mathf.Clamp(PlayerPrefs.GetInt(QualityPresetKey, 1), 0, 2);
 
     public static float MinRenderScale =>
-        QualityPreset == 0 ? 0.5f : QualityPreset == 2 ? 0.55f : 0.5f;
+        QualityPreset == 0 ? 0.45f : QualityPreset == 2 ? 0.55f : 0.45f;
 
     public static void SetQualityPreset(int preset)
     {
@@ -44,13 +44,13 @@ public static class NexusMobilePerformance
             return;
         // Round 10: prints travados em 30 FPS a 80% (Qualidade+alvo 120:
         // MSAA 4x + sombra High + HDR seguravam o piso de render scale).
-        QualitySettings.antiAliasing = QualityPreset == 0 ? 0 : 2;
+        QualitySettings.antiAliasing = QualityPreset == 2 ? 2 : 0; // 297: MSAA fora do equilibrado (48-55 FPS nos prints)
         // Round 8: ~30 FPS in video. Balanced targets a stable 60:
         // shorter shadow range and no HDR unless Quality preset.
         QualitySettings.shadowDistance = QualityPreset == 0 ? 28f :
-            QualityPreset == 2 ? 32f : 30f;
+            QualityPreset == 2 ? 30f : 26f;
         QualitySettings.shadowResolution =
-            UnityEngine.ShadowResolution.Medium;
+            UnityEngine.ShadowResolution.Low;
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
         for (int i = 0; i < cameras.Length; i++)
             if (cameras[i] != null)
@@ -97,7 +97,7 @@ public static class NexusMobilePerformance
 
         if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp)
             urp.renderScale = QualityPreset == 2 ? 1f :
-                QualityPreset == 0 ? 0.72f : 0.85f;
+                QualityPreset == 0 ? 0.68f : 0.78f;
 
         if (Object.FindAnyObjectByType<NexusMobilePerformanceOverlay>() == null)
         {
@@ -141,7 +141,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 {
     private const float MaxRenderScale = 1f;
     private const float RenderScaleStep = 0.12f;
-    private const float EvaluationInterval = 0.5f;
+    private const float EvaluationInterval = 0.35f;
     private const float WarmupSeconds = 2f;
 
     private float smoothedDeltaTime;
@@ -173,7 +173,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         float fps = 1f / smoothedDeltaTime;
         float target = NexusMobilePerformance.TargetFrameRate;
 
-        if (fps < target * 0.93f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
+        if (fps < target * 0.95f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
         {
             // Sustained shortfall: trade a little sharpness for stable aim,
             // input response, and lower thermal pressure.
