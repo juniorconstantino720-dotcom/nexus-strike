@@ -1,0 +1,115 @@
+---
+# NEXUS STRIKE - Unity iOS no Bitrise (plano Hobby/gratis)
+# Secrets no Bitrise (Workflow Editor > Secrets), mesmos nomes do GitHub:
+# UNITY_EMAIL, UNITY_PASSWORD, NEXUS_FIREBASE_API_KEY,
+# IOS_P12_BASE64, IOS_PROVISIONING_PROFILE_BASE64
+format_version: '26'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: other
+app:
+  envs:
+  - UNITY_VERSION: 6000.6.10f1
+  - UNITY_CHANGESET: bca7f591b008
+  - BUNDLE_ID: com.nexusstrike.game
+workflows:
+  primary:
+    steps:
+    - activate-ssh-key@4:
+        run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+    - git-clone@8: {}
+    - script@1:
+        title: Unity iOS - build, assinatura e IPA
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            missing=0
+            for name in UNITY_EMAIL UNITY_PASSWORD NEXUS_FIREBASE_API_KEY IOS_P12_BASE64 IOS_PROVISIONING_PROFILE_BASE64; do
+              if [ -z "${!name:-}" ]; then echo "Secret ausente no Bitrise: $name"; missing=1; fi
+            done
+            [ "$missing" -eq 0 ] || { echo 'Adicione os secrets em Workflow Editor > Secrets e rode de novo.'; exit 1; }
+            xcodebuild -version
+            cd "$BITRISE_SOURCE_DIR"
+            git lfs install --local
+            for attempt in 1 2 3; do git lfs pull && break; [ "$attempt" -lt 3 ] && sleep 15; done
+            python3 - "$BITRISE_SOURCE_DIR/Assets/Resources/NexusFirebaseConfig.json" "$NEXUS_FIREBASE_API_KEY" <<'PY'
+            import json, sys
+            path, key = sys.argv[1], sys.argv[2]
+            cfg = json.load(open(path, encoding='utf-8-sig'))
+            cfg['apiKey'] = key
+            cfg['projectId'] = cfg.get('projectId') or 'nexus-strike-e818e'
+            json.dump(cfg, open(path, 'w', encoding='utf-8'), indent=2)
+            print('Firebase injetada:', cfg['projectId'])
+            PY
+            curl -fsSL https://unity.com/install.sh | bash
+            export PATH="$HOME/.local/bin:$HOME/.unity/bin:/usr/local/bin:$PATH"
+            command -v unity
+            unity install "$UNITY_VERSION" -c "$UNITY_CHANGESET" -m ios --cm -a arm64
+            UNITY_BIN="$(find "$HOME" /Applications -type f -path "*/$UNITY_VERSION/Unity.app/Contents/MacOS/Unity" 2>/dev/null | head -n 1)"
+            test -n "$UNITY_BIN"
+            echo "Unity: $UNITY_BIN"
+            "$UNITY_BIN" -batchmode -nographics -quit -projectPath "$BITRISE_SOURCE_DIR" -buildTarget iOS -executeMethod NexusBuildScript.BuildIos -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile -
+            test -d "$BITRISE_SOURCE_DIR/build/iOS/Unity-iPhone.xcodeproj"
+            test -s "$BITRISE_SOURCE_DIR/build/iOS/Info.plist"
+            TMP="$(mktemp -d)"
+            printf '%s' "$IOS_P12_BASE64" | base64 --decode > "$TMP/cert.p12"
+            printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$TMP/profile.mobileprovision"
+            EXPECTED='624ef7c2ab0aa42048bc8076977e3db877483b82ec81b270c4171d970baae028'
+            ACTUAL="$(shasum -a 256 "$TMP/profile.mobileprovision" | awk '{print $1}')"
+            [ "$ACTUAL" = "$EXPECTED" ] || { echo 'Provisioning profile nao corresponde ao esperado.'; exit 1; }
+            KEYCHAIN="$TMP/nexus.keychain-db"
+            KPASS="$(openssl rand -hex 24)"
+            security create-keychain -p "$KPASS" "$KEYCHAIN"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN"
+            security unlock-keychain -p "$KPASS" "$KEYCHAIN"
+            openssl pkcs12 -in "$TMP/cert.p12" -passin pass: -nomacver -nodes -nocerts -out "$TMP/key.pem"
+            openssl pkcs12 -in "$TMP/cert.p12" -passin pass: -nomacver -nokeys -out "$TMP/cert.pem"
+            NPASS="$(openssl rand -hex 24)"
+            openssl pkcs12 -export -inkey "$TMP/key.pem" -in "$TMP/cert.pem" -out "$TMP/normalized.p12" -passout "pass:$NPASS"
+            security import "$TMP/normalized.p12" -k "$KEYCHAIN" -P "$NPASS" -A
+            security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
+            openssl cms -verify -inform DER -in "$TMP/profile.mobileprovision" -noverify -out "$TMP/profile.plist"
+            PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$TMP/profile.plist")
+            TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$TMP/profile.plist")
+            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+            cp "$TMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+            IDENTITY_LINE="$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -E 'Apple (Development|Distribution)' | head -n 1)"
+            SIGN_IDENTITY="$(printf '%s' "$IDENTITY_LINE" | sed -E 's/^[[:space:]]*[0-9]+\) [0-9A-F]+ "([^"]+)".*/\1/')"
+            echo "Team $TEAM_ID / $SIGN_IDENTITY / profile $PROFILE_UUID"
+            cd "$BITRISE_SOURCE_DIR/build/iOS"
+            python3 - Unity-iPhone.xcodeproj/project.pbxproj <<'PY'
+            import re, sys
+            path = sys.argv[1]
+            data = open(path, encoding='utf-8').read()
+            data = re.sub(r'^\s*(PROVISIONING_PROFILE_SPECIFIER|PROVISIONING_PROFILE) = .*?;\s*\n', '', data, flags=re.M)
+            open(path, 'w', encoding='utf-8').write(data)
+            PY
+            ARCHIVE="$BITRISE_SOURCE_DIR/build/ios/NEXUS-STRIKE.xcarchive"
+            EXPORT="$BITRISE_SOURCE_DIR/build/ios/export"
+            mkdir -p "$BITRISE_SOURCE_DIR/build/ios" "$BITRISE_DEPLOY_DIR"
+            xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE="$PROFILE_UUID" CODE_SIGN_IDENTITY="$SIGN_IDENTITY" archive
+            cat > "$TMP/ExportOptions.plist" <<EOF
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict>
+            <key>method</key><string>development</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>provisioningProfiles</key><dict><key>com.nexusstrike.game</key><string>$PROFILE_UUID</string></dict>
+            <key>compileBitcode</key><false/>
+            </dict></plist>
+            EOF
+            xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" -exportOptionsPlist "$TMP/ExportOptions.plist"
+            IPA="$(find "$EXPORT" -maxdepth 1 -name '*.ipa' | head -n 1)"
+            test -n "$IPA"
+            cp "$IPA" "$BITRISE_DEPLOY_DIR/NEXUS-STRIKE.ipa"
+            security delete-keychain "$KEYCHAIN" || true
+            ls -lh "$BITRISE_DEPLOY_DIR/NEXUS-STRIKE.ipa"
+    - deploy-to-bitrise-io@3: {}
+    triggers:
+      push:
+      - branch: agents/main
+meta:
+  bitrise.io:
+    stack: osx-xcode-16.4.x
+    machine_type_id: g2.mac.large
