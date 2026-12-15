@@ -133,6 +133,7 @@ public sealed class NexusRound285 : MonoBehaviour
         public int Textured;
         public float Height;
         public bool KeepAlways;
+        public bool Meshy;
     }
 
     // Um personagem so: entre os grupos de modelo em altura humana do
@@ -171,11 +172,41 @@ public sealed class NexusRound285 : MonoBehaviour
             if (r.bounds.size.y > g.Height)
                 g.Height = r.bounds.size.y;
             string tn = top.name;
+            if (tn.StartsWith("NEXUS_Meshy_"))
+                g.Meshy = true;
             if (tn.IndexOf("Weapon", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                 tn.IndexOf("Gun", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                 tn.IndexOf("Rifle", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                 tn.IndexOf("Plate", System.StringComparison.OrdinalIgnoreCase) >= 0)
                 g.KeepAlways = true;
+        }
+
+        // Round 298 (print lobby vazio): o soldado Meshy do lobby tem 1
+        // renderer texturizado e PERDIA a disputa de score pro original
+        // skinned, que o Meshy ja tinha escondido -> lobby sem personagem,
+        // so a plaquinha. Grupo Meshy em altura humana e o personagem
+        // escolhido: fica ele, os outros grupos humanos saem.
+        for (int i = 0; i < groups.Count; i++)
+        {
+            Group g = groups[i];
+            if (!g.Meshy || g.Height < 1.0f)
+                continue;
+            if (!g.Top.gameObject.activeSelf)
+                g.Top.gameObject.SetActive(true);
+            Renderer[] meshyRenderers =
+                g.Top.GetComponentsInChildren<Renderer>(true);
+            for (int j = 0; j < meshyRenderers.Length; j++)
+                if (meshyRenderers[j] != null)
+                    meshyRenderers[j].enabled = true;
+            for (int j = 0; j < groups.Count; j++)
+            {
+                Group other = groups[j];
+                if (other == g || other.KeepAlways || other.Height < 1.0f)
+                    continue;
+                if (other.Top.gameObject.activeSelf)
+                    other.Top.gameObject.SetActive(false);
+            }
+            return;
         }
 
         Group best = null;

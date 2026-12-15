@@ -417,12 +417,12 @@ public static class NexusMobileControls
     public static void DrawSizeControls(Rect area)
     {
         GUIStyle minus = SymbolStyle();
-        minus.fontSize = Mathf.Clamp(Mathf.RoundToInt(area.height * 0.55f), 18, 30);
+        minus.fontSize = Mathf.Clamp(Mathf.RoundToInt(area.height * 0.55f), 18, 42);
         GUIStyle caption = CaptionStyle();
-        caption.fontSize = Mathf.Clamp(Mathf.RoundToInt(area.height * 0.34f), 12, 20);
+        caption.fontSize = Mathf.Clamp(Mathf.RoundToInt(area.height * 0.34f), 12, 30);
         caption.alignment = TextAnchor.MiddleCenter;
 
-        float step = Mathf.Clamp(area.height, 32f, 56f);
+        float step = Mathf.Clamp(area.height, 32f, 80f);
         float third = area.width / 3f;
 
         if (GUI.Button(new Rect(area.x, area.y, step, step), "-", minus))

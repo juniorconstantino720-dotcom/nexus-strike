@@ -7,11 +7,11 @@ using UnityEngine;
 /// </summary>
 public static class NexusVisualTheme
 {
-    public static readonly Color Yellow = new Color(0.43f, 0.58f, 0.36f, 1f);
-    public static readonly Color DeepYellow = new Color(0.29f, 0.40f, 0.28f, 1f);
+    public static readonly Color Yellow = new Color(1.00f, 0.62f, 0.12f, 1f); // Round 298: ambar de verdade (era verde-oliva, PASSE/MOEDAS ilegiveis)
+    public static readonly Color DeepYellow = new Color(0.92f, 0.50f, 0.10f, 1f);
     public static readonly Color Red = new Color(1f, 0.302f, 0.302f, 1f);
     public static readonly Color Ink = new Color(0.008f, 0.028f, 0.038f, 0.96f);
-    public static readonly Color Panel = new Color(0.018f, 0.060f, 0.075f, 0.94f);
+    public static readonly Color Panel = new Color(0.028f, 0.075f, 0.095f, 0.94f);
     public static readonly Color PanelLight = new Color(0.035f, 0.095f, 0.112f, 0.96f);
     public static readonly Color Text = new Color(0.94f, 0.97f, 0.98f, 1f);
     public static readonly Color Muted = new Color(0.68f, 0.79f, 0.82f, 1f);

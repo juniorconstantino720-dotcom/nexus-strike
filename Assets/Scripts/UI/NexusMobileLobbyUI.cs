@@ -47,7 +47,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     {
         owner = lobby;
         account = NexusAccountService.Instance;
-        character = FindObjectOfType<NexusLobbyCharacter>();
+        character = FindAnyObjectByType<NexusLobbyCharacter>();
         if (character == null)
         {
             GameObject characterObject = new GameObject("NEXUS_Lobby_Character");
@@ -146,14 +146,19 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void DrawFullScreenPage(float width, float height, float uiScale)
     {
         Color previous = GUI.color;
-        GUI.color = new Color(0.008f, 0.020f, 0.025f, 0.99f);
+        GUI.color = new Color(0.012f, 0.035f, 0.050f, 0.99f);
         GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
         GUI.color = previous;
 
         float headerHeight = Mathf.Clamp(height * 0.15f, 58f * uiScale, 78f * uiScale);
-        GUI.color = new Color(0.018f, 0.050f, 0.055f, 0.98f);
+        GUI.color = new Color(0.020f, 0.062f, 0.080f, 0.98f);
         GUI.DrawTexture(new Rect(0f, 0f, width, headerHeight), Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(new Rect(0f, headerHeight - 2f * uiScale, width, 2f * uiScale), Texture2D.whiteTexture);
         GUI.color = previous;
+        GUI.Label(new Rect(width - 170f * uiScale, 0f, 158f * uiScale, headerHeight),
+            "NEXUS STRIKE", NexusVisualTheme.Label(Mathf.RoundToInt(11f * uiScale),
+                NexusVisualTheme.Muted, TextAnchor.MiddleRight));
 
         Rect back = new Rect(12f * uiScale, (headerHeight - 42f * uiScale) * 0.5f,
             92f * uiScale, 42f * uiScale);
@@ -379,14 +384,14 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         if(GUI.Button(profile,GUIContent.none,GUIStyle.none)){tab=Tab.Profile;}
         float size=48*z,gap=6*z,right=width-8*z;Rect settings=new Rect(right-size,6*z,size,height-12*z),mail=new Rect(settings.x-size-gap,settings.y,size,settings.height);
         float currencyW=Mathf.Min(80*z,Mathf.Max(56*z,(mail.x-profile.xMax-12*z)*.43f));Rect gems=new Rect(mail.x-currencyW-gap,settings.y,currencyW,settings.height);Rect credits=new Rect(gems.x-currencyW-gap,settings.y,currencyW,settings.height);
-        if(credits.x>profile.xMax+5*z){NexusVisualTheme.DrawAngularPanel(credits,new Color(.015f,.06f,.075f,.78f),new Color(.42f,.34f,.16f,.55f),7*z);DrawCurrencyMark(new Rect(credits.x+3*z,credits.center.y-8*z,16*z,16*z),false);GUI.Label(new Rect(credits.x+19*z,credits.y,credits.width-20*z,credits.height),"MOEDAS +",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.DeepYellow,TextAnchor.MiddleCenter));if(GUI.Button(credits,GUIContent.none,GUIStyle.none))tab=Tab.Store;
-        NexusVisualTheme.DrawAngularPanel(gems,new Color(.015f,.06f,.075f,.78f),new Color(.12f,.48f,.65f,.55f),7*z);DrawCurrencyMark(new Rect(gems.x+3*z,gems.center.y-8*z,16*z,16*z),true);GUI.Label(new Rect(gems.x+19*z,gems.y,gems.width-20*z,gems.height),"GEMAS +",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Cyan,TextAnchor.MiddleCenter));if(GUI.Button(gems,GUIContent.none,GUIStyle.none))tab=Tab.Store;}
+        if(credits.x>profile.xMax+5*z){NexusVisualTheme.DrawAngularPanel(credits,new Color(.015f,.06f,.075f,.78f),new Color(.42f,.34f,.16f,.55f),7*z);DrawCurrencyMark(new Rect(credits.x+3*z,credits.center.y-8*z,16*z,16*z),false);GUI.Label(new Rect(credits.x+19*z,credits.y,credits.width-20*z,credits.height),NexusAccountProgression.Credits+"  +",FitLabel(NexusAccountProgression.Credits+"  +",credits.width-22*z,Mathf.RoundToInt(12*z),Mathf.RoundToInt(9*z),NexusVisualTheme.Yellow,TextAnchor.MiddleCenter));if(GUI.Button(credits,GUIContent.none,GUIStyle.none))tab=Tab.Store;
+        NexusVisualTheme.DrawAngularPanel(gems,new Color(.015f,.06f,.075f,.78f),new Color(.12f,.48f,.65f,.55f),7*z);DrawCurrencyMark(new Rect(gems.x+3*z,gems.center.y-8*z,16*z,16*z),true);GUI.Label(new Rect(gems.x+19*z,gems.y,gems.width-20*z,gems.height),"GEMAS  +",FitLabel("GEMAS  +",gems.width-22*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(8*z),NexusVisualTheme.Cyan,TextAnchor.MiddleCenter));if(GUI.Button(gems,GUIContent.none,GUIStyle.none))tab=Tab.Store;}
         float passW = Mathf.Min(58f*z, currencyW);
         Rect pass = new Rect(credits.x-passW-gap, settings.y, passW, settings.height);
         if (pass.x > profile.xMax + 5f*z)
         {
             NexusVisualTheme.DrawAngularPanel(pass,new Color(.035f,.055f,.065f,.88f),new Color(.72f,.58f,.25f,.78f),7f*z);
-            GUI.Label(new Rect(pass.x+2f*z,pass.y,pass.width-4f*z,pass.height),"PASSE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Yellow,TextAnchor.MiddleCenter));
+            GUI.Label(new Rect(pass.x+2f*z,pass.y,pass.width-4f*z,pass.height),"PASSE "+NexusAccountProgression.PassTier,FitLabel("PASSE "+NexusAccountProgression.PassTier,pass.width-6*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(8*z),NexusVisualTheme.Yellow,TextAnchor.MiddleCenter));
             if(GUI.Button(pass,GUIContent.none,GUIStyle.none)) tab=Tab.Pass;
         }
         DrawHeaderButton(mail,"MAIL","CORREIO",()=>notice="CORREIO / Nenhuma mensagem nova.");DrawHeaderButton(settings,"SETTINGS","CONFIG",()=>tab=Tab.Settings);
@@ -403,16 +408,18 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         private void DrawTeamColumn(float width,float top,float height,float bottomBarHeight)
     {
         float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
-        string[] labels={"JOGAR","ARMAS","PERSONAGENS","EVENTOS","LOJA"};Tab[] tabs={Tab.Play,Tab.Weapons,Tab.Characters,Tab.Events,Tab.Store};
-        int[] iconKinds={4,0,1,3,2};
-        float bw=80*z,bh=48*z,gap=Mathf.Max(1*z,Mathf.Min(4*z,(height-top-bottomBarHeight-10*z-bh*5)/4f)),x=8*z,y=top+4*z;
-        for(int i=0;i<5;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-11*z,r.y+2*z,22*z,22*z),iconKinds[i],selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-19*z,r.width-4*z,16*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(7*z),selected?Color.white:NexusVisualTheme.Muted,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];}}
+        string[] labels={"ARMAS","PERSONAGENS","EVENTOS","LOJA"};Tab[] tabs={Tab.Weapons,Tab.Characters,Tab.Events,Tab.Store};
+        int[] iconKinds={0,1,3,2};
+        float bw=80*z,bh=Mathf.Clamp((height-top-bottomBarHeight-22*z)/4f-4*z,40*z,56*z),gap=4*z,x=8*z,y=top+6*z;
+        for(int i=0;i<4;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-13*z,r.y+3*z,26*z,26*z),iconKinds[i],selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-20*z,r.width-4*z,17*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(7*z),selected?Color.white:NexusVisualTheme.Text,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];}}
     }
 
     private void DrawBottomStatus(float width,float height,float barHeight)
     {
         float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);Color old=GUI.color;GUI.color=new Color(.008f,.035f,.048f,.64f);GUI.DrawTexture(new Rect(0,height-barHeight,width,barHeight),Texture2D.whiteTexture);GUI.color=old;
         Rect invite=new Rect(82*z,height-barHeight+2*z,Mathf.Min(170*z,width*.32f),barHeight-4*z);DrawNavIcon(new Rect(invite.x+4*z,invite.y+2*z,19*z,19*z),1,NexusVisualTheme.Cyan);GUI.Label(new Rect(invite.x+27*z,invite.y,invite.width-30*z,invite.height),"CONVITE DE EQUIPE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft));if(GUI.Button(invite,GUIContent.none,GUIStyle.none)){notice="Convites de equipe / EM BREVE";}
+        if(width>620*z)GUI.Label(new Rect(width*.5f-130*z,height-barHeight,260*z,barHeight),"ARRASTE PARA GIRAR O OPERADOR",NexusVisualTheme.Label(Mathf.RoundToInt(9*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter,false));
+        Rect updateBtn=new Rect(width-196*z,height-barHeight+2*z,82*z,barHeight-4*z);GUI.Label(updateBtn,"ATUALIZAR",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Cyan,TextAnchor.MiddleCenter));if(GUI.Button(updateBtn,GUIContent.none,GUIStyle.none))NexusUpdater.OpenPanel();
         bool online=Application.internetReachability!=NetworkReachability.NotReachable;Rect dot=new Rect(width-104*z,height-barHeight+(barHeight-8*z)*.5f,8*z,8*z);GUI.color=online?new Color(.20f,.82f,.34f,1f):NexusVisualTheme.Red;GUI.DrawTexture(dot,Texture2D.whiteTexture);GUI.color=old;GUI.Label(new Rect(dot.x+12*z,height-barHeight,85*z,barHeight),online?"ONLINE":"OFFLINE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),online?new Color(.48f,.94f,.55f,1f):new Color(1f,.48f,.45f,1f),TextAnchor.MiddleLeft));
     }
 
@@ -433,11 +440,11 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         Rect modeCard=new Rect(rightX,blockY,rightWidth,cardH);NexusVisualTheme.DrawAngularPanel(modeCard,new Color(.008f,.035f,.05f,.94f),new Color(.16f,.68f,.75f,.88f),9*z);
         float arrowW=34*z;DrawVectorLine(new Vector2(modeCard.x+24*z,modeCard.center.y-7*z),new Vector2(modeCard.x+14*z,modeCard.center.y),2.2f*z,NexusVisualTheme.Cyan);DrawVectorLine(new Vector2(modeCard.x+14*z,modeCard.center.y),new Vector2(modeCard.x+24*z,modeCard.center.y+7*z),2.2f*z,NexusVisualTheme.Cyan);
         DrawVectorLine(new Vector2(modeCard.xMax-24*z,modeCard.center.y-7*z),new Vector2(modeCard.xMax-14*z,modeCard.center.y),2.2f*z,NexusVisualTheme.Cyan);DrawVectorLine(new Vector2(modeCard.xMax-14*z,modeCard.center.y),new Vector2(modeCard.xMax-24*z,modeCard.center.y+7*z),2.2f*z,NexusVisualTheme.Cyan);
-        GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+5*z,modeCard.width-arrowW*2,23*z),ModeNames[mode],FitLabel(ModeNames[mode],modeCard.width-arrowW*2-4*z,Mathf.RoundToInt(15*z),14,NexusVisualTheme.Text,TextAnchor.MiddleCenter));GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+29*z,modeCard.width-arrowW*2,17*z),mode==0?"CONTRA BOTS":mode==1?"SITES A/B / PLANTAR E DEFUSAR":mode==3?"ALVOS / MUNICAO INFINITA":"SQUAD / CONTRA IA",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter,false));
+        GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+5*z,modeCard.width-arrowW*2,23*z),ModeNames[mode],FitLabel(ModeNames[mode],modeCard.width-arrowW*2-4*z,Mathf.RoundToInt(15*z),14,NexusVisualTheme.Text,TextAnchor.MiddleCenter));GUI.Label(new Rect(modeCard.x+arrowW,modeCard.y+29*z,modeCard.width-arrowW*2,17*z),mode==0?"VIELAS  /  5V5 CONTRA BOTS":mode==1?"SITES A/B  /  PLANTAR E DEFUSAR":mode==3?"ESTANDE  /  MUNICAO INFINITA":"SQUAD TATICO  /  CONTRA IA",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),NexusVisualTheme.Muted,TextAnchor.MiddleCenter,false));
         Rect prev=new Rect(modeCard.x,modeCard.y,arrowW,modeCard.height),next=new Rect(modeCard.xMax-arrowW,modeCard.y,arrowW,modeCard.height);if(GUI.Button(prev,GUIContent.none,GUIStyle.none))mode=(mode+ModeNames.Length-1)%ModeNames.Length;if(GUI.Button(next,GUIContent.none,GUIStyle.none))mode=(mode+1)%ModeNames.Length;if(GUI.Button(new Rect(modeCard.x+arrowW,modeCard.y,modeCard.width-arrowW*2,modeCard.height),GUIContent.none,GUIStyle.none))modeSelectionOpen=!modeSelectionOpen;
         // Round 7: featured-skin showcase (rarity + StatTrak kills).
-        Rect showcase=new Rect(14*z,top+8*z,Mathf.Min(240*z,width*.34f),52*z);NexusVisualTheme.DrawAngularPanel(showcase,new Color(.02f,.05f,.07f,.90f),new Color(.85f,.65f,.15f,.85f),8*z);GUI.Label(new Rect(showcase.x+8*z,showcase.y+3*z,showcase.width-16*z,18*z),"VITRINE - SKIN EM DESTAQUE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Muted,TextAnchor.MiddleLeft,false));GUI.Label(new Rect(showcase.x+8*z,showcase.y+20*z,showcase.width-16*z,26*z),NexusWeaponSystem.CurrentSkinName+" ["+NexusWeaponSystem.CurrentSkinRarity+"]  KILLS "+NexusWeaponSystem.CurrentSkinKills,NexusVisualTheme.Label(Mathf.RoundToInt(14*z),NexusVisualTheme.Yellow,TextAnchor.MiddleLeft));
-        Rect play=new Rect(rightX,modeCard.yMax+gap,rightWidth,playH);NexusVisualTheme.DrawAngularPanel(play,new Color(.96f,.31f,.045f,1f),new Color(1f,.64f,.25f,1f),11*z);float playPulse=0.96f+Mathf.Sin(Time.unscaledTime*2.1f)*0.04f;GUI.color=new Color(1f,playPulse,playPulse,1f);GUI.DrawTexture(play,NexusVisualTheme.OrangeGradient);GUI.color=Color.white;float shineWidth=play.width*0.18f;float shineX=Mathf.PingPong(Time.unscaledTime*play.width*0.42f,Mathf.Max(1f,play.width-shineWidth));GUI.color=new Color(1f,1f,1f,0.12f+Mathf.Sin(Time.unscaledTime*1.7f)*0.025f);GUI.DrawTexture(new Rect(play.x+shineX,play.y+3f*z,shineWidth,play.height-6f*z),Texture2D.whiteTexture);GUI.color=Color.white;
+        Rect showcase=new Rect(96*z,bottom-58*z,Mathf.Min(210*z,width*.30f),52*z);NexusVisualTheme.DrawAngularPanel(showcase,new Color(.02f,.05f,.07f,.90f),new Color(.85f,.65f,.15f,.85f),8*z);GUI.Label(new Rect(showcase.x+8*z,showcase.y+3*z,showcase.width-16*z,18*z),"VITRINE - SKIN EM DESTAQUE",NexusVisualTheme.Label(Mathf.RoundToInt(10*z),NexusVisualTheme.Muted,TextAnchor.MiddleLeft,false));string skinLine=NexusWeaponSystem.CurrentSkinName+" ["+NexusWeaponSystem.CurrentSkinRarity+"]  KILLS "+NexusWeaponSystem.CurrentSkinKills;GUI.Label(new Rect(showcase.x+8*z,showcase.y+20*z,showcase.width-16*z,26*z),skinLine,FitLabel(skinLine,showcase.width-18*z,Mathf.RoundToInt(14*z),Mathf.RoundToInt(10*z),NexusVisualTheme.Yellow,TextAnchor.MiddleLeft));
+        Rect play=new Rect(rightX,modeCard.yMax+gap,rightWidth,playH);NexusVisualTheme.DrawAngularPanel(play,new Color(.96f,.31f,.045f,1f),new Color(1f,.64f,.25f,1f),11*z);float playPulse=0.96f+Mathf.Sin(Time.unscaledTime*2.1f)*0.04f;GUI.color=new Color(1f,playPulse,playPulse,1f);GUI.DrawTexture(play,NexusVisualTheme.OrangeGradient);GUI.color=Color.white;GUI.color=new Color(1f,1f,1f,0.16f);GUI.DrawTexture(new Rect(play.x+6f*z,play.y+3f*z,play.width-12f*z,2f*z),Texture2D.whiteTexture);GUI.color=Color.white;
         GUI.Label(new Rect(play.x+4*z,play.y+2*z,play.width-8*z,32*z),"JOGAR",NexusVisualTheme.Label(Mathf.RoundToInt(24*z),Color.white,TextAnchor.MiddleCenter));GUI.Label(new Rect(play.x+4*z,play.y+33*z,play.width-8*z,20*z),"BUSCAR PARTIDA",NexusVisualTheme.Label(Mathf.RoundToInt(12*z),new Color(1f,.94f,.88f,1f),TextAnchor.MiddleCenter));
         if(GUI.Button(play,GUIContent.none,GUIStyle.none)){StartMatch();}if(modeSelectionOpen)DrawModeSelection(modeCard,width,bottom);
     }
@@ -947,54 +954,65 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                     }
     }
 
+    // Round 298: configuracoes estilo referencia - dois cards (mira /
+    // jogo), toggles com pill, FPS e graficos segmentados, tudo escalado
+    // pelo DPI e preenchendo a tela (antes unit travava em 72px e sobrava
+    // metade da tela vazia no iPhone, com titulo duplicado).
     private void DrawSettings(float top, float bottom, float w)
     {
-        float x = 16f;
-        float contentW = Mathf.Max(180f, w - 32f);
-        float contentTop = top + 6f;
-        float contentHeight = Mathf.Max(120f, bottom - contentTop - 4f);
+        float z = Mathf.Clamp(Screen.dpi > 0f ? Screen.dpi / 160f :
+            (Application.isMobilePlatform ? 2.5f : 1f), 1f, 3f);
+        float x = 14f * z;
+        float contentW = Mathf.Max(180f, w - 28f * z);
+        float contentTop = top + 8f * z;
+        float contentHeight = Mathf.Max(120f, bottom - contentTop - 8f * z);
         bool compact = contentHeight < 350f;
 
         NexusVisualTheme.DrawAngularPanel(
             new Rect(x, contentTop, contentW, contentHeight),
-            new Color(0.018f, 0.035f, 0.055f, 0.96f), NexusVisualTheme.Yellow, 12f);
+            new Color(0.016f, 0.045f, 0.062f, 0.97f),
+            new Color(0.16f, 0.42f, 0.50f, 0.80f), 12f);
 
         if (!editingHud)
         {
-            DrawSettingsContent(x, contentTop, contentW, contentHeight);
+            DrawSettingsContent(x, contentTop, contentW, contentHeight, z);
             return;
         }
 
-        float headerY = contentTop + 6f;
-        GUI.Label(new Rect(x + 14f, headerY, contentW - 170f, 30f), "EDITOR DE HUD", cardTitle);
-        if (GUI.Button(new Rect(x + contentW - 150f, headerY, 136f, 38f), "VOLTAR", nav))
+        float headerY = contentTop + 6f * z;
+        GUI.Label(new Rect(x + 14f * z, headerY, contentW - 170f * z, 30f * z),
+            "EDITOR DE HUD", cardTitle);
+        if (GUI.Button(new Rect(x + contentW - 150f * z, headerY, 136f * z, 38f * z),
+                "VOLTAR", nav))
             editingHud = false;
 
-        GUI.Label(new Rect(x + 14f, headerY + 32f, contentW - 28f, 22f),
+        GUI.Label(new Rect(x + 14f * z, headerY + 32f * z, contentW - 28f * z, 22f * z),
             "TOQUE EM UM ITEM PARA SELECIONAR  /  ARRASTE PARA MOVER  /  USE O CANTO PARA REDIMENSIONAR",
             tiny);
 
-        float actionHeight = compact ? 42f : 50f;
-        float actionY = contentTop + contentHeight - actionHeight - 10f;
-        float previewY = headerY + (compact ? 58f : 64f);
-        float previewHeight = Mathf.Max(compact ? 70f : 92f, actionY - previewY - 8f);
-        Rect preview = new Rect(x + 12f, previewY, contentW - 24f, previewHeight);
+        float actionHeight = compact ? 42f * z : 50f * z;
+        float actionY = contentTop + contentHeight - actionHeight - 10f * z;
+        float previewY = headerY + (compact ? 58f * z : 64f * z);
+        float previewHeight = Mathf.Max(compact ? 70f * z : 92f * z,
+            actionY - previewY - 8f * z);
+        Rect preview = new Rect(x + 12f * z, previewY, contentW - 24f * z, previewHeight);
         NexusHUDLayout.DrawEditor(preview);
 
-        float gap = 7f;
-        float actionWidth = (contentW - 28f - gap * 2f) / 3f;
-        if (GUI.Button(new Rect(x + 14f, actionY, actionWidth, actionHeight), "PADRAO", nav))
+        float gap = 7f * z;
+        float actionWidth = (contentW - 28f * z - gap * 2f) / 3f;
+        if (GUI.Button(new Rect(x + 14f * z, actionY, actionWidth, actionHeight),
+                "PADRAO", nav))
         {
             NexusHUDLayout.Reset();
             notice = "HUD restaurado.";
         }
-        if (GUI.Button(new Rect(x + 14f + actionWidth + gap, actionY, actionWidth, actionHeight),
-            "VOLTAR", nav))
+        if (GUI.Button(new Rect(x + 14f * z + actionWidth + gap, actionY,
+                actionWidth, actionHeight), "VOLTAR", nav))
         {
             editingHud = false;
         }
-        if (GUI.Button(new Rect(x + 14f + (actionWidth + gap) * 2f, actionY, actionWidth, actionHeight),
-            "SALVAR", navSelected))
+        if (GUI.Button(new Rect(x + 14f * z + (actionWidth + gap) * 2f, actionY,
+                actionWidth, actionHeight), "SALVAR", navSelected))
         {
             NexusHUDLayout.Save();
             notice = "HUD salvo neste dispositivo.";
@@ -1002,33 +1020,45 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         }
     }
 
-
-    // Settings apply immediately on change (no separate save buttons), and
-    // use two columns in landscape so every control fits an iPhone screen
-    // without scrolling. Previously ADS/FPS rows were hidden when compact.
-    private void DrawSettingsContent(float x, float contentTop, float contentW, float contentHeight)
+    private void DrawSettingsCard(Rect card, string title, float z)
     {
-        float y = contentTop + 8f;
-        GUI.Label(new Rect(x + 14f, y, contentW - 164f, 28f), "CONFIGURAÇÕES", cardTitle);
-        if (GUI.Button(new Rect(x + contentW - 142f, y - 1f, 128f, 40f), "SAIR DA CONTA", FitLabel("SAIR DA CONTA", 124f, nav.fontSize, 10, nav.normal.textColor, TextAnchor.MiddleCenter)))
-            SignOut();
-        y += 42f;
+        NexusVisualTheme.DrawAngularPanel(card,
+            new Color(0.022f, 0.058f, 0.078f, 0.98f),
+            new Color(0.14f, 0.38f, 0.46f, 0.75f), 10f);
+        Color old = GUI.color;
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(new Rect(card.x + 12f * z, card.y + 12f * z, 4f * z, 18f * z),
+            Texture2D.whiteTexture);
+        GUI.color = old;
+        GUI.Label(new Rect(card.x + 24f * z, card.y + 6f * z,
+                card.width - 36f * z, 30f * z), title,
+            FitLabel(title, card.width - 40f * z, Mathf.RoundToInt(14f * z),
+                Mathf.RoundToInt(10f * z), NexusVisualTheme.Text, TextAnchor.MiddleLeft));
+    }
 
-        float available = contentHeight - (y - contentTop) - 8f;
-        float unit = Mathf.Clamp(available / 8.6f, 32f, 72f); // Round 13: +1 row (ATUALIZAR section)
+    // Settings apply immediately on change (no separate save buttons).
+    private void DrawSettingsContent(float x, float contentTop, float contentW,
+        float contentHeight, float z)
+    {
+        float unit = Mathf.Clamp(contentHeight / 8.4f, 30f * z, 56f * z);
         bool twoColumns = contentW >= 620f;
-        float colW = twoColumns ? (contentW - 42f) * 0.5f : contentW - 28f;
-        float leftX = x + 14f;
-        float rightX = twoColumns ? leftX + colW + 14f : leftX;
-        float leftY = y + unit * 0.55f;
-        float rightY = twoColumns ? y + unit * 0.55f : y + unit * 5.1f;
+        float colW = twoColumns ? (contentW - 42f * z) * 0.5f : contentW - 28f * z;
+        float leftX = x + 14f * z;
+        float rightX = twoColumns ? leftX + colW + 14f * z : leftX;
+        float cardsY = contentTop + 10f * z;
+        float cardsH = twoColumns ? unit * 5.55f : unit * 9.6f;
 
-        GUI.Label(new Rect(leftX, leftY - unit * 0.52f, colW, unit * 0.5f),
-            "MIRA E CONTROLES", cardTitle);
-        GUI.Label(new Rect(rightX, rightY - unit * 0.52f, colW, unit * 0.5f),
-            "JOGO E GRAFICOS", cardTitle);
-        float sensitivity = DrawSettingsSlider(leftX, leftY, colW, unit,
-            "SENSIBILIDADE DA MIRA", NexusMobileControls.LookSensitivity, 0.03f, 0.30f, "0.00");
+        DrawSettingsCard(new Rect(leftX, cardsY, colW, cardsH),
+            "MIRA E CONTROLES", z);
+        if (twoColumns)
+            DrawSettingsCard(new Rect(rightX, cardsY, colW, cardsH),
+                "JOGO E GRAFICOS", z);
+
+        float leftY = cardsY + unit * 0.78f;
+        float sensitivity = DrawSettingsSlider(leftX + 14f * z, leftY,
+            colW - 28f * z, unit, z,
+            "SENSIBILIDADE DA MIRA", NexusMobileControls.LookSensitivity,
+            0.03f, 0.30f, "0.00");
         if (Mathf.Abs(sensitivity - NexusMobileControls.LookSensitivity) > 0.0005f)
         {
             NexusMobileControls.SetLookSensitivity(sensitivity);
@@ -1037,8 +1067,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         }
         leftY += unit * 1.15f;
 
-        float ads = DrawSettingsSlider(leftX, leftY, colW, unit,
-            "SENSIBILIDADE ADS", NexusMobileControls.AimLookSensitivity, 0.02f, 0.25f, "0.00");
+        float ads = DrawSettingsSlider(leftX + 14f * z, leftY, colW - 28f * z,
+            unit, z, "SENSIBILIDADE ADS",
+            NexusMobileControls.AimLookSensitivity, 0.02f, 0.25f, "0.00");
         if (Mathf.Abs(ads - NexusMobileControls.AimLookSensitivity) > 0.0005f)
         {
             NexusMobileControls.SetAimLookSensitivity(ads);
@@ -1047,89 +1078,130 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         }
         leftY += unit * 1.15f;
 
-        float gyroSens = DrawSettingsSlider(leftX, leftY, colW, unit,
-            "SENSIBILIDADE GIROSCÓPIO", NexusMobileControls.GyroSensitivity, 0.2f, 3f, "0.0");
+        float gyroSens = DrawSettingsSlider(leftX + 14f * z, leftY,
+            colW - 28f * z, unit, z, "SENSIBILIDADE GIROSCÓPIO",
+            NexusMobileControls.GyroSensitivity, 0.2f, 3f, "0.0");
         if (Mathf.Abs(gyroSens - NexusMobileControls.GyroSensitivity) > 0.005f)
             NexusMobileControls.SetGyroSensitivity(gyroSens);
         leftY += unit * 1.15f;
 
-        float volume = DrawSettingsSlider(leftX, leftY, colW, unit,
-            "VOLUME", PlayerPrefs.GetFloat(NexusMobilePerformance.MasterVolumeKey, 1f), 0f, 1f, "0%");
+        float volume = DrawSettingsSlider(leftX + 14f * z, leftY,
+            colW - 28f * z, unit, z, "VOLUME",
+            PlayerPrefs.GetFloat(NexusMobilePerformance.MasterVolumeKey, 1f),
+            0f, 1f, "0%");
         if (Mathf.Abs(volume - AudioListener.volume) > 0.005f)
             NexusMobilePerformance.SetMasterVolume(volume);
 
-        if (DrawSettingsToggle(rightX, rightY, colW, unit,
-                "GIROSCÓPIO", NexusMobileControls.GyroEnabled))
+        float rightY = twoColumns ? cardsY + unit * 0.78f
+            : cardsY + unit * 5.55f;
+        if (!twoColumns)
+            DrawSettingsCard(new Rect(rightX, rightY - unit * 0.55f, colW,
+                unit * 5.55f), "JOGO E GRAFICOS", z);
+
+        if (DrawSettingsToggle(rightX + 14f * z, rightY, colW - 28f * z,
+                unit, z, "GIROSCÓPIO", NexusMobileControls.GyroEnabled))
             NexusMobileControls.SetGyroEnabled(!NexusMobileControls.GyroEnabled);
         rightY += unit;
 
-        if (DrawSettingsToggle(rightX, rightY, colW, unit,
-                "AIM ASSIST", NexusMobileControls.AimAssistEnabled))
-            NexusMobileControls.SetAimAssistEnabled(!NexusMobileControls.AimAssistEnabled);
+        if (DrawSettingsToggle(rightX + 14f * z, rightY, colW - 28f * z,
+                unit, z, "AIM ASSIST", NexusMobileControls.AimAssistEnabled))
+            NexusMobileControls.SetAimAssistEnabled(
+                !NexusMobileControls.AimAssistEnabled);
         rightY += unit;
 
+        int[] fpsOptions = { 30, 60, 90, 120 };
         int targetFps = PlayerPrefs.GetInt(NexusMobilePerformance.TargetFpsKey, 60);
-        if (GUI.Button(new Rect(rightX, rightY, colW, unit * 0.92f),
-                "FPS ALVO: " + targetFps, nav))
+        int fpsIndex = 1;
+        for (int i = 0; i < fpsOptions.Length; i++)
+            if (fpsOptions[i] == targetFps)
+                fpsIndex = i;
+        int pickedFps = DrawSettingsSegmented(rightX + 14f * z, rightY,
+            colW - 28f * z, unit, z, "FPS ALVO",
+            new[] { "30", "60", "90", "120" }, fpsIndex);
+        if (pickedFps >= 0 && fpsOptions[pickedFps] != targetFps)
         {
-            int next = targetFps >= 120 ? 30 : targetFps >= 90 ? 120 :
-                targetFps >= 60 ? 90 : 60;
-            NexusMobilePerformance.SetTargetFrameRate(next);
+            NexusMobilePerformance.SetTargetFrameRate(fpsOptions[pickedFps]);
             notice = "FPS alvo: " + NexusMobilePerformance.TargetFrameRate +
                 " (limitado pela tela).";
         }
         rightY += unit;
 
-        string[] qualityNames = { "PERFORMANCE", "EQUILIBRADO", "QUALIDADE" };
         int quality = NexusMobilePerformance.QualityPreset;
-        if (GUI.Button(new Rect(rightX, rightY, colW, unit * 0.92f),
-                "GRÁFICOS: " + qualityNames[quality], nav))
-            NexusMobilePerformance.SetQualityPreset((quality + 1) % 3);
+        int pickedQuality = DrawSettingsSegmented(rightX + 14f * z, rightY,
+            colW - 28f * z, unit, z, "GRÁFICOS",
+            new[] { "PERFORMANCE", "EQUILIBRADO", "QUALIDADE" }, quality);
+        if (pickedQuality >= 0 && pickedQuality != quality)
+            NexusMobilePerformance.SetQualityPreset(pickedQuality);
         rightY += unit;
 
         bool showFps = PlayerPrefs.GetInt("NEXUS_SHOW_FPS", 0) == 1;
-        if (DrawSettingsToggle(rightX, rightY, colW, unit,
-                "CONTADOR DE FPS", showFps))
+        if (DrawSettingsToggle(rightX + 14f * z, rightY, colW - 28f * z,
+                unit, z, "CONTADOR DE FPS", showFps))
         {
             PlayerPrefs.SetInt("NEXUS_SHOW_FPS", showFps ? 0 : 1);
             PlayerPrefs.Save();
         }
-        rightY += unit;
 
-        float bottomY = Mathf.Max(leftY + unit * 1.15f, rightY);
+        float bottomY = cardsY + cardsH + 8f * z;
         NexusVisualTheme.DrawAngularPanel(
-            new Rect(x + 14f, bottomY, contentW - 28f, unit * 0.92f),
-            new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
+            new Rect(x + 14f * z, bottomY, contentW - 28f * z, unit * 0.92f),
+            new Color(0.022f, 0.058f, 0.078f, 0.98f),
+            new Color(0.14f, 0.38f, 0.46f, 0.75f), 8f);
         NexusMobileControls.DrawSizeControls(
-            new Rect(x + 22f, bottomY + 2f, contentW - 44f, unit * 0.92f - 4f));
-        bottomY += unit;
+            new Rect(x + 22f * z, bottomY + 2f * z,
+                contentW - 44f * z, unit * 0.92f - 4f * z));
+        bottomY += unit + 4f * z;
 
-        if (GUI.Button(new Rect(x + 14f, bottomY, contentW - 28f, unit * 0.92f),
-                "PERSONALIZAR HUD  >", navSelected))
+        float rowH = unit * 0.92f;
+        float hudW = (contentW - 28f * z) * 0.27f;
+        float signW = (contentW - 28f * z) * 0.22f;
+        float updateW = contentW - 28f * z - hudW - signW - 16f * z;
+        Rect hudBtn = new Rect(x + 14f * z, bottomY, hudW, rowH);
+        NexusVisualTheme.DrawAngularPanel(hudBtn,
+            new Color(0.022f, 0.058f, 0.078f, 0.98f), NexusVisualTheme.Cyan, 8f);
+        GUI.Label(hudBtn, "PERSONALIZAR HUD  >",
+            FitLabel("PERSONALIZAR HUD  >", hudW - 12f * z,
+                Mathf.RoundToInt(12f * z), Mathf.RoundToInt(9f * z),
+                NexusVisualTheme.Cyan, TextAnchor.MiddleCenter));
+        if (GUI.Button(hudBtn, GUIContent.none, GUIStyle.none))
         {
             editingHud = true;
             GUI.FocusControl(null);
         }
-        bottomY += unit;
 
-        // Round 13: ATUALIZAR section inside Settings (iOS + Android).
-        NexusVisualTheme.DrawAngularPanel(
-            new Rect(x + 14f, bottomY, contentW - 28f, unit * 0.92f),
-            new Color(0.035f, 0.055f, 0.075f, 0.98f), NexusVisualTheme.Cyan, 8f);
+        Rect updatePanel = new Rect(hudBtn.xMax + 8f * z, bottomY, updateW, rowH);
+        NexusVisualTheme.DrawAngularPanel(updatePanel,
+            new Color(0.022f, 0.058f, 0.078f, 0.98f),
+            new Color(0.14f, 0.38f, 0.46f, 0.75f), 8f);
         NexusUpdater.DrawSettingsRow(
-            new Rect(x + 24f, bottomY + 4f, contentW - 48f, unit * 0.92f - 8f), nav);
+            new Rect(updatePanel.x + 12f * z, bottomY + 4f * z,
+                updateW - 24f * z, rowH - 8f * z), nav);
+
+        Rect signBtn = new Rect(updatePanel.xMax + 8f * z, bottomY, signW, rowH);
+        NexusVisualTheme.DrawAngularPanel(signBtn,
+            new Color(0.05f, 0.03f, 0.035f, 0.98f),
+            new Color(0.55f, 0.25f, 0.25f, 0.80f), 8f);
+        GUI.Label(signBtn, "SAIR DA CONTA",
+            FitLabel("SAIR DA CONTA", signW - 12f * z,
+                Mathf.RoundToInt(12f * z), Mathf.RoundToInt(9f * z),
+                new Color(1f, 0.55f, 0.50f, 1f), TextAnchor.MiddleCenter));
+        if (GUI.Button(signBtn, GUIContent.none, GUIStyle.none))
+            SignOut();
     }
 
     private float DrawSettingsSlider(float x, float y, float w, float unit,
-        string label, float value, float min, float max, string format)
+        float z, string label, float value, float min, float max, string format)
     {
         string shown = format == "0%"
             ? Mathf.RoundToInt(value * 100f) + "%"
             : value.ToString(format);
-        GUI.Label(new Rect(x, y, w, unit * 0.42f), label + "  " + shown,
-            FitLabel(label + "  " + shown, w, cardTitle.fontSize, 13,
-                NexusVisualTheme.Text, TextAnchor.MiddleLeft));
-        // Round 9: thick touch-friendly track + big thumb (was hairline).
+        GUI.Label(new Rect(x, y, w * 0.78f, unit * 0.42f), label,
+            FitLabel(label, w * 0.78f, Mathf.RoundToInt(12f * z),
+                Mathf.RoundToInt(9f * z), NexusVisualTheme.Text,
+                TextAnchor.MiddleLeft));
+        GUI.Label(new Rect(x + w * 0.78f, y, w * 0.22f, unit * 0.42f), shown,
+            NexusVisualTheme.Label(Mathf.RoundToInt(12f * z),
+                NexusVisualTheme.Yellow, TextAnchor.MiddleRight));
         if (sliderTrack == null)
         {
             sliderTrack = new GUIStyle(GUI.skin.horizontalSlider)
@@ -1142,25 +1214,80 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 fixedHeight = 30f
             };
         }
+        sliderThumb.fixedWidth = 15f * z;
+        sliderThumb.fixedHeight = 15f * z;
         Rect track = new Rect(x, y + unit * 0.50f, w, unit * 0.52f);
         Color oldColor = GUI.color;
-        GUI.color = new Color(0.08f, 0.16f, 0.18f, 1f);
-        GUI.DrawTexture(new Rect(track.x, track.center.y - 5f, track.width, 10f),
-            Texture2D.whiteTexture);
-        GUI.color = NexusVisualTheme.Cyan;
+        float barH = Mathf.Max(5f, unit * 0.13f);
+        GUI.color = new Color(0.10f, 0.20f, 0.24f, 1f);
+        GUI.DrawTexture(new Rect(track.x, track.center.y - barH * 0.5f,
+            track.width, barH), Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Yellow;
         float frac = max > min ? Mathf.Clamp01((value - min) / (max - min)) : 0f;
-        GUI.DrawTexture(new Rect(track.x, track.center.y - 5f,
-            track.width * frac, 10f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(track.x, track.center.y - barH * 0.5f,
+            track.width * frac, barH), Texture2D.whiteTexture);
         GUI.color = oldColor;
         return GUI.HorizontalSlider(track, value, min, max,
             sliderTrack, sliderThumb);
     }
 
     private bool DrawSettingsToggle(float x, float y, float w, float unit,
-        string label, bool on)
+        float z, string label, bool on)
     {
-        return GUI.Button(new Rect(x, y, w, unit * 0.92f),
-            label + (on ? ": LIGADO" : ": DESLIGADO"), on ? navSelected : nav);
+        Rect row = new Rect(x, y, w, unit * 0.92f);
+        GUI.Label(new Rect(row.x, row.y, row.width * 0.62f, row.height), label,
+            FitLabel(label, row.width * 0.62f, Mathf.RoundToInt(12f * z),
+                Mathf.RoundToInt(9f * z), NexusVisualTheme.Text,
+                TextAnchor.MiddleLeft));
+        float pillW = 92f * z;
+        float pillH = unit * 0.60f;
+        Rect pill = new Rect(row.xMax - pillW, row.center.y - pillH * 0.5f,
+            pillW, pillH);
+        NexusVisualTheme.DrawAngularPanel(pill,
+            on ? new Color(0.05f, 0.35f, 0.38f, 1f)
+               : new Color(0.10f, 0.16f, 0.19f, 1f),
+            on ? NexusVisualTheme.Cyan
+               : new Color(0.30f, 0.42f, 0.46f, 0.80f), 8f);
+        GUI.Label(pill, on ? "LIGADO" : "DESLIGADO",
+            NexusVisualTheme.Label(Mathf.RoundToInt(10f * z),
+                on ? Color.white : NexusVisualTheme.Muted, TextAnchor.MiddleCenter));
+        float knob = pillH * 0.72f;
+        DrawIconCircle(new Rect(
+            on ? pill.xMax - knob - 4f * z : pill.x + 4f * z,
+            pill.center.y - knob * 0.5f, knob, knob), Color.white);
+        return GUI.Button(row, GUIContent.none, GUIStyle.none);
+    }
+
+    private int DrawSettingsSegmented(float x, float y, float w, float unit,
+        float z, string label, string[] options, int selected)
+    {
+        Rect row = new Rect(x, y, w, unit * 0.92f);
+        GUI.Label(new Rect(row.x, row.y, row.width * 0.30f, row.height), label,
+            FitLabel(label, row.width * 0.30f, Mathf.RoundToInt(12f * z),
+                Mathf.RoundToInt(9f * z), NexusVisualTheme.Text,
+                TextAnchor.MiddleLeft));
+        float segX = row.x + row.width * 0.32f;
+        float segW = (row.xMax - segX) / options.Length;
+        int picked = -1;
+        for (int i = 0; i < options.Length; i++)
+        {
+            Rect seg = new Rect(segX + i * segW + 2f * z,
+                row.center.y - unit * 0.30f, segW - 4f * z, unit * 0.60f);
+            bool isSelected = i == selected;
+            NexusVisualTheme.DrawAngularPanel(seg,
+                isSelected ? new Color(0.85f, 0.42f, 0.06f, 1f)
+                           : new Color(0.08f, 0.15f, 0.19f, 1f),
+                isSelected ? NexusVisualTheme.Yellow
+                           : new Color(0.28f, 0.42f, 0.48f, 0.75f), 7f);
+            GUI.Label(seg, options[i],
+                FitLabel(options[i], seg.width - 6f * z,
+                    Mathf.RoundToInt(11f * z), Mathf.RoundToInt(7f * z),
+                    isSelected ? Color.white : NexusVisualTheme.Muted,
+                    TextAnchor.MiddleCenter));
+            if (GUI.Button(seg, GUIContent.none, GUIStyle.none))
+                picked = i;
+        }
+        return picked;
     }
 
     private void DrawProfile(float top, float bottom, float w)
@@ -1254,7 +1381,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         PlayerPrefs.Save();
         if (mode == 1)
         {
-            NexusDefuseObjective objective = FindObjectOfType<NexusDefuseObjective>();
+            NexusDefuseObjective objective = FindAnyObjectByType<NexusDefuseObjective>();
             if (objective != null)
                 objective.ActivateIfSelected();
         }

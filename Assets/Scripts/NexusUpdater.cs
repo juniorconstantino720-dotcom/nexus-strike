@@ -98,6 +98,16 @@ public sealed class NexusUpdater : MonoBehaviour
         StartCoroutine(AutoCheck());
     }
 
+    /// <summary>Round 298: abre o painel a partir da barra do lobby. O
+    /// botao flutuante so aparece quando ha update (limpa lobby/config).</summary>
+    public static void OpenPanel()
+    {
+        if (Instance == null)
+            return;
+        Instance.panelOpen = true;
+        Instance.StartCoroutine(Instance.Check(true));
+    }
+
     /// <summary>Settings section (Configuracoes &gt; ATUALIZAR), drawn by the
     /// lobby settings screens. Same check/install flow as the lobby panel.</summary>
     public static void DrawSettingsRow(Rect rect, GUIStyle buttonStyle)
@@ -110,17 +120,19 @@ public sealed class NexusUpdater : MonoBehaviour
             info += "  -  " + updater.status;
         if (info.Length > 92)
             info = info.Substring(0, 92);
-        GUI.Label(new Rect(rect.x, rect.y, rect.width - 218f, rect.height),
-            info, NexusVisualTheme.Label(13, NexusVisualTheme.Text));
+        float buttonW = Mathf.Clamp(rect.width * 0.34f, 170f, 320f);
+        int fontSize = Mathf.Clamp(Mathf.RoundToInt(rect.height * 0.34f), 13, 24);
+        GUI.Label(new Rect(rect.x, rect.y, rect.width - buttonW - 8f, rect.height),
+            info, NexusVisualTheme.Label(fontSize, NexusVisualTheme.Text));
         if (updater == null)
             return;
         if (updater.state == State.UpdateAvailable)
         {
-            if (GUI.Button(new Rect(rect.xMax - 210f, rect.y, 210f, rect.height),
+            if (GUI.Button(new Rect(rect.xMax - buttonW, rect.y, buttonW, rect.height),
                     "INSTALAR BUILD " + updater.latestBuild, buttonStyle))
                 updater.Install(PlatformPrefix == "android" ? "download" : "junioripas");
         }
-        else if (GUI.Button(new Rect(rect.xMax - 210f, rect.y, 210f, rect.height),
+        else if (GUI.Button(new Rect(rect.xMax - buttonW, rect.y, buttonW, rect.height),
                 updater.state == State.Checking ? "VERIFICANDO..." : "VERIFICAR ATUALIZACAO",
                 buttonStyle))
         {
@@ -306,9 +318,12 @@ public sealed class NexusUpdater : MonoBehaviour
         float x = Mathf.Max(10f, w * 0.015f);
         float y = h - btnH - Mathf.Clamp(h * 0.16f, 76f, 120f);
 
-        string label = state == State.UpdateAvailable
-            ? "ATUALIZAR (!)"
-            : "ATUALIZAR";
+        // Round 298: sem update disponivel, nada flutuando sobre o lobby
+        // nem sobre as configuracoes (o acesso fica na barra do lobby e
+        // na linha ATUALIZAR das configuracoes).
+        if (state != State.UpdateAvailable && !panelOpen)
+            return;
+        string label = "ATUALIZAR (!)";
         if (GUI.Button(new Rect(x, y, btnW, btnH), label, buttonStyle))
         {
             panelOpen = true;
