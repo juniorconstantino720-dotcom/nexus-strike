@@ -7,8 +7,7 @@ using UnityEngine.Rendering;
 /// estilo Standoff 2, 100% procedural e aditivo (nao edita sistemas
 /// existentes, nao desativa GameObject de player/camera/bot):
 ///  - MAPA: cover texturizado (caixas de madeira, containers corrugados,
-///    barreiras listradas, cones, floreiras/arvores), sites A/B pintados
-///    no chao com letra, faixas de pedestres extras e placas de rua.
+///    barreiras listradas, cones, floreiras/arvores), faixas de pedestres extras e placas de rua.
 ///  - BOTS: detalhes no soldado procedural (joelheiras, luvas, radio com
 ///    antena, faixa de time no capacete, carregador na arma) + placa
 ///    discreta com nome e barra de vida sobre a cabeca (some longe/morto).
@@ -64,8 +63,6 @@ public sealed class NexusRound12 : MonoBehaviour
     private static Material leafMat;
     private static Material trunkMat;
     private static Material planterMat;
-    private static Material siteMatA;
-    private static Material siteMatB;
     private static Material gloveMat;
     private static Material sleeveMat;
     private static Material skinMat;
@@ -254,8 +251,6 @@ public sealed class NexusRound12 : MonoBehaviour
         leafMat = MakeMat(new Color(0.20f, 0.45f, 0.22f), null, Vector2.one);
         trunkMat = MakeMat(new Color(0.32f, 0.22f, 0.14f), null, Vector2.one);
         planterMat = MakeMat(new Color(0.55f, 0.54f, 0.50f), null, Vector2.one);
-        siteMatA = MakeMat(new Color(0.95f, 0.55f, 0.10f), null, Vector2.one);
-        siteMatB = MakeMat(new Color(0.10f, 0.55f, 0.85f), null, Vector2.one);
         gloveMat = MakeMat(new Color(0.16f, 0.18f, 0.16f), null, Vector2.one);
         sleeveMat = MakeMat(new Color(0.30f, 0.36f, 0.28f), null, Vector2.one);
         skinMat = MakeMat(new Color(0.72f, 0.54f, 0.42f), null, Vector2.one);
@@ -340,9 +335,8 @@ public sealed class NexusRound12 : MonoBehaviour
         Barrier(cover, 58f, -4.5f, 0f);
         Barrier(cover, -58f, 4.5f, 0f);
 
-        // Sites A/B: painted ring + big letter on the ground.
-        Site(decor, 52f, 52f, "A", siteMatA);
-        Site(decor, -52f, -52f, "B", siteMatB);
+        // Sites A/B sem disco colorido nem letra gigante (visual limpo,
+        // referencia FPS tatico realista; objetivo fica no minimapa/HUD).
 
         // Trees in planters along sidewalks + traffic cones (decor, batched).
         float[] spots = { -48f, -24f, 24f, 48f };
@@ -388,26 +382,6 @@ public sealed class NexusRound12 : MonoBehaviour
             new Vector3(x, 0.55f, z), new Vector3(2.4f, 1.1f, 0.35f), barrierMat, yaw, true, true);
         Part(parent, "NEXUS_R12_BarrierFoot", PrimitiveType.Cube,
             new Vector3(x, 0.08f, z), new Vector3(2.6f, 0.16f, 0.7f), darkMat, yaw, false, false);
-    }
-
-    private static void Site(Transform parent, float x, float z, string letter, Material mat)
-    {
-        // Flat painted disc (thin cylinder) + letter lying on the ground.
-        Part(parent, "NEXUS_R12_Site" + letter, PrimitiveType.Cylinder,
-            new Vector3(x, 0.03f, z), new Vector3(7f, 0.03f, 7f), mat, 0f, false, false);
-        GameObject textGo = new GameObject("NEXUS_R12_SiteLetter" + letter);
-        textGo.transform.SetParent(parent, false);
-        textGo.transform.position = new Vector3(x, 0.09f, z);
-        textGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        TextMesh tm = textGo.AddComponent<TextMesh>();
-        tm.text = letter;
-        tm.fontSize = 64;
-        tm.characterSize = 0.09f;
-        tm.anchor = TextAnchor.MiddleCenter;
-        tm.alignment = TextAlignment.Center;
-        tm.color = Color.white;
-        MeshRenderer r = textGo.GetComponent<MeshRenderer>();
-        if (r != null) r.shadowCastingMode = ShadowCastingMode.Off;
     }
 
     private static void Tree(Transform parent, float x, float z)
