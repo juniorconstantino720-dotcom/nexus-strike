@@ -484,18 +484,18 @@ public static class NexusMobileControls
         DrawDisc(stickCenter, stickDiameter, new Color(0.02f, 0.035f, 0.05f, ControlOpacity * 0.85f));
         DrawDisc(stickKnob, stickDiameter * 0.40f, new Color(1f, 1f, 1f, Mathf.Clamp(ControlOpacity * 1.5f, 0.28f, 0.65f)));
 
-        DrawLayoutAction("grenade", ThrowGrenadeZone, "◆", "GRANADA", false, ThrowGrenadePressed(screen));
-        DrawLayoutAction("jump", JumpZone, "↑", "PULAR", false, JumpPressed(screen));
-        DrawLayoutAction("reload", ReloadZone, "↻", "RECARREGAR", false, ReloadPressed(screen));
+        DrawLayoutAction("grenade", ThrowGrenadeZone, "◆", "", false, ThrowGrenadePressed(screen));
+        DrawLayoutAction("jump", JumpZone, "↑", "", false, JumpPressed(screen));
+        DrawLayoutAction("reload", ReloadZone, "↻", "", false, ReloadPressed(screen));
 
         Rect fire = LayoutZone("fire", FireZone);
         DrawAction(fire.center, 0.145f, "●", "ATIRAR", true, FireHeld(screen));
 
-        DrawLayoutAction("aim", AimZone, "◎", "MIRAR", false, AimHeld(screen));
-        DrawLayoutAction("crouch", CrouchZone, "↓", "AGACHAR", false, CrouchPressed(screen));
-        DrawLayoutAction("switch", SwitchZone, "⇄", "ARMA", false, SwitchWeaponPressed(screen));
-        DrawLayoutAction("slide", SlideZone, "»", "DESLIZAR", false, SlidePressed(screen));
-        DrawLayoutAction("grenadeType", CycleGrenadeZone, "G", "TIPO", false, CycleGrenadePressed(screen));
+        DrawLayoutAction("aim", AimZone, "◎", "", false, AimHeld(screen));
+        DrawLayoutAction("crouch", CrouchZone, "↓", "", false, CrouchPressed(screen));
+        DrawLayoutAction("switch", SwitchZone, "⇄", "", false, SwitchWeaponPressed(screen));
+        DrawLayoutAction("slide", SlideZone, "»", "", false, SlidePressed(screen));
+        DrawLayoutAction("grenadeType", CycleGrenadeZone, "G", "", false, CycleGrenadePressed(screen));
     }
 
     private static void DrawLayoutAction(string id, Rect fallback, string symbol,

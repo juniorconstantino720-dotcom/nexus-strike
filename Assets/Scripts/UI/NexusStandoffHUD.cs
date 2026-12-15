@@ -253,7 +253,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             Rect safe = Screen.safeArea;
             float top = Mathf.Max(8f, Screen.height - safe.yMax + 8f);
             float right = safe.xMax - 8f;
-            Rect shopRect = new Rect(right - 154f, top, 88f, 48f);
+            Rect shopRect = new Rect(right - 118f, top, 68f, 34f);
             if (GUI.Button(shopRect, "$ " + (economy != null ? economy.Credits.ToString() : "0"), actionButton))
             {
                 showBuyMenu = true;
@@ -261,7 +261,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
-            if (GUI.Button(new Rect(right - 58f, top, 58f, 48f), "II", actionButton))
+            if (GUI.Button(new Rect(right - 42f, top, 42f, 34f), "II", actionButton))
             {
                 showPause = true;
                 Time.timeScale = 0f;
@@ -565,11 +565,10 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         {
             // Round 9 (prints): Standoff-style segmented HP bar with big
             // number on a dark plate; armor as a thinner blue bar below.
-            float x = Mathf.Clamp(rect.x, 8f, Screen.width * 0.35f);
+            float x = Mathf.Clamp(rect.x, 8f, Screen.width - 140f);
             float y = Mathf.Clamp(rect.y, 8f, Screen.height - 76f);
-            float width = Mathf.Clamp(Mathf.Max(rect.width, Screen.width * 0.26f),
-                190f, Screen.width * 0.36f);
-            float plateH = 58f;
+            float width = Mathf.Clamp(rect.width, 120f, Screen.width * 0.18f);
+            float plateH = 34f;
             Color oldColor = GUI.color;
             GUI.color = new Color(0.01f, 0.03f, 0.04f, 0.62f);
             GUI.DrawTexture(new Rect(x - 6f, y - 4f, width + 12f, plateH),
@@ -586,14 +585,13 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             }
             healthValueStyle.fontSize = Mathf.Clamp(Screen.height / 30, 16, 24);
             healthValueStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(x, y, 86f, 28f),
-                health.CurrentHealth + "", healthValueStyle);
-            GUI.Label(new Rect(x + 62f, y + 8f, 60f, 20f),
-                "/ " + health.MaxHealth, themeSmall);
+            healthValueStyle.alignment = TextAnchor.MiddleCenter;
+            GUI.Label(new Rect(x, y, width, 24f),
+                "+ " + health.CurrentHealth + "  |  " + health.CurrentArmor, healthValueStyle);
 
             float hpRatio = health.MaxHealth > 0
                 ? Mathf.Clamp01(health.CurrentHealth / (float)health.MaxHealth) : 0f;
-            Rect hpBar = new Rect(x, y + 30f, width, 11f);
+            Rect hpBar = new Rect(x, y + 25f, width, 5f);
             int segments = 10;
             float segGap = 2f;
             float segW = (hpBar.width - segGap * (segments - 1)) / segments;
@@ -615,7 +613,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
             float mArmorRatio = health.MaxArmor > 0
                 ? Mathf.Clamp01(health.CurrentArmor / (float)health.MaxArmor) : 0f;
-            Rect mArmorBar = new Rect(x, y + 45f, width * 0.72f, 6f);
+            Rect mArmorBar = new Rect(x, y + 31f, width, 3f);
             GUI.color = new Color(0.08f, 0.12f, 0.13f, 0.85f);
             GUI.DrawTexture(mArmorBar, Texture2D.whiteTexture);
             GUI.color = new Color(0.30f, 0.72f, 1f, 0.98f);
@@ -623,8 +621,6 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 mArmorBar.width * mArmorRatio, mArmorBar.height),
                 Texture2D.whiteTexture);
             GUI.color = Color.white;
-            GUI.Label(new Rect(mArmorBar.xMax + 6f, y + 38f, 70f, 18f),
-                health.CurrentArmor + " COLETE", themeSmall);
             GUI.color = oldColor;
             return;
         }
@@ -661,13 +657,18 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         if (weapon == null)
             return;
 
-        Rect rect = MobilePanel(NexusHUDLayout.GetRect("ammo"));
-        NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 10f);
+        Rect rect = NexusHUDLayout.GetRect("ammo");
+        bool mobileAmmo = Application.isMobilePlatform || Screen.width < 900;
+        if (!mobileAmmo)
+        {
+            rect = MobilePanel(rect);
+            NexusVisualTheme.DrawAngularPanel(rect, NexusVisualTheme.Ink, NexusVisualTheme.Yellow, 10f);
+        }
         if (weaponSystem != null && weaponSystem.IsMelee)
         {
             GUI.Label(new Rect(rect.x + 8f, rect.y + 1f, rect.width - 16f, rect.height * 0.40f), "FACA", themeSmall);
             GUI.Label(new Rect(rect.x + 6f, rect.y + rect.height * 0.36f,
-                rect.width - 12f, rect.height * 0.55f), "ATAQUE CORPO A CORPO", label);
+                rect.width - 12f, rect.height * 0.55f), mobileAmmo ? "" : "ATAQUE CORPO A CORPO", label);
             return;
         }
         string name = weaponSystem != null ? weaponSystem.CurrentName : weapon.displayName;
@@ -747,19 +748,18 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             return;
 
         Rect rect = NexusHUDLayout.GetRect("minimap");
-        if (rect.width < 60f || rect.height < 60f)
+        float side = Mathf.Min(rect.width, rect.height);
+        if (side < 60f)
             return;
+        rect = new Rect(rect.x, rect.y, side, side);
 
         Color old = GUI.color;
         // Round 8: dark translucent map (was an empty grey box in video)
         // with street grid + cover blocks so position reads at a glance.
-        GUI.color = new Color(0.015f, 0.03f, 0.04f, 0.72f);
-        GUI.DrawTexture(rect, Texture2D.whiteTexture);
-        GUI.color = new Color(0.35f, 0.85f, 0.90f, 0.55f);
-        GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2f), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(rect.x, rect.y, 2f, rect.height), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(rect.xMax - 2f, rect.y, 2f, rect.height), Texture2D.whiteTexture);
+        GUI.color = new Color(0.015f, 0.03f, 0.04f, 0.62f);
+        GUI.DrawTexture(rect, RadarDisc());
+        GUI.color = new Color(1f, 1f, 1f, 0.55f);
+        GUI.DrawTexture(rect, RadarRing());
 
         float radius = 30f; // Round 284: tighter, readable minimap
         Vector2 center = rect.center;
@@ -830,6 +830,33 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         GUI.color = old;
     }
 
+    private static Texture2D radarDisc;
+    private static Texture2D radarRing;
+    private static Texture2D RadarDisc() { return RadarTexture(false); }
+    private static Texture2D RadarRing() { return RadarTexture(true); }
+    private static Texture2D RadarTexture(bool ring)
+    {
+        Texture2D tex = ring ? radarRing : radarDisc;
+        if (tex != null) return tex;
+        const int size = 128;
+        tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.hideFlags = HideFlags.HideAndDontSave;
+        Color[] px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float d = Vector2.Distance(new Vector2(x, y),
+                new Vector2(size * 0.5f, size * 0.5f)) / (size * 0.5f);
+            float a = ring
+                ? Mathf.Clamp01(1f - Mathf.Abs(d - 0.97f) * 40f)
+                : Mathf.Clamp01((1f - d) * 24f);
+            px[y * size + x] = new Color(1f, 1f, 1f, a);
+        }
+        tex.SetPixels(px); tex.Apply(false, true);
+        if (ring) radarRing = tex; else radarDisc = tex;
+        return tex;
+    }
+
     private void DrawMinimapCover(Rect rect, Vector2 center, Vector2 half,
         float radius, Transform player)
     {
@@ -867,6 +894,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 continue;
             Vector2 point = center +
                 new Vector2(local.x, -local.z) / radius * half * 0.88f;
+            if (Vector2.Distance(point, center) > half.x * 0.94f)
+                continue;
             float w = Mathf.Clamp(b.size.x / radius * half.x * 0.88f, 3f, rect.width * 0.4f);
             float h = Mathf.Clamp(b.size.z / radius * half.y * 0.88f, 3f, rect.height * 0.4f);
             // Round 9: buildings read as solid blocks, low cover dimmer.
@@ -929,7 +958,9 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             string line = entry.killer + (entry.headshot ? "  [HS]  " : "  >  ") + entry.victim;
             if (!string.IsNullOrEmpty(entry.weapon))
                 line += "  [" + entry.weapon + "]";
-            GUI.Box(new Rect(rect.x, y, rect.width, rowHeight), GUIContent.none);
+            GUI.color = new Color(0f, 0f, 0f, 0.28f * Mathf.Clamp01((5f - age) * 1.5f));
+            GUI.DrawTexture(new Rect(rect.x, y, rect.width, rowHeight), Texture2D.whiteTexture);
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01((5f - age) * 1.5f));
             GUI.Label(new Rect(rect.x + 4f, y, rect.width - 8f, rowHeight), line, small);
             GUI.color = old;
             y += rowHeight;

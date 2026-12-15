@@ -29,7 +29,7 @@ public static class NexusHUDLayout
         public List<Item> items = new List<Item>();
     }
 
-    private const string SaveKey = "NEXUS_STRIKE_HUD_LAYOUT_V2";
+    private const string SaveKey = "NEXUS_STRIKE_HUD_LAYOUT_V3";
     private static LayoutData data;
     private static string selectedId = "";
     private static bool dragging;
@@ -39,11 +39,11 @@ public static class NexusHUDLayout
     private static readonly Item[] Defaults =
     {
         new Item("score", "PLACAR / TEMPO", new Rect(0.40f, 0.015f, 0.20f, 0.09f)),
-        new Item("killfeed", "FEED DE ELIMINACOES", new Rect(0.70f, 0.24f, 0.28f, 0.18f)),
-        new Item("health", "VIDA / COLETE", new Rect(0.025f, 0.43f, 0.28f, 0.09f)),
-        new Item("ammo", "ARMA / MUNICAO", new Rect(0.65f, 0.86f, 0.32f, 0.10f)),
+        new Item("killfeed", "FEED DE ELIMINACOES", new Rect(0.76f, 0.10f, 0.22f, 0.14f)),
+        new Item("health", "VIDA / COLETE", new Rect(0.43f, 0.925f, 0.14f, 0.055f)),
+        new Item("ammo", "ARMA / MUNICAO", new Rect(0.83f, 0.905f, 0.15f, 0.07f)),
         new Item("crosshair", "MIRA", new Rect(0.46f, 0.465f, 0.08f, 0.07f)),
-        new Item("minimap", "MINIMAPA", new Rect(0.02f, 0.02f, 0.20f, 0.22f)),
+        new Item("minimap", "MINIMAPA", new Rect(0.015f, 0.02f, 0.13f, 0.23f)),
         new Item("joystick", "MOVIMENTO", new Rect(0.02f, 0.70f, 0.25f, 0.25f)),
         new Item("fire", "ATIRAR", new Rect(0.78f, 0.25f, 0.18f, 0.18f)),
         new Item("aim", "MIRAR", new Rect(0.64f, 0.14f, 0.12f, 0.12f)),

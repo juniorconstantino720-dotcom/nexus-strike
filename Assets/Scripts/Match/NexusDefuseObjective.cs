@@ -34,8 +34,8 @@ public sealed class NexusDefuseObjective : MonoBehaviour
     private int enemyRounds;
     private float roundEndsAt;
     private const float RoundSeconds = 100f;
-    private const int RoundsPerHalf = 3;
-    private const int RoundsToWin = 4;
+    private const int RoundsPerHalf = 5;
+    private const int RoundsToWin = 6;
 
     public bool IsActive => hasSites;
     public bool IsPlanted => planted;
