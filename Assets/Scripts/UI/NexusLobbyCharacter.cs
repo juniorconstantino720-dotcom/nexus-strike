@@ -69,6 +69,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         // not assigned. The operator is optional; the backdrop and podium are not.
         shown = true;
         phase = 0f;
+        userYaw = 0f; // Round 299: sempre abre de frente
         lobbyCamera = camera;
         previousClearFlags = camera.clearFlags;
         previousBackgroundColor = camera.backgroundColor;
@@ -479,7 +480,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     {
         if(pivot==null||camera==null||model==null)return;
         pivot.position=camera.transform.position+camera.transform.forward*3.05f+Vector3.down*.60f;
-        pivot.rotation=Quaternion.Euler(0f,camera.transform.eulerAngles.y+150f,0f);
+        pivot.rotation=Quaternion.Euler(0f,camera.transform.eulerAngles.y+332f,0f); // Round 299: frente 3/4 (era 150, costas nos prints)
         Renderer[] renderers=model.GetComponentsInChildren<Renderer>();
         if(renderers.Length==0){pivot.localScale=Vector3.one*1.45f;return;}
         Bounds bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
@@ -547,7 +548,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         pivot.localScale = Vector3.one * operatorBaseScale * breathing;
         pivot.localRotation = Quaternion.Euler(
             Mathf.Sin(phase * 0.42f) * 0.45f,
-            150f + Mathf.Sin(phase * 0.55f) * 3f + userYaw,
+            332f + Mathf.Sin(phase * 0.55f) * 2.5f + userYaw,
             Mathf.Sin(phase * 0.7f) * 0.6f);
     }
 

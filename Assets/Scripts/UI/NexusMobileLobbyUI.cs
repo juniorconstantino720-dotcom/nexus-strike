@@ -641,22 +641,35 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             sub, FitLabel(sub, panel.width - 32f, cardTitle.fontSize, 12,
                 NexusVisualTheme.Cyan, TextAnchor.MiddleLeft));
 
-        // Skin colour backdrop + big silhouette
+        // Round 299: palco de hangar (grade, halo, chao) + arma
+        // preenchida na cor da skin/acento, nao linha branca no vazio.
         Rect stage = new Rect(panel.x + 16f, panel.y + 74f,
             panel.width - 32f,
             Mathf.Clamp(panel.height - 268f, 52f, panel.height * 0.34f));
         Color old = GUI.color;
-        GUI.color = sel == 0
-            ? new Color(NexusWeaponSystem.SkinColorAt(
-                  NexusWeaponSystem.CurrentSkinIndex).r,
-                  NexusWeaponSystem.SkinColorAt(
-                  NexusWeaponSystem.CurrentSkinIndex).g,
-                  NexusWeaponSystem.SkinColorAt(
-                  NexusWeaponSystem.CurrentSkinIndex).b, 0.35f)
-            : new Color(0.05f, 0.10f, 0.12f, 0.9f);
+        Color skinCol = NexusWeaponSystem.SkinColorAt(
+            NexusWeaponSystem.CurrentSkinIndex);
+        GUI.color = new Color(0.016f, 0.045f, 0.060f, 1f);
         GUI.DrawTexture(stage, Texture2D.whiteTexture);
+        GUI.color = new Color(skinCol.r, skinCol.g, skinCol.b, 0.20f);
+        GUI.DrawTexture(new Rect(stage.x, stage.y, stage.width, stage.height * 0.55f),
+            Texture2D.whiteTexture);
+        GUI.color = new Color(0.35f, 0.75f, 0.82f, 0.10f);
+        for (int gx = 1; gx < 8; gx++)
+            GUI.DrawTexture(new Rect(stage.x + stage.width * gx / 8f, stage.y,
+                1f, stage.height), Texture2D.whiteTexture);
+        for (int gy = 1; gy < 4; gy++)
+            GUI.DrawTexture(new Rect(stage.x, stage.y + stage.height * gy / 4f,
+                stage.width, 1f), Texture2D.whiteTexture);
+        GUI.color = new Color(0f, 0f, 0f, 0.38f);
+        GUI.DrawTexture(new Rect(stage.x, stage.yMax - stage.height * 0.16f,
+            stage.width, stage.height * 0.16f), Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(new Rect(stage.x, stage.y, 4f, stage.height),
+            Texture2D.whiteTexture);
         GUI.color = old;
-        DrawWeaponSilhouette(stage, sel, Color.white);
+        DrawWeaponSilhouette(stage, sel,
+            sel == 0 ? skinCol : NexusVisualTheme.Cyan);
 
         // Stat bars
         string[] statNames = { "DANO", "CADENCIA", "ALCANCE" };
@@ -670,10 +683,14 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 panel.width - 126f - 70f, barH * 0.56f);
             GUI.color = new Color(0.10f, 0.16f, 0.18f, 1f);
             GUI.DrawTexture(track, Texture2D.whiteTexture);
-            GUI.color = NexusVisualTheme.Cyan;
-            GUI.DrawTexture(new Rect(track.x, track.y,
-                track.width * ArsenalStats[sel, i], track.height),
+            GUI.color = NexusVisualTheme.Yellow;
+            float fillW = track.width * ArsenalStats[sel, i];
+            GUI.DrawTexture(new Rect(track.x, track.y, fillW, track.height),
                 Texture2D.whiteTexture);
+            GUI.color = new Color(0.02f, 0.05f, 0.06f, 0.9f);
+            for (int seg = 1; seg < 10; seg++)
+                GUI.DrawTexture(new Rect(track.x + track.width * seg / 10f,
+                    track.y, 2f, track.height), Texture2D.whiteTexture);
             GUI.color = old;
             GUI.Label(new Rect(track.xMax + 8f, barY, 54f, barH),
                 Mathf.RoundToInt(ArsenalStats[sel, i] * 100f) + "", cardBody);
@@ -684,26 +701,39 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         float btnH = Mathf.Clamp(panel.height * 0.13f, 36f, 52f);
         Rect btn = new Rect(panel.x + 16f, panel.yMax - btnH - 14f,
             panel.width - 32f, btnH);
+        NexusVisualTheme.DrawAngularPanel(btn,
+            new Color(0.55f, 0.20f, 0.03f, 0.97f), NexusVisualTheme.Yellow, 10f);
         if (sel == 0)
         {
-            if (GUI.Button(btn, "TROCAR SKIN (suas skins)", navSelected))
+            GUI.Label(btn, "TROCAR SKIN (suas skins)",
+                NexusVisualTheme.Label(cardTitle.fontSize, Color.white,
+                    TextAnchor.MiddleCenter));
+            if (GUI.Button(btn, GUIContent.none, GUIStyle.none))
                 NexusWeaponSystem.CycleSkin();
         }
         else if (sel == 1)
         {
-            if (GUI.Button(btn, "TROCAR ADESIVO", navSelected))
+            GUI.Label(btn, "TROCAR ADESIVO",
+                NexusVisualTheme.Label(cardTitle.fontSize, Color.white,
+                    TextAnchor.MiddleCenter));
+            if (GUI.Button(btn, GUIContent.none, GUIStyle.none))
                 NexusWeaponSystem.CycleSticker();
         }
         else if (sel == 2)
         {
-            if (GUI.Button(btn, "TROCAR AMULETO", navSelected))
+            GUI.Label(btn, "TROCAR AMULETO",
+                NexusVisualTheme.Label(cardTitle.fontSize, Color.white,
+                    TextAnchor.MiddleCenter));
+            if (GUI.Button(btn, GUIContent.none, GUIStyle.none))
                 NexusWeaponSystem.CycleCharm();
         }
         else if (sel == 4)
         {
-            if (GUI.Button(btn, "SILENCIADOR: " +
+            GUI.Label(btn, "SILENCIADOR: " +
                     (PlayerPrefs.GetInt("NEXUS_SILENCER", 0) == 1 ? "ON" : "OFF"),
-                    navSelected))
+                NexusVisualTheme.Label(cardTitle.fontSize, Color.white,
+                    TextAnchor.MiddleCenter));
+            if (GUI.Button(btn, GUIContent.none, GUIStyle.none))
             {
                 PlayerPrefs.SetInt("NEXUS_SILENCER",
                     PlayerPrefs.GetInt("NEXUS_SILENCER", 0) == 1 ? 0 : 1);
@@ -716,73 +746,117 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         }
         Rect shopBtn = new Rect(panel.x + 16f, btn.y - btnH - 8f,
             panel.width - 32f, btnH);
-        if (GUI.Button(shopBtn, "LOJA DE SKINS  /  SALDO " +
-                NexusAccountProgression.Credits, nav))
+        NexusVisualTheme.DrawAngularPanel(shopBtn,
+            new Color(0.020f, 0.09f, 0.11f, 0.97f), NexusVisualTheme.Cyan, 10f);
+        GUI.Label(shopBtn, "LOJA DE SKINS  /  SALDO " +
+                NexusAccountProgression.Credits,
+            NexusVisualTheme.Label(cardTitle.fontSize, NexusVisualTheme.Text,
+                TextAnchor.MiddleCenter));
+        if (GUI.Button(shopBtn, GUIContent.none, GUIStyle.none))
             tab = Tab.Store;
     }
 
-    /// <summary>Procedural side-profile silhouette per weapon (lines only).</summary>
+    // Round 299: arma preenchida e detalhada (corpo grafite, detalhes na
+    // cor da skin/acento, realce superior) em vez da linha branca dos
+    // prints da 298. Tudo com barras grossas do DrawVectorLine, sem custo
+    // de textura e sem copiar asset/IP.
+    private static void Bar(Vector2 c, float x1, float y1, float x2, float y2,
+        float thickness, Color color)
+    {
+        DrawVectorLine(c + new Vector2(x1, y1), c + new Vector2(x2, y2),
+            thickness, color);
+    }
+
     private static void DrawWeaponSilhouette(Rect rect, int weapon, Color color)
     {
         Vector2 c = rect.center;
         float u = Mathf.Min(rect.width, rect.height);
-        float t = Mathf.Max(3f, u * 0.07f);
-        float len = rect.width * 0.42f;
+        float len = rect.width * 0.44f;
+        float t = Mathf.Max(2.5f, u * 0.055f);
+        Color body = Color.Lerp(new Color(0.10f, 0.11f, 0.12f), color, 0.38f);
+        Color dark = Color.Lerp(new Color(0.05f, 0.055f, 0.06f), color, 0.18f);
+        Color accent = color;
+        Color hi = new Color(1f, 1f, 1f, 0.55f);
+        // Sombra no chao do palco.
+        Bar(c, -len * 0.80f, u * 0.46f, len * 0.85f, u * 0.46f, t * 0.7f,
+            new Color(0f, 0f, 0f, 0.35f));
+
         switch (weapon)
         {
-            case 1: // pistol
-                DrawVectorLine(c + new Vector2(-len * 0.5f, -u * 0.10f),
-                    c + new Vector2(len * 0.55f, -u * 0.10f), t, color);
-                DrawVectorLine(c + new Vector2(-len * 0.28f, -u * 0.10f),
-                    c + new Vector2(-len * 0.42f, u * 0.34f), t, color);
-                DrawVectorLine(c + new Vector2(len * 0.30f, -u * 0.10f),
-                    c + new Vector2(len * 0.30f, u * 0.06f), t * 0.8f, color);
+            case 1: // pistola: slide, frame, empunhadura, gatilho, mira
+                Bar(c, -len * 0.52f, -u * 0.16f, len * 0.58f, -u * 0.16f, t * 2.6f, body);
+                Bar(c, -len * 0.52f, -u * 0.24f, len * 0.58f, -u * 0.24f, t * 0.8f, hi);
+                Bar(c, len * 0.58f, -u * 0.16f, len * 0.66f, -u * 0.16f, t * 1.6f, dark);
+                Bar(c, -len * 0.46f, -u * 0.02f, len * 0.40f, -u * 0.02f, t * 1.5f, dark);
+                Bar(c, -len * 0.30f, -u * 0.02f, -len * 0.46f, u * 0.40f, t * 2.4f, body);
+                Bar(c, -len * 0.34f, u * 0.10f, -len * 0.46f, u * 0.36f, t * 0.9f, accent);
+                Bar(c, -len * 0.46f, u * 0.42f, -len * 0.30f, u * 0.42f, t * 1.1f, dark);
+                Bar(c, -len * 0.05f, -u * 0.02f, len * 0.12f, u * 0.10f, t * 0.8f, dark);
+                Bar(c, len * 0.48f, -u * 0.30f, len * 0.48f, -u * 0.20f, t * 0.9f, accent);
+                Bar(c, -len * 0.44f, -u * 0.30f, -len * 0.44f, -u * 0.20f, t * 0.9f, accent);
                 break;
-            case 3: // knife
-                DrawVectorLine(c + new Vector2(-len * 0.55f, u * 0.28f),
-                    c + new Vector2(len * 0.62f, -u * 0.30f), t, color);
-                DrawVectorLine(c + new Vector2(-len * 0.55f, u * 0.28f),
-                    c + new Vector2(-len * 0.78f, u * 0.42f), t * 1.2f, color);
+
+            case 3: // faca: lamina afilada com fio, guarda, cabo
+                Bar(c, -len * 0.18f, u * 0.10f, len * 0.55f, -u * 0.22f, t * 2.2f, body);
+                Bar(c, len * 0.30f, -u * 0.12f, len * 0.72f, -u * 0.34f, t * 1.2f, body);
+                Bar(c, -len * 0.12f, u * 0.16f, len * 0.62f, -u * 0.24f, t * 0.7f, hi);
+                Bar(c, -len * 0.24f, u * 0.02f, -len * 0.10f, u * 0.24f, t * 1.4f, accent);
+                Bar(c, -len * 0.20f, u * 0.14f, -len * 0.62f, u * 0.34f, t * 2.0f, dark);
+                Bar(c, -len * 0.34f, u * 0.20f, -len * 0.52f, u * 0.29f, t * 0.8f, accent);
+                Bar(c, -len * 0.62f, u * 0.34f, -len * 0.70f, u * 0.38f, t * 1.6f, body);
                 break;
-            case 4: // SMG: short body, long mag
-                DrawVectorLine(c + new Vector2(-len * 0.62f, -u * 0.08f),
-                    c + new Vector2(len * 0.72f, -u * 0.08f), t, color);
-                DrawVectorLine(c + new Vector2(len * 0.05f, -u * 0.08f),
-                    c + new Vector2(-len * 0.05f, u * 0.42f), t, color);
-                DrawVectorLine(c + new Vector2(-len * 0.62f, -u * 0.08f),
-                    c + new Vector2(-len * 0.80f, u * 0.10f), t * 0.8f, color);
-                DrawVectorLine(c + new Vector2(len * 0.30f, -u * 0.22f),
-                    c + new Vector2(len * 0.30f, -u * 0.08f), t * 0.8f, color);
+
+            case 4: // SMG: corpo curto, carregador longo, red dot, coronha
+                Bar(c, -len * 0.62f, -u * 0.10f, len * 0.62f, -u * 0.10f, t * 2.8f, body);
+                Bar(c, -len * 0.62f, -u * 0.19f, len * 0.62f, -u * 0.19f, t * 0.7f, hi);
+                Bar(c, len * 0.62f, -u * 0.10f, len * 0.82f, -u * 0.10f, t * 1.7f, dark);
+                Bar(c, -len * 0.62f, -u * 0.10f, -len * 0.86f, u * 0.06f, t * 1.8f, dark);
+                Bar(c, len * 0.02f, -u * 0.02f, -len * 0.06f, u * 0.40f, t * 2.0f, body);
+                Bar(c, -len * 0.01f, u * 0.12f, -len * 0.04f, u * 0.34f, t * 0.8f, accent);
+                Bar(c, -len * 0.38f, -u * 0.02f, -len * 0.50f, u * 0.26f, t * 1.7f, dark);
+                Bar(c, len * 0.18f, -u * 0.28f, len * 0.38f, -u * 0.28f, t * 1.5f, dark);
+                Bar(c, len * 0.28f, -u * 0.28f, len * 0.28f, -u * 0.18f, t * 0.9f, accent);
                 break;
-            case 5: // shotgun: long tube + pump
-                DrawVectorLine(c + new Vector2(-len * 0.85f, -u * 0.06f),
-                    c + new Vector2(len * 0.90f, -u * 0.06f), t, color);
-                DrawVectorLine(c + new Vector2(-len * 0.85f, u * 0.08f),
-                    c + new Vector2(len * 0.70f, u * 0.08f), t * 0.7f, color);
-                DrawVectorLine(c + new Vector2(len * 0.25f, u * 0.08f),
-                    c + new Vector2(len * 0.55f, u * 0.08f), t * 1.3f, color);
-                DrawVectorLine(c + new Vector2(-len * 0.55f, -u * 0.06f),
-                    c + new Vector2(-len * 0.85f, u * 0.24f), t, color);
+
+            case 5: // shotgun: tubo longo, pump de madeira, coronha
+                Bar(c, -len * 0.55f, -u * 0.14f, len * 0.88f, -u * 0.14f, t * 1.9f, body);
+                Bar(c, -len * 0.55f, -u * 0.20f, len * 0.88f, -u * 0.20f, t * 0.6f, hi);
+                Bar(c, -len * 0.55f, u * 0.02f, len * 0.72f, u * 0.02f, t * 1.3f, dark);
+                Bar(c, len * 0.18f, u * 0.02f, len * 0.52f, u * 0.02f, t * 2.2f,
+                    Color.Lerp(new Color(0.45f, 0.30f, 0.16f), accent, 0.35f));
+                Bar(c, -len * 0.55f, -u * 0.08f, -len * 0.88f, u * 0.14f, t * 2.2f, body);
+                Bar(c, -len * 0.30f, -u * 0.02f, -len * 0.42f, u * 0.24f, t * 1.6f, dark);
+                Bar(c, len * 0.80f, -u * 0.22f, len * 0.80f, -u * 0.14f, t * 0.8f, accent);
                 break;
-            case 2: // sniper: very long barrel + scope
-                DrawVectorLine(c + new Vector2(-len * 0.80f, 0f),
-                    c + new Vector2(len * 0.95f, 0f), t * 0.8f, color);
-                DrawVectorLine(c + new Vector2(-len * 0.10f, -u * 0.20f),
-                    c + new Vector2(len * 0.35f, -u * 0.20f), t, color);
-                DrawVectorLine(c + new Vector2(-len * 0.45f, 0f),
-                    c + new Vector2(-len * 0.70f, u * 0.26f), t, color);
-                DrawVectorLine(c + new Vector2(len * 0.45f, 0f),
-                    c + new Vector2(len * 0.60f, u * 0.30f), t * 0.7f, color);
+
+            case 2: // sniper: cano longo, luneta, coronha, bipé
+                Bar(c, -len * 0.60f, -u * 0.04f, len * 0.92f, -u * 0.04f, t * 1.5f, body);
+                Bar(c, len * 0.55f, -u * 0.04f, len * 0.92f, -u * 0.04f, t * 0.9f, dark);
+                Bar(c, -len * 0.60f, -u * 0.04f, -len * 0.88f, u * 0.14f, t * 2.4f, body);
+                Bar(c, -len * 0.18f, -u * 0.22f, len * 0.34f, -u * 0.22f, t * 1.9f, dark);
+                Bar(c, len * 0.34f, -u * 0.22f, len * 0.42f, -u * 0.22f, t * 2.3f, body);
+                Bar(c, len * 0.40f, -u * 0.22f, len * 0.40f, -u * 0.22f, t * 1.2f, accent);
+                Bar(c, -len * 0.05f, -u * 0.14f, -len * 0.05f, -u * 0.06f, t * 0.9f, dark);
+                Bar(c, len * 0.22f, -u * 0.14f, len * 0.22f, -u * 0.06f, t * 0.9f, dark);
+                Bar(c, -len * 0.28f, u * 0.02f, -len * 0.40f, u * 0.26f, t * 1.6f, dark);
+                Bar(c, len * 0.48f, u * 0.02f, len * 0.62f, u * 0.34f, t * 0.9f, dark);
+                Bar(c, len * 0.48f, u * 0.02f, len * 0.36f, u * 0.34f, t * 0.9f, dark);
                 break;
-            default: // rifle
-                DrawVectorLine(c + new Vector2(-len * 0.85f, -u * 0.05f),
-                    c + new Vector2(len * 0.90f, -u * 0.05f), t, color);
-                DrawVectorLine(c + new Vector2(len * 0.02f, -u * 0.05f),
-                    c + new Vector2(-len * 0.14f, u * 0.38f), t, color);
-                DrawVectorLine(c + new Vector2(-len * 0.55f, -u * 0.05f),
-                    c + new Vector2(-len * 0.85f, u * 0.18f), t, color);
-                DrawVectorLine(c + new Vector2(len * 0.28f, -u * 0.20f),
-                    c + new Vector2(len * 0.28f, -u * 0.05f), t * 0.8f, color);
+
+            default: // rifle: receptor, guarda-mao, cano, mag curvo, coronha
+                Bar(c, -len * 0.58f, -u * 0.10f, len * 0.30f, -u * 0.10f, t * 2.8f, body);
+                Bar(c, len * 0.30f, -u * 0.10f, len * 0.72f, -u * 0.10f, t * 2.1f, dark);
+                Bar(c, len * 0.72f, -u * 0.10f, len * 0.92f, -u * 0.10f, t * 1.3f, body);
+                Bar(c, -len * 0.58f, -u * 0.19f, len * 0.72f, -u * 0.19f, t * 0.7f, hi);
+                Bar(c, len * 0.36f, -u * 0.10f, len * 0.66f, -u * 0.10f, t * 0.9f, accent);
+                Bar(c, -len * 0.58f, -u * 0.10f, -len * 0.88f, u * 0.08f, t * 2.0f, body);
+                Bar(c, -len * 0.02f, -u * 0.02f, -len * 0.10f, u * 0.20f, t * 1.9f, body);
+                Bar(c, -len * 0.10f, u * 0.20f, -len * 0.20f, u * 0.38f, t * 1.7f, body);
+                Bar(c, -len * 0.06f, u * 0.08f, -len * 0.15f, u * 0.30f, t * 0.8f, accent);
+                Bar(c, -len * 0.38f, -u * 0.02f, -len * 0.50f, u * 0.24f, t * 1.7f, dark);
+                Bar(c, len * 0.02f, -u * 0.26f, len * 0.24f, -u * 0.26f, t * 1.4f, dark);
+                Bar(c, len * 0.13f, -u * 0.26f, len * 0.13f, -u * 0.26f, t * 1.0f, accent);
+                Bar(c, len * 0.80f, -u * 0.20f, len * 0.80f, -u * 0.12f, t * 0.8f, dark);
                 break;
         }
     }
@@ -922,14 +996,26 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             new Color(0.02f, 0.04f, 0.05f, 0.94f), edge, 8f);
 
         Color old = GUI.color;
-        GUI.color = swatch;
-        GUI.DrawTexture(new Rect(card.x + 8f, card.y + 8f,
-            card.width - 16f, Mathf.Max(14f, card.height * 0.30f)),
+        Rect sw = new Rect(card.x + 8f, card.y + 8f,
+            card.width - 16f, Mathf.Max(14f, card.height * 0.30f));
+        GUI.color = new Color(swatch.r * 0.45f, swatch.g * 0.45f,
+            swatch.b * 0.45f, 1f);
+        GUI.DrawTexture(sw, Texture2D.whiteTexture);
+        GUI.color = new Color(swatch.r, swatch.g, swatch.b, 0.85f);
+        GUI.DrawTexture(new Rect(sw.x, sw.y, sw.width, sw.height * 0.55f),
+            Texture2D.whiteTexture);
+        GUI.color = new Color(1f, 1f, 1f, 0.16f);
+        for (int stripe = 0; stripe < 4; stripe++)
+            DrawVectorLine(new Vector2(sw.x + sw.width * (0.12f + stripe * 0.24f), sw.yMax),
+                new Vector2(sw.x + sw.width * (0.30f + stripe * 0.24f), sw.y),
+                3f, new Color(1f, 1f, 1f, 0.16f));
+        GUI.color = edge;
+        GUI.DrawTexture(new Rect(card.x + 8f, card.y + 4f, card.width - 16f, 3f),
             Texture2D.whiteTexture);
         GUI.color = old;
         DrawWeaponSilhouette(new Rect(card.x + 8f, card.y + 8f,
             card.width - 16f, Mathf.Max(14f, card.height * 0.30f)),
-            kind == "SKIN RIFLE" ? 0 : 1, Color.white);
+            kind == "SKIN RIFLE" ? 0 : 1, swatch);
 
         float ty = card.y + card.height * 0.36f;
         GUI.Label(new Rect(card.x + 8f, ty, card.width - 16f, card.height * 0.24f),
@@ -943,6 +1029,12 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         string action = equipped ? "EQUIPADO"
             : owned ? "EQUIPAR"
             : price + " CREDITOS";
+        GUI.color = equipped ? new Color(0.02f, 0.30f, 0.34f, 0.95f)
+            : owned ? new Color(0.05f, 0.22f, 0.10f, 0.95f)
+            : new Color(0.42f, 0.20f, 0.03f, 0.95f);
+        GUI.DrawTexture(new Rect(card.x + 8f, card.yMax - card.height * 0.25f,
+            card.width - 16f, card.height * 0.23f), Texture2D.whiteTexture);
+        GUI.color = old;
         GUI.Label(new Rect(card.x + 8f, card.yMax - card.height * 0.24f,
                 card.width - 16f, card.height * 0.22f), action,
             FitLabel(action, card.width - 16f, cardBody.fontSize, 10,
