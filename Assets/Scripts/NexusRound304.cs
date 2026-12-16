@@ -336,54 +336,22 @@ public sealed class NexusRound304 : MonoBehaviour
         return null;
     }
 
-    // ---------- lobby: palco de jogo pronto, luz estavel ----------
+    // ---------- lobby: sem palco duplicado (305) ----------
+    // O lobby ja tem pedestal/aneis/backdrop proprios
+    // (NexusLobbyCharacter). O palco R304 duplicava disco/painel sobre
+    // eles: z-fighting, disco branco estourado e piscada no lobby
+    // (video Gilson 2026-12-16). Agora so remove o palco antigo se
+    // existir, uma vez, sem criar nada nem alternar renderer/luz.
     private void DressLobby()
     {
         if (lobbyDressed || Time.unscaledTime < lobbyNextScanAt)
             return;
         lobbyNextScanAt = Time.unscaledTime + 1.5f;
-        GameObject pivot = GameObject.Find("NEXUS_Lobby_Operator");
-        if (pivot == null)
-            return;
-        if (GameObject.Find("R304_LobbyStage") != null)
-        {
+        GameObject old = GameObject.Find("R304_LobbyStage");
+        if (old != null)
+            Destroy(old);
+        if (GameObject.Find("NEXUS_Lobby_Operator") != null)
             lobbyDressed = true;
-            return;
-        }
-
-        GameObject stage = new GameObject("R304_LobbyStage");
-        stage.transform.SetParent(pivot.transform, false);
-        stage.transform.localPosition = new Vector3(0f, -0.02f, 0f);
-
-        // Disco de palco escuro + anel de luz ciano fino (sem piscar:
-        // intensidade fixa, nada de pulso que leia como flicker).
-        MakeDisc(stage.transform, "R304_StageDisc",
-            new Vector3(0f, 0.01f, 0f), new Vector3(1.55f, 0.02f, 1.55f),
-            new Color(0.07f, 0.09f, 0.11f), false);
-        MakeDisc(stage.transform, "R304_StageRing",
-            new Vector3(0f, 0.025f, 0f), new Vector3(1.62f, 0.012f, 1.62f),
-            new Color(0.10f, 0.75f, 0.95f), true);
-        // Painel de fundo sutil atras do operador (profundidade).
-        GameObject panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        panel.name = "R304_Backdrop";
-        panel.transform.SetParent(stage.transform, false);
-        panel.transform.localPosition = new Vector3(0f, 1.25f, 1.15f);
-        panel.transform.localScale = new Vector3(2.6f, 2.5f, 0.05f);
-        Collider pc = panel.GetComponent<Collider>();
-        if (pc != null) Destroy(pc);
-        MeshRenderer pr = panel.GetComponent<MeshRenderer>();
-        if (pr != null)
-        {
-            pr.sharedMaterial = StageMat(new Color(0.05f, 0.07f, 0.10f), false);
-            pr.shadowCastingMode =
-                UnityEngine.Rendering.ShadowCastingMode.Off;
-            pr.receiveShadows = false;
-        }
-        // Tudo na camada do lobby, igual ao operador.
-        Transform[] all = stage.GetComponentsInChildren<Transform>(true);
-        for (int i = 0; i < all.Length; i++)
-            all[i].gameObject.layer = 5;
-        lobbyDressed = true;
     }
 
     private static void MakeDisc(Transform parent, string name,

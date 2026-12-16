@@ -274,7 +274,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         pedestalAccent = new GameObject("NEXUS_Lobby_Pedestal_Cyan_Ring");
         pedestalAccent.layer = LobbyLayer;
         pedestalAccent.transform.SetParent(camera.transform, false);
-        pedestalAccent.transform.localPosition = new Vector3(0f, -1.205f, 3.15f);
+        pedestalAccent.transform.localPosition = new Vector3(0f, -1.198f, 3.15f); // 305: longe do anel quente, sem z-fight
         pedestalAccent.transform.localRotation = Quaternion.identity;
         pedestalAccent.transform.localScale = Vector3.one;
         MeshFilter ringFilter = pedestalAccent.AddComponent<MeshFilter>();
@@ -284,7 +284,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         pedestalWarmAccent = new GameObject("NEXUS_Lobby_Pedestal_Orange_Ring");
         pedestalWarmAccent.layer = LobbyLayer;
         pedestalWarmAccent.transform.SetParent(camera.transform, false);
-        pedestalWarmAccent.transform.localPosition = new Vector3(0f, -1.202f, 3.15f);
+        pedestalWarmAccent.transform.localPosition = new Vector3(0f, -1.190f, 3.15f); // 305
         pedestalWarmAccent.transform.localRotation = Quaternion.identity;
         pedestalWarmAccent.transform.localScale = Vector3.one * 0.82f;
         MeshFilter warmFilter = pedestalWarmAccent.AddComponent<MeshFilter>();

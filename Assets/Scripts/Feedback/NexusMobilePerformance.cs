@@ -167,6 +167,16 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 
         nextEvaluationAt = now + EvaluationInterval;
 
+        // 305: no lobby a escala fica congelada; mudar renderScale
+        // no menu le como piscada da tela inteira.
+        NexusLobbyCharacter lobby =
+            FindAnyObjectByType<NexusLobbyCharacter>();
+        if (lobby != null && lobby.IsShown)
+        {
+            goodEvaluations = 0;
+            return;
+        }
+
         if (QualitySettings.renderPipeline is not UniversalRenderPipelineAsset urp)
             return;
 

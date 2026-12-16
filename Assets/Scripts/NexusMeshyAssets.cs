@@ -358,6 +358,10 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             if (holder == null)
                 return;
 
+            // 305: GLB do soldado nasce de costas no lobby (print
+            // Gilson); virar 180 para abrir de frente.
+            holder.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+
             Bounds bounds = WorldBounds(holder);
             if (bounds.size.y < 0.01f)
             {
