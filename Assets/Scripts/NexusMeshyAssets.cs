@@ -16,6 +16,11 @@ using UnityEngine.Rendering;
 ///
 /// Armas Meshy substituem o visual procedural da pistola/AWP/SMG com as
 /// maos/antebracos segurando; o soldado Meshy vira o operador do lobby.
+/// Rodada 308: armas CC0 do pack "3D Low-Poly Guns Pack" (Polyy.AI,
+/// CC0 1.0, https://polyyai.itch.io/3d-low-poly-guns-pack) substituem
+/// pistola/SMG/sniper e dao rifle/shotgun de verdade (antes reusavam
+/// SMG/AWP alongadas). Modelos low decimados (3-8k tris, textura 512)
+/// em Resources/CC0/*.txt. Maos/lobby seguem Meshy CC BY 4.0.
 /// Bots continuam com o personagem original animado (o soldado Meshy nao
 /// tem rig/animacao; nos bots ele deslizaria estatico). Qualquer falha de
 /// carga mantem o visual anterior intacto (fallback). Nao toca
@@ -80,44 +85,44 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         GltfImport hands = await LoadAsync("maos-fps");
 
         if (pistol != null)
-            await AttachWeaponAsync(pistol, "pistola", 0.34f,
+            await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.34f,
                 new Vector3(0f, -0.02f, 0.16f), hands,
                 new Vector3(0f, -0.028f, 0.03f), 0.155f,
                 new Vector3(-14f, 180f, 0f));
         if (smg != null)
-            await AttachWeaponAsync(smg, "smg", 0.72f,
+            await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.62f,
                 new Vector3(0f, -0.01f, 0.20f), hands,
                 new Vector3(0f, -0.032f, 0.10f), 0.175f,
                 new Vector3(-12f, 180f, 0f));
         if (sniper != null)
-            await AttachWeaponAsync(sniper, "awp", 1.05f,
+            await AttachWeaponAsync(sniper, "CC0/sniper-cc0", 1.05f,
                 new Vector3(0f, 0f, 0.30f), hands,
                 new Vector3(0f, -0.032f, 0.14f), 0.175f,
                 new Vector3(-10f, 180f, 0f));
-        // Prints 295: rifle/shotgun seguiam verdes e blocados (sem Meshy
-        // proprio e sem credito sobrando p/ gerar). Reusa os GLB ja
-        // decimados: rifle = SMG alongada (silhueta AK), shotgun = AWP
-        // encurtada e engrossada. Faca ganha lamina detalhada + maos.
+        // 308: rifle/shotgun CC0 de verdade (antes SMG/AWP reusadas).
+        // Faca mantem lamina procedural detalhada + maos (pack PSX
+        // CC0 tinha faca de 36 tris, pior que a atual).
         if (rifle != null)
-            await AttachWeaponAsync(rifle, "smg", 0.98f,
+            await AttachWeaponAsync(rifle, "CC0/rifle-cc0", 0.95f,
                 new Vector3(0f, -0.01f, 0.26f), hands,
                 new Vector3(0f, -0.030f, 0.12f), 0.18f,
                 new Vector3(-12f, 180f, 0f));
         if (shotgun != null)
-            await AttachWeaponAsync(shotgun, "awp", 0.88f,
+            await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.90f,
                 new Vector3(0f, -0.01f, 0.24f), hands,
                 new Vector3(0f, -0.035f, 0.12f), 0.175f,
-                new Vector3(-12f, 180f, 0f), 1.35f);
+                new Vector3(-12f, 180f, 0f));
         if (knife != null)
             await AttachKnifeAsync(knife, hands);
 
         await AttachLobbySoldierAsync();
-        Debug.Log("NEXUS Meshy: modelos integrados (pistola/AWP/SMG/maos/lobby).");
+        Debug.Log("NEXUS: armas CC0 + maos/lobby Meshy integrados.");
     }
 
     private static async Task<GltfImport> LoadAsync(string resourceName)
     {
-        TextAsset asset = Resources.Load<TextAsset>("Meshy/" + resourceName);
+        TextAsset asset = Resources.Load<TextAsset>(
+            resourceName.Contains("/") ? resourceName : "Meshy/" + resourceName);
         if (asset == null || string.IsNullOrEmpty(asset.text))
         {
             Debug.LogWarning("NEXUS Meshy: recurso ausente " + resourceName);
@@ -176,14 +181,17 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         try
         {
             GameObject holder = await InstantiateAsync(
-                gltf, visual.transform, "NEXUS_Meshy_" + resourceName);
+                gltf, visual.transform, "NEXUS_Meshy_" + resourceName.Replace("/", "_"));
             if (holder == null)
                 return;
 
-            // Modelos Meshy: cano em -X no glTF; o glTFast espelha X, logo
-            // no Unity o cano fica em +X. Girar -90 em Y aponta o cano
-            // para +Z (frente do viewmodel), mira para cima.
-            holder.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            // Meshy: cano em -X no glTF; glTFast espelha X, no Unity
+            // cano em +X, girar -90 em Y aponta p/ +Z (frente).
+            // CC0 Polyy: cano em +X no glTF (pistola em -X), logo
+            // girar +90 em Y (pistola -90). Conferido na geometria.
+            bool cc0 = resourceName.StartsWith("CC0/");
+            float yaw = cc0 && !resourceName.Contains("pistola") ? 90f : -90f;
+            holder.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             FitToLength(holder, targetLength);
             if (thickness != 1f)
             {
