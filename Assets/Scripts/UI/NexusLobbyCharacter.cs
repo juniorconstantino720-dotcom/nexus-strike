@@ -81,12 +81,14 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         // Render only the lobby backdrop and operator. The match arena is no
         // longer visible behind menus, settings, or the HUD editor.
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(0.030f, 0.095f, 0.125f, 1f);
+        camera.backgroundColor = new Color(0.035f, 0.115f, 0.145f, 1f);
         camera.cullingMask = 1 << LobbyLayer;
-        // 306: lobby limpo e estavel. Sem painel de fundo, sem disco/
-        // pedestal/aneis e sem particulas: eram eles que piscavam
-        // (z-fighting + camadas antigas religando renderers). Fundo =
-        // cor solida da camera, operador + luz boa apenas.
+        // 307: profundidade sem piscada. UM quad unico de backdrop
+        // (textura assada: skyline, hangar, chao) bem atras do
+        // operador, sem pecas sobrepostas/z-fighting. Nada de disco,
+        // pedestal, aneis ou particulas (306). Nome novo para a
+        // limpeza da 306 nao desligar este backdrop.
+        CreateBackdrop(camera);
         CreateLobbyLighting(camera);
 
         if (prefab != null)
@@ -135,7 +137,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     private void CreateBackdrop(Camera camera)
     {
         backdrop = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        backdrop.name = "NEXUS_Lobby_Backdrop";
+        backdrop.name = "R307_LobbyBackdrop";
         backdrop.layer = LobbyLayer;
         Collider collider = backdrop.GetComponent<Collider>();
         if (collider != null)
@@ -198,6 +200,39 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
                 c += new Color(0.10f, 0.20f, 0.22f, 0f) * horizon;
                 if (t < 0.20f)
                     c *= Mathf.Lerp(0.45f, 1f, t / 0.20f);
+                // 307: skyline de vielas ao fundo (silhuetas estaveis,
+                // alturas deterministicas por predio) + janelas acesas.
+                if (t > 0.20f && t < 0.62f)
+                {
+                    int building = Mathf.FloorToInt(nx * 14f);
+                    float hash = Mathf.Abs(Mathf.Sin(building * 12.9898f) * 43758.5453f) % 1f;
+                    float roof = 0.30f + hash * 0.26f;
+                    if (t < roof)
+                    {
+                        float shade = 0.55f + hash * 0.35f;
+                        c = Color.Lerp(c, new Color(0.030f, 0.085f, 0.105f, 1f), shade);
+                        float winX = (nx * 14f - building) * 6f;
+                        float winY = (t - 0.20f) * 26f;
+                        float winHash = Mathf.Abs(Mathf.Sin(
+                            (building * 31 + Mathf.FloorToInt(winX) * 7 +
+                             Mathf.FloorToInt(winY) * 13) * 12.9898f) * 43758.5453f) % 1f;
+                        if (winHash > 0.72f &&
+                            winX - Mathf.Floor(winX) > 0.35f &&
+                            winX - Mathf.Floor(winX) < 0.75f &&
+                            winY - Mathf.Floor(winY) > 0.35f &&
+                            winY - Mathf.Floor(winY) < 0.75f)
+                            c += new Color(0.16f, 0.11f, 0.03f, 0f);
+                    }
+                }
+                // 307: grade do chao em perspectiva (linhas assadas).
+                if (t < 0.20f)
+                {
+                    float depth = 1f - t / 0.20f;
+                    float gridX = Mathf.Abs(((nx - 0.5f) * (2f + depth * 9f)) % 1f);
+                    float gridY = Mathf.Abs((depth * depth * 7f) % 1f);
+                    if (gridX < 0.045f || gridY < 0.07f)
+                        c += new Color(0.015f, 0.07f, 0.08f, 0f) * (1f - depth * 0.6f);
+                }
                 pixels[y * texWidth + x] = c;
             }
         }

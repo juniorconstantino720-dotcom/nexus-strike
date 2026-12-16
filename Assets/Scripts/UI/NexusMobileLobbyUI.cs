@@ -146,8 +146,21 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void DrawFullScreenPage(float width, float height, float uiScale)
     {
         Color previous = GUI.color;
-        GUI.color = new Color(0.012f, 0.035f, 0.050f, 0.99f);
+        // 307: fundo translucido com profundidade - operador e
+        // backdrop aparecem atras dos menus (antes: vazio chapado
+        // com operador fantasma). Bandas estaveis, sem animacao.
+        GUI.color = new Color(0.010f, 0.038f, 0.052f, 0.86f);
         GUI.DrawTexture(new Rect(0f, 0f, width, height), Texture2D.whiteTexture);
+        GUI.color = new Color(0.004f, 0.020f, 0.030f, 0.55f);
+        GUI.DrawTexture(new Rect(0f, 0f, width * 0.46f, height), Texture2D.whiteTexture);
+        GUI.color = new Color(0.05f, 0.35f, 0.40f, 0.10f);
+        for (int band = 0; band < 5; band++)
+            DrawVectorLine(new Vector2(width * (0.55f + band * 0.11f), height),
+                new Vector2(width * (0.72f + band * 0.11f), 0f),
+                14f * uiScale, new Color(0.05f, 0.35f, 0.40f, 0.10f));
+        GUI.color = new Color(0.85f, 0.42f, 0.08f, 0.16f);
+        GUI.DrawTexture(new Rect(0f, height - 3f * uiScale, width, 3f * uiScale),
+            Texture2D.whiteTexture);
         GUI.color = previous;
 
         float headerHeight = Mathf.Clamp(height * 0.15f, 58f * uiScale, 78f * uiScale);
@@ -478,6 +491,47 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     }
 
 
+    // 307: barra de progresso de jogo pronto (trilho, preenchimento
+    // segmentado e rotulo), reusada em Eventos/Perfil/Missoes.
+    private void DrawProgress(Rect rect, float fraction, Color color, string label)
+    {
+        Color old = GUI.color;
+        GUI.color = new Color(0.08f, 0.15f, 0.17f, 1f);
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = color;
+        GUI.DrawTexture(new Rect(rect.x, rect.y,
+            rect.width * Mathf.Clamp01(fraction), rect.height),
+            Texture2D.whiteTexture);
+        GUI.color = new Color(0.01f, 0.04f, 0.05f, 0.85f);
+        for (int seg = 1; seg < 10; seg++)
+            GUI.DrawTexture(new Rect(rect.x + rect.width * seg / 10f,
+                rect.y, 2f, rect.height), Texture2D.whiteTexture);
+        GUI.color = old;
+        if (!string.IsNullOrEmpty(label))
+            GUI.Label(new Rect(rect.x + 8f, rect.y - 1f, rect.width - 16f,
+                rect.height + 2f), label,
+                FitLabel(label, rect.width - 20f, cardBody.fontSize, 10,
+                    Color.white, TextAnchor.MiddleLeft));
+    }
+
+    private void DrawStatRow(Rect rect, string label, string value, Color accent)
+    {
+        Color old = GUI.color;
+        GUI.color = new Color(0.020f, 0.065f, 0.080f, 0.92f);
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = accent;
+        GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height),
+            Texture2D.whiteTexture);
+        GUI.color = old;
+        GUI.Label(new Rect(rect.x + 12f, rect.y, rect.width * 0.55f, rect.height),
+            label, FitLabel(label, rect.width * 0.55f, cardBody.fontSize, 10,
+                NexusVisualTheme.Muted, TextAnchor.MiddleLeft));
+        GUI.Label(new Rect(rect.x + rect.width * 0.55f, rect.y,
+                rect.width * 0.45f - 10f, rect.height), value,
+            FitLabel(value, rect.width * 0.45f - 14f, cardTitle.fontSize, 11,
+                Color.white, TextAnchor.MiddleRight));
+    }
+
     private void DrawMissions(float top, float bottom, float width)
     {
         float cardWidth = Mathf.Min(width - 32f, 620f);
@@ -499,12 +553,91 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
     private void DrawEvents(float top, float bottom, float width)
     {
-        DrawBigCard(new Rect(16f, top + 8f, Mathf.Min(width - 32f, 620f), bottom * 0.40f),
-            "E", "EVENTOS DE OPERAÇÃO",
-            "Novas operações, desafios e recompensas serão exibidos aqui.", "");
-        DrawBigCard(new Rect(16f, top + bottom * 0.44f, Mathf.Min(width - 32f, 620f), bottom * 0.36f),
-            "!", "PRÓXIMO EVENTO",
-            "Calendário de eventos  /  EM BREVE", "VER MISSÕES", () => tab = Tab.Missions);
+        // 307: eventos com conteudo real (progresso das missoes do
+        // jogador) ocupando a tela, operador visivel atras a direita.
+        float h = bottom - top;
+        float gap = 10f;
+        float leftW = Mathf.Min(width * 0.60f, 640f);
+        float rightX = 16f + leftW + gap;
+        float rightW = Mathf.Max(150f, width - rightX - 16f);
+        float cardH = (h - 24f - gap * 2f) / 3f;
+
+        int daily = Mathf.Min(NexusAccountProgression.DailyKills,
+            NexusAccountProgression.DailyKillGoal);
+        int weekly = Mathf.Min(NexusAccountProgression.WeeklyKills,
+            NexusAccountProgression.WeeklyKillGoal);
+        int hsGoal = 50;
+        int hs = Mathf.Min(NexusAccountProgression.TotalHeadshots, hsGoal);
+
+        string[] heads = { "OPERAÇÃO DIÁRIA", "OPERAÇÃO SEMANAL", "CAÇADOR DE HEADSHOTS" };
+        string[] bodies =
+        {
+            "Elimine " + NexusAccountProgression.DailyKillGoal +
+                " inimigos hoje.  Recompensa: 300 créditos + XP",
+            "Elimine " + NexusAccountProgression.WeeklyKillGoal +
+                " inimigos na semana.  Recompensa: 800 créditos + XP",
+            "Acerte " + hsGoal + " headshots no total.  Recompensa: prestígio de operador"
+        };
+        float[] fracs =
+        {
+            daily / (float)NexusAccountProgression.DailyKillGoal,
+            weekly / (float)NexusAccountProgression.WeeklyKillGoal,
+            hs / (float)hsGoal
+        };
+        string[] counts =
+        {
+            daily + " / " + NexusAccountProgression.DailyKillGoal,
+            weekly + " / " + NexusAccountProgression.WeeklyKillGoal,
+            hs + " / " + hsGoal
+        };
+        Color[] accents = { NexusVisualTheme.Cyan, NexusVisualTheme.Yellow,
+            new Color(0.95f, 0.45f, 0.20f, 1f) };
+
+        for (int i = 0; i < 3; i++)
+        {
+            Rect card = new Rect(16f, top + 8f + i * (cardH + gap), leftW, cardH);
+            DrawBigCard(card, "E", heads[i], bodies[i],
+                fracs[i] >= 1f ? "CONCLUÍDA" : "");
+            DrawProgress(new Rect(card.x + 16f, card.yMax - 30f,
+                    card.width - 32f, 16f), fracs[i], accents[i], counts[i]);
+        }
+
+        Rect side = new Rect(rightX, top + 8f, rightW, h - 16f);
+        NexusVisualTheme.DrawAngularPanel(side,
+            new Color(0.014f, 0.050f, 0.066f, 0.96f),
+            NexusVisualTheme.Yellow, 12f);
+        GUI.Label(new Rect(side.x + 14f, side.y + 8f, side.width - 28f, 30f),
+            "OPERAÇÃO ATIVA", FitLabel("OPERAÇÃO ATIVA", side.width - 30f,
+                cardTitle.fontSize, 12, NexusVisualTheme.Yellow,
+                TextAnchor.MiddleLeft));
+        float ry = side.y + 46f;
+        float rowH = Mathf.Clamp(h * 0.11f, 34f, 52f);
+        DrawStatRow(new Rect(side.x + 12f, ry, side.width - 24f, rowH),
+            "NÍVEL", NexusAccountProgression.Level + " / " +
+            NexusAccountProgression.RankName, NexusVisualTheme.Cyan);
+        ry += rowH + 8f;
+        DrawStatRow(new Rect(side.x + 12f, ry, side.width - 24f, rowH),
+            "PASSE", "TIER " + NexusAccountProgression.PassTier,
+            NexusVisualTheme.Yellow);
+        ry += rowH + 8f;
+        DrawStatRow(new Rect(side.x + 12f, ry, side.width - 24f, rowH),
+            "CRÉDITOS", NexusAccountProgression.Credits + "",
+            new Color(0.95f, 0.45f, 0.20f, 1f));
+        ry += rowH + 14f;
+        GUI.Label(new Rect(side.x + 14f, ry, side.width - 28f, 24f),
+            "PROGRESSO DO NÍVEL", tiny);
+        DrawProgress(new Rect(side.x + 12f, ry + 24f, side.width - 24f, 16f),
+            NexusAccountProgression.LevelProgress, NexusVisualTheme.Cyan,
+            NexusAccountProgression.XPIntoLevel + " / " +
+            NexusAccountProgression.XPForNextLevel + " XP");
+        Rect btn = new Rect(side.x + 12f, side.yMax - 54f, side.width - 24f, 42f);
+        NexusVisualTheme.DrawAngularPanel(btn,
+            new Color(0.85f, 0.38f, 0.05f, 1f), NexusVisualTheme.Yellow, 10f);
+        GUI.Label(btn, "VER MISSÕES",
+            NexusVisualTheme.Label(cardTitle.fontSize, Color.white,
+                TextAnchor.MiddleCenter));
+        if (GUI.Button(btn, GUIContent.none, GUIStyle.none))
+            tab = Tab.Missions;
     }
 
     private void DrawBattlePass(float top, float bottom, float width)
@@ -520,26 +653,55 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     /// <summary>Large card with icon, title, description and an optional action button.</summary>
     private void DrawBigCard(Rect rect, string icon, string heading, string body, string action = "", System.Action onClick = null)
     {
+        // 307: card opaco de jogo pronto (antes translucido/marrom
+        // vazio): fundo solido, faixa superior, acento lateral e
+        // icone em circulo.
         NexusVisualTheme.DrawAngularPanel(rect,
-            new Color(0.02f, 0.04f, 0.05f, 0.88f), NexusVisualTheme.Yellow, 12f);
+            new Color(0.016f, 0.055f, 0.070f, 1f),
+            new Color(0.16f, 0.48f, 0.54f, 0.90f), 12f);
+        Color old = GUI.color;
+        GUI.color = new Color(0.030f, 0.10f, 0.12f, 1f);
+        GUI.DrawTexture(new Rect(rect.x + 3f, rect.y + 3f,
+            rect.width - 6f, Mathf.Min(44f, rect.height * 0.34f)),
+            Texture2D.whiteTexture);
+        GUI.color = NexusVisualTheme.Yellow;
+        GUI.DrawTexture(new Rect(rect.x + 3f, rect.y + 3f, 5f,
+            rect.height - 6f), Texture2D.whiteTexture);
+        GUI.color = old;
 
-        float iconSize = Mathf.Min(rect.height * 0.52f, 62f);
-        Rect iconRect = new Rect(rect.x + 14f, rect.y + (rect.height - iconSize) * 0.5f, iconSize, iconSize);
-        int iconKind = heading.Contains("EVENT") || heading.Contains("MISS") ? 2 :
+        float iconSize = Mathf.Min(rect.height * 0.46f, 40f);
+        Rect iconRect = new Rect(rect.x + 16f,
+            rect.y + (Mathf.Min(44f, rect.height * 0.34f) - iconSize) * 0.5f + 3f,
+            iconSize, iconSize);
+        DrawIconCircle(iconRect, new Color(0.04f, 0.20f, 0.24f, 1f));
+        int iconKind = heading.Contains("EVENT") || heading.Contains("MISS") ||
+                heading.Contains("OPERA") || heading.Contains("CAÇADOR") ? 3 :
             heading.Contains("PASSE") || heading.Contains("RECOMP") ? 4 :
-            heading.Contains("LOJA") ? 3 :
-            heading.Contains("ARMA") || heading.Contains("AKM") || heading.Contains("PISTOLA") ? 0 : 1;
-        DrawNavIcon(iconRect, iconKind, NexusVisualTheme.Cyan);
+            heading.Contains("LOJA") ? 2 :
+            heading.Contains("ARMA") || heading.Contains("AKM") ||
+                heading.Contains("PISTOLA") ? 0 : 1;
+        DrawNavIcon(new Rect(iconRect.x + iconSize * 0.18f,
+            iconRect.y + iconSize * 0.18f, iconSize * 0.64f, iconSize * 0.64f),
+            iconKind, NexusVisualTheme.Cyan);
 
         float textX = iconRect.xMax + 14f;
         float textW = rect.width - (textX - rect.x) - 14f;
-        GUI.Label(new Rect(textX, rect.y + 10f, textW, 30f), heading, FitLabel(heading, textW, cardTitle.fontSize, 14, NexusVisualTheme.Cyan, TextAnchor.MiddleLeft));
-        GUI.Label(new Rect(textX, rect.y + 40f, textW, rect.height - 50f), body, cardBody);
+        GUI.Label(new Rect(textX, rect.y + 6f, textW, 34f), heading,
+            FitLabel(heading, textW, cardTitle.fontSize, 14,
+                Color.white, TextAnchor.MiddleLeft));
+        GUI.Label(new Rect(rect.x + 16f, rect.y + Mathf.Min(50f, rect.height * 0.40f),
+                rect.width - 32f, rect.height * 0.42f), body, cardBody);
 
         if (!string.IsNullOrEmpty(action))
         {
-            Rect actionRect = new Rect(rect.xMax - 130f, rect.yMax - 44f, 118f, 34f);
-            if (GUI.Button(actionRect, action, navSelected) && onClick != null)
+            Rect actionRect = new Rect(rect.xMax - 140f, rect.y + 8f, 128f, 32f);
+            NexusVisualTheme.DrawAngularPanel(actionRect,
+                new Color(0.05f, 0.30f, 0.16f, 1f),
+                new Color(0.25f, 0.85f, 0.45f, 1f), 8f);
+            GUI.Label(actionRect, action,
+                NexusVisualTheme.Label(cardBody.fontSize, Color.white,
+                    TextAnchor.MiddleCenter));
+            if (onClick != null && GUI.Button(actionRect, GUIContent.none, GUIStyle.none))
                 onClick();
         }
     }
@@ -645,7 +807,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         // preenchida na cor da skin/acento, nao linha branca no vazio.
         Rect stage = new Rect(panel.x + 16f, panel.y + 74f,
             panel.width - 32f,
-            Mathf.Clamp(panel.height - 268f, 52f, panel.height * 0.34f));
+            Mathf.Clamp(panel.height - 240f, 64f, panel.height * 0.42f));
         Color old = GUI.color;
         Color skinCol = NexusWeaponSystem.SkinColorAt(
             NexusWeaponSystem.CurrentSkinIndex);
@@ -770,9 +932,11 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private static void DrawWeaponSilhouette(Rect rect, int weapon, Color color)
     {
         Vector2 c = rect.center;
-        float u = Mathf.Min(rect.width, rect.height);
+        // 307: preview grande de verdade - espessura pela altura do
+        // palco, nao pelo menor lado (rifle cru/fino no print).
+        float u = Mathf.Clamp(rect.height, 36f, 240f);
         float len = rect.width * 0.44f;
-        float t = Mathf.Max(2.5f, u * 0.055f);
+        float t = Mathf.Max(2.5f, u * 0.075f);
         Color body = Color.Lerp(new Color(0.10f, 0.11f, 0.12f), color, 0.38f);
         Color dark = Color.Lerp(new Color(0.05f, 0.055f, 0.06f), color, 0.18f);
         Color accent = color;
@@ -857,6 +1021,21 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 Bar(c, len * 0.02f, -u * 0.26f, len * 0.24f, -u * 0.26f, t * 1.4f, dark);
                 Bar(c, len * 0.13f, -u * 0.26f, len * 0.13f, -u * 0.26f, t * 1.0f, accent);
                 Bar(c, len * 0.80f, -u * 0.20f, len * 0.80f, -u * 0.12f, t * 0.8f, dark);
+                // 307: detalhes do rifle - trilho segmentado, camuflagem
+                // da skin, freio de boca, coronha e textura do grip.
+                for (int rail = 0; rail < 6; rail++)
+                    Bar(c, -len * 0.50f + rail * len * 0.17f, -u * 0.20f,
+                        -len * 0.50f + rail * len * 0.17f, -u * 0.13f,
+                        t * 0.55f, dark);
+                for (int patch = 0; patch < 5; patch++)
+                    Bar(c, -len * 0.52f + patch * len * 0.26f, -u * 0.10f,
+                        -len * 0.34f + patch * len * 0.26f, -u * 0.10f,
+                        t * 1.1f, accent);
+                Bar(c, len * 0.86f, -u * 0.16f, len * 0.86f, -u * 0.04f, t * 0.6f, dark);
+                Bar(c, len * 0.92f, -u * 0.16f, len * 0.92f, -u * 0.04f, t * 0.6f, dark);
+                Bar(c, -len * 0.88f, u * 0.08f, -len * 0.88f, u * 0.20f, t * 1.5f, dark);
+                Bar(c, -len * 0.44f, u * 0.06f, -len * 0.52f, u * 0.20f, t * 0.6f, accent);
+                Bar(c, len * 0.34f, -u * 0.02f, len * 0.68f, -u * 0.02f, t * 0.7f, accent);
                 break;
         }
     }
@@ -997,7 +1176,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
         Color old = GUI.color;
         Rect sw = new Rect(card.x + 8f, card.y + 8f,
-            card.width - 16f, Mathf.Max(14f, card.height * 0.30f));
+            card.width - 16f, Mathf.Max(14f, card.height * 0.36f));
         GUI.color = new Color(swatch.r * 0.45f, swatch.g * 0.45f,
             swatch.b * 0.45f, 1f);
         GUI.DrawTexture(sw, Texture2D.whiteTexture);
@@ -1014,8 +1193,16 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             Texture2D.whiteTexture);
         GUI.color = old;
         DrawWeaponSilhouette(new Rect(card.x + 8f, card.y + 8f,
-            card.width - 16f, Mathf.Max(14f, card.height * 0.30f)),
-            kind == "SKIN RIFLE" ? 0 : 1, swatch);
+            card.width - 16f, Mathf.Max(14f, card.height * 0.36f)),
+            kind == "SKIN RIFLE" ? 0 : kind == "ADESIVO" ? 3 : 1, swatch);
+        if (equipped)
+        {
+            Color prev = GUI.color;
+            GUI.color = NexusVisualTheme.Cyan;
+            GUI.DrawTexture(new Rect(card.x + 8f, card.y + 8f, 4f,
+                card.height - 16f), Texture2D.whiteTexture);
+            GUI.color = prev;
+        }
 
         float ty = card.y + card.height * 0.36f;
         GUI.Label(new Rect(card.x + 8f, ty, card.width - 16f, card.height * 0.24f),
@@ -1384,26 +1571,62 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
     private void DrawProfile(float top, float bottom, float w)
     {
+        // 307: perfil com stats reais a direita e operador visivel
+        // atras; cards opacos ocupando a tela.
         float h = bottom - top;
-        float x = 16f;
-        float cardW = Mathf.Min(w - 32f, 560f);
+        float gap = 10f;
+        float leftW = Mathf.Min(w * 0.56f, 600f);
+        float rightX = 16f + leftW + gap;
+        float rightW = Mathf.Max(150f, w - rightX - 16f);
         string id = account != null ? account.ShortPlayerID : "--";
         string status = account != null && account.IsGuest ? "CONVIDADO" : "CONTA VINCULADA";
-        DrawBigCard(new Rect(x, top + 8f, cardW, h * 0.34f), "@", "PERFIL DO OPERADOR",
-            "ID  " + id + "   /   " + (account != null ? account.Username : "OPERADOR") + "   /   " + status, "");
-        DrawBigCard(new Rect(x, top + 12f + h * 0.34f, cardW, h * 0.24f), "LV", "CARREIRA",
-            "NIVEL  " + NexusAccountProgression.Level + "   /   " + NexusAccountProgression.RankName +
-            "   /   KILLS " + NexusAccountProgression.TotalKills +
-            "   /   HEADSHOTS " + NexusAccountProgression.TotalHeadshots +
-            "\nRANK " + NexusAccountProgression.CompetitiveRank +
-            " (" + NexusAccountProgression.RankPoints + " pts)" +
-            "   /   CLASSE " + NexusAccountProgression.OperatorClass, "");
+        DrawBigCard(new Rect(16f, top + 8f, leftW, h * 0.30f), "@",
+            "PERFIL DO OPERADOR",
+            (account != null ? account.Username : "OPERADOR") +
+            "   /   ID " + id + "   /   " + status, "");
+        DrawBigCard(new Rect(16f, top + 12f + h * 0.30f, leftW, h * 0.26f),
+            "LV", "CARREIRA",
+            "NÍVEL " + NexusAccountProgression.Level + "  /  " +
+            NexusAccountProgression.RankName + "  /  CLASSE " +
+            NexusAccountProgression.OperatorClass, "");
+        DrawProgress(new Rect(32f, top + 12f + h * 0.56f - 30f, leftW - 32f, 16f),
+            NexusAccountProgression.LevelProgress, NexusVisualTheme.Cyan,
+            NexusAccountProgression.XPIntoLevel + " / " +
+            NexusAccountProgression.XPForNextLevel + " XP");
+
+        Rect side = new Rect(rightX, top + 8f, rightW, h * 0.56f + 4f);
+        NexusVisualTheme.DrawAngularPanel(side,
+            new Color(0.014f, 0.050f, 0.066f, 0.96f),
+            NexusVisualTheme.Cyan, 12f);
+        GUI.Label(new Rect(side.x + 14f, side.y + 8f, side.width - 28f, 30f),
+            "ESTATÍSTICAS", FitLabel("ESTATÍSTICAS", side.width - 30f,
+                cardTitle.fontSize, 12, NexusVisualTheme.Cyan,
+                TextAnchor.MiddleLeft));
+        int kills = NexusAccountProgression.TotalKills;
+        int hs = NexusAccountProgression.TotalHeadshots;
+        float hsPct = kills > 0 ? hs * 100f / kills : 0f;
+        string[] labels = { "KILLS", "HEADSHOTS", "HEADSHOT %", "RANK",
+            "PONTOS", "CRÉDITOS" };
+        string[] values =
+        {
+            kills + "", hs + "", hsPct.ToString("0") + "%",
+            NexusAccountProgression.CompetitiveRank,
+            NexusAccountProgression.RankPoints + "",
+            NexusAccountProgression.Credits + ""
+        };
+        float rowH = Mathf.Clamp((side.height - 52f) / 6f - 6f, 26f, 48f);
+        for (int i = 0; i < labels.Length; i++)
+            DrawStatRow(new Rect(side.x + 12f, side.y + 44f + i * (rowH + 6f),
+                    side.width - 24f, rowH), labels[i], values[i],
+                i % 2 == 0 ? NexusVisualTheme.Cyan : NexusVisualTheme.Yellow);
 
         float y = top + 20f + h * 0.58f;
+        float cardW = leftW;
+        float x = 16f;
         if (account != null && account.IsGuest)
         {
             NexusVisualTheme.DrawAngularPanel(new Rect(x, y, cardW, h * 0.26f),
-                new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 10f);
+                new Color(0.016f, 0.055f, 0.070f, 1f), NexusVisualTheme.Yellow, 10f);
             GUI.Label(new Rect(x + 12f, y + 6f, cardW - 24f, 22f),
                 "VINCULAR CONTA (mantem seu progresso)", cardTitle);
             float half = (cardW - 36f) * 0.5f;
@@ -1427,9 +1650,9 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         }
 
         // Live HUD/button adjustment, available right here in the lobby.
-        NexusVisualTheme.DrawAngularPanel(new Rect(x, bottom - 60f, cardW, 46f),
-            new Color(0.02f, 0.04f, 0.05f, 0.86f), NexusVisualTheme.Yellow, 8f);
-        NexusMobileControls.DrawSizeControls(new Rect(x + 10f, bottom - 54f, cardW - 20f, 34f));
+        NexusVisualTheme.DrawAngularPanel(new Rect(16f, bottom - 60f, w - 32f, 46f),
+            new Color(0.016f, 0.055f, 0.070f, 1f), NexusVisualTheme.Yellow, 8f);
+        NexusMobileControls.DrawSizeControls(new Rect(26f, bottom - 54f, w - 52f, 34f));
     }
 
     private void SignOut()
