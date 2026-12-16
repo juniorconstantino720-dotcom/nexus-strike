@@ -81,24 +81,33 @@ public sealed class NexusMeshyAssets : MonoBehaviour
 
         if (pistol != null)
             await AttachWeaponAsync(pistol, "pistola", 0.34f,
-                new Vector3(0f, -0.02f, 0.16f), hands, new Vector3(0f, -0.13f, 0.02f));
+                new Vector3(0f, -0.02f, 0.16f), hands,
+                new Vector3(0f, -0.055f, 0.03f), 0.165f,
+                new Vector3(-14f, 180f, 0f));
         if (smg != null)
             await AttachWeaponAsync(smg, "smg", 0.72f,
-                new Vector3(0f, -0.01f, 0.20f), hands, new Vector3(0f, -0.13f, 0.04f));
+                new Vector3(0f, -0.01f, 0.20f), hands,
+                new Vector3(0f, -0.06f, 0.10f), 0.19f,
+                new Vector3(-12f, 180f, 0f));
         if (sniper != null)
             await AttachWeaponAsync(sniper, "awp", 1.05f,
-                new Vector3(0f, 0f, 0.30f), hands, new Vector3(0f, -0.13f, 0.06f));
+                new Vector3(0f, 0f, 0.30f), hands,
+                new Vector3(0f, -0.06f, 0.14f), 0.19f,
+                new Vector3(-10f, 180f, 0f));
         // Prints 295: rifle/shotgun seguiam verdes e blocados (sem Meshy
         // proprio e sem credito sobrando p/ gerar). Reusa os GLB ja
         // decimados: rifle = SMG alongada (silhueta AK), shotgun = AWP
         // encurtada e engrossada. Faca ganha lamina detalhada + maos.
         if (rifle != null)
             await AttachWeaponAsync(rifle, "smg", 0.98f,
-                new Vector3(0f, -0.01f, 0.26f), hands, new Vector3(0f, -0.13f, 0.05f));
+                new Vector3(0f, -0.01f, 0.26f), hands,
+                new Vector3(0f, -0.06f, 0.12f), 0.195f,
+                new Vector3(-12f, 180f, 0f));
         if (shotgun != null)
             await AttachWeaponAsync(shotgun, "awp", 0.88f,
-                new Vector3(0f, -0.01f, 0.24f), hands, new Vector3(0f, -0.13f, 0.05f),
-                1.35f);
+                new Vector3(0f, -0.01f, 0.24f), hands,
+                new Vector3(0f, -0.065f, 0.12f), 0.19f,
+                new Vector3(-12f, 180f, 0f), 1.35f);
         if (knife != null)
             await AttachKnifeAsync(knife, hands);
 
@@ -156,7 +165,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     private async Task AttachWeaponAsync(
         GameObject visual, string resourceName, float targetLength,
         Vector3 centerOffset, GltfImport hands, Vector3 handsCenter,
-        float thickness = 1f)
+        float handsScale, Vector3 handsEuler, float thickness = 1f)
     {
         GltfImport gltf = await LoadAsync(resourceName);
         if (gltf == null)
@@ -194,8 +203,13 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // Maos nascem alcancando o espectador (maos +Y/-Z,
                     // cotovelos -Y/+Z); 180 em Y poe maos para frente
                     // (+Z, segurando) e cotovelos para tras/baixo.
-                    handsHolder.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                    handsHolder.transform.localScale = Vector3.one * 0.26f;
+                    // Rodada 304: maos na escala da arma e na altura
+                    // do grip/gatilho (antes 0.26 e 13cm abaixo do
+                    // centro: flutuavam sem segurar nada).
+                    handsHolder.transform.localRotation =
+                        Quaternion.Euler(handsEuler);
+                    handsHolder.transform.localScale =
+                        Vector3.one * handsScale;
                     CenterOn(handsHolder, visual.transform, handsCenter);
                     TuneRenderers(handsHolder, false);
                 }
@@ -262,10 +276,13 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     hands, visual.transform, "NEXUS_Meshy_Maos");
                 if (handsHolder != null)
                 {
-                    handsHolder.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                    handsHolder.transform.localScale = Vector3.one * 0.24f;
+                    // Faca: punho fechado no cabo (cabo em z~-0.02),
+                    // dedos enrolados, antebraco vindo de baixo.
+                    handsHolder.transform.localRotation =
+                        Quaternion.Euler(-16f, 180f, -10f);
+                    handsHolder.transform.localScale = Vector3.one * 0.15f;
                     CenterOn(handsHolder, visual.transform,
-                        new Vector3(0.02f, -0.16f, 0.02f));
+                        new Vector3(0.015f, -0.045f, -0.01f));
                     TuneRenderers(handsHolder, false);
                 }
             }

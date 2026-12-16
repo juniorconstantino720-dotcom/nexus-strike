@@ -773,10 +773,27 @@ public sealed class NexusWeaponSystem : MonoBehaviour
             {
                 if (renderers[r].name.StartsWith("DETAIL_", System.StringComparison.Ordinal))
                     continue;
-                Material material = renderers[r].material;
-                if (material == null)
+                // Rodada 304 anti-flicker: nunca clonar material
+                // (renderers[r].material) a cada troca de arma, e
+                // nunca tingir os modelos Meshy (arma+maos texturizadas
+                // ficavam da cor da skin e piscavam na troca).
+                bool meshy = false;
+                Transform node = renderers[r].transform;
+                while (node != null && node != visuals[v].transform)
+                {
+                    if (node.name.StartsWith("NEXUS_Meshy_",
+                            System.StringComparison.Ordinal))
+                    { meshy = true; break; }
+                    node = node.parent;
+                }
+                if (meshy)
                     continue;
-                material.color = SkinColors[skinIndex];
+                MaterialPropertyBlock block = new MaterialPropertyBlock();
+                renderers[r].GetPropertyBlock(block);
+                Color tint = skinIndex == 0 ? Color.white : SkinColors[skinIndex];
+                block.SetColor("_BaseColor", tint);
+                block.SetColor("_Color", tint);
+                renderers[r].SetPropertyBlock(block);
             }
         }
     }

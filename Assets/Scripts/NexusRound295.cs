@@ -288,11 +288,26 @@ public sealed class NexusRound295 : MonoBehaviour
     {
         FPSWeapon weapon = FindAnyObjectByType<FPSWeapon>();
         if (weapon == null) return;
-        Renderer[] renderers = weapon.GetComponentsInChildren<Renderer>(true);
-        for (int i = 0; i < renderers.Length; i++)
+        // Rodada 304 anti-flicker: religar TODOS os renderers a cada
+        // segundo ressuscitava pecas antigas/sticker/charm e piscava
+        // na troca de arma. So garante o visual ATIVO visivel.
+        for (int c = 0; c < weapon.transform.childCount; c++)
         {
-            if (renderers[i] != null && !renderers[i].enabled)
-                renderers[i].enabled = true;
+            Transform child = weapon.transform.GetChild(c);
+            if (!child.gameObject.activeSelf ||
+                !child.name.StartsWith("NEXUS_Weapon_"))
+                continue;
+            Renderer[] renderers = child.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || renderers[i].enabled)
+                    continue;
+                if (renderers[i].name.StartsWith("DETAIL_Sticker") ||
+                    renderers[i].name.StartsWith("DETAIL_Charm"))
+                    continue;
+                if (renderers[i].gameObject.activeInHierarchy)
+                    renderers[i].enabled = true;
+            }
         }
     }
 }

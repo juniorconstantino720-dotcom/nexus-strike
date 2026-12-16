@@ -140,8 +140,8 @@ public static class NexusMobilePerformance
 public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 {
     private const float MaxRenderScale = 1f;
-    private const float RenderScaleStep = 0.12f;
-    private const float EvaluationInterval = 0.35f;
+    private const float RenderScaleStep = 0.04f; // 304: passo pequeno, sem piscar
+    private const float EvaluationInterval = 0.8f; // 304
     private const float WarmupSeconds = 2f;
 
     private float smoothedDeltaTime;
@@ -173,20 +173,20 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         float fps = 1f / smoothedDeltaTime;
         float target = NexusMobilePerformance.TargetFrameRate;
 
-        if (fps < target * 0.95f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
+        if (fps < target * 0.90f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
         {
             // Sustained shortfall: trade a little sharpness for stable aim,
             // input response, and lower thermal pressure.
-            float step = fps < target * 0.80f ? RenderScaleStep * 2f : RenderScaleStep * 0.7f;
+            float step = fps < target * 0.75f ? RenderScaleStep * 2f : RenderScaleStep;
             urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - step);
             goodEvaluations = 0;
         }
-        else if (fps > target * 0.97f && urp.renderScale < MaxRenderScale - 0.001f)
+        else if (fps > target * 0.99f && urp.renderScale < MaxRenderScale - 0.001f)
         {
             // Require two good windows before sharpening again, so a brief
             // calm moment (menu, respawn) does not cause oscillation.
             goodEvaluations++;
-            if (goodEvaluations >= 2)
+            if (goodEvaluations >= 4)
             {
                 urp.renderScale = Mathf.Min(MaxRenderScale, urp.renderScale + RenderScaleStep);
                 goodEvaluations = 0;
