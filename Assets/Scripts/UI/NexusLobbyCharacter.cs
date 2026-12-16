@@ -83,10 +83,11 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = new Color(0.030f, 0.095f, 0.125f, 1f);
         camera.cullingMask = 1 << LobbyLayer;
-        CreateBackdrop(camera);
-        CreatePedestal(camera);
+        // 306: lobby limpo e estavel. Sem painel de fundo, sem disco/
+        // pedestal/aneis e sem particulas: eram eles que piscavam
+        // (z-fighting + camadas antigas religando renderers). Fundo =
+        // cor solida da camera, operador + luz boa apenas.
         CreateLobbyLighting(camera);
-        CreateAmbientParticles(camera);
 
         if (prefab != null)
         {
@@ -480,12 +481,12 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     {
         if(pivot==null||camera==null||model==null)return;
         pivot.position=camera.transform.position+camera.transform.forward*3.05f+Vector3.down*.60f;
-        pivot.rotation=Quaternion.Euler(0f,camera.transform.eulerAngles.y+332f,0f); // Round 299: frente 3/4 (era 150, costas nos prints)
+        pivot.rotation=Quaternion.Euler(0f,camera.transform.eulerAngles.y+160f,0f); // 306: frente 3/4 de verdade (332 era costas)
         Renderer[] renderers=model.GetComponentsInChildren<Renderer>();
         if(renderers.Length==0){pivot.localScale=Vector3.one*1.45f;return;}
         Bounds bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
         float visibleHeight=2f*Mathf.Tan(camera.fieldOfView*.5f*Mathf.Deg2Rad)*3.05f;
-        float scale=Mathf.Clamp(visibleHeight*.68f/Mathf.Max(.1f,bounds.size.y),.8f,2.2f);
+        float scale=Mathf.Clamp(visibleHeight*.76f/Mathf.Max(.1f,bounds.size.y),.8f,2.2f);
         operatorBaseScale=scale;
         pivot.localScale=Vector3.one*scale;
         bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
@@ -502,9 +503,9 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         phase += Time.unscaledDeltaTime;
         if (lobbyCamera != null)
         {
-            float sway = Mathf.Sin(phase * 0.32f) * 0.012f;
-            lobbyCamera.transform.localPosition = cameraBasePosition + new Vector3(sway, Mathf.Sin(phase * 0.48f) * 0.008f, 0f);
-            lobbyCamera.transform.localRotation = cameraBaseRotation * Quaternion.Euler(0f, Mathf.Sin(phase * 0.25f) * 0.28f, 0f);
+            // 306: camera parada no lobby (sway lia como piscada).
+            lobbyCamera.transform.localPosition = cameraBasePosition;
+            lobbyCamera.transform.localRotation = cameraBaseRotation;
         }
         if (Input.touchCount > 0)
         {
@@ -544,12 +545,10 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             }
         }
 #endif
-        float breathing = 1f + Mathf.Sin(phase * 1.35f) * 0.006f;
-        pivot.localScale = Vector3.one * operatorBaseScale * breathing;
-        pivot.localRotation = Quaternion.Euler(
-            Mathf.Sin(phase * 0.42f) * 0.45f,
-            332f + Mathf.Sin(phase * 0.55f) * 2.5f + userYaw,
-            Mathf.Sin(phase * 0.7f) * 0.6f);
+        // 306: operador firme de frente, so gira com o arraste do
+        // jogador. Sem respiracao/escala oscilando (piscada).
+        pivot.localScale = Vector3.one * operatorBaseScale;
+        pivot.localRotation = Quaternion.Euler(0f, 160f + userYaw, 0f);
     }
 
     private static bool IsOperatorTouch(Vector2 position)

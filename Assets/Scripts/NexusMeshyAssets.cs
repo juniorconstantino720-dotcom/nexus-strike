@@ -82,17 +82,17 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         if (pistol != null)
             await AttachWeaponAsync(pistol, "pistola", 0.34f,
                 new Vector3(0f, -0.02f, 0.16f), hands,
-                new Vector3(0f, -0.055f, 0.03f), 0.165f,
+                new Vector3(0f, -0.028f, 0.03f), 0.155f,
                 new Vector3(-14f, 180f, 0f));
         if (smg != null)
             await AttachWeaponAsync(smg, "smg", 0.72f,
                 new Vector3(0f, -0.01f, 0.20f), hands,
-                new Vector3(0f, -0.06f, 0.10f), 0.19f,
+                new Vector3(0f, -0.032f, 0.10f), 0.175f,
                 new Vector3(-12f, 180f, 0f));
         if (sniper != null)
             await AttachWeaponAsync(sniper, "awp", 1.05f,
                 new Vector3(0f, 0f, 0.30f), hands,
-                new Vector3(0f, -0.06f, 0.14f), 0.19f,
+                new Vector3(0f, -0.032f, 0.14f), 0.175f,
                 new Vector3(-10f, 180f, 0f));
         // Prints 295: rifle/shotgun seguiam verdes e blocados (sem Meshy
         // proprio e sem credito sobrando p/ gerar). Reusa os GLB ja
@@ -101,12 +101,12 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         if (rifle != null)
             await AttachWeaponAsync(rifle, "smg", 0.98f,
                 new Vector3(0f, -0.01f, 0.26f), hands,
-                new Vector3(0f, -0.06f, 0.12f), 0.195f,
+                new Vector3(0f, -0.030f, 0.12f), 0.18f,
                 new Vector3(-12f, 180f, 0f));
         if (shotgun != null)
             await AttachWeaponAsync(shotgun, "awp", 0.88f,
                 new Vector3(0f, -0.01f, 0.24f), hands,
-                new Vector3(0f, -0.065f, 0.12f), 0.19f,
+                new Vector3(0f, -0.035f, 0.12f), 0.175f,
                 new Vector3(-12f, 180f, 0f), 1.35f);
         if (knife != null)
             await AttachKnifeAsync(knife, hands);
@@ -212,6 +212,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                         Vector3.one * handsScale;
                     CenterOn(handsHolder, visual.transform, handsCenter);
                     TuneRenderers(handsHolder, false);
+                    TintHands(handsHolder);
                 }
             }
 
@@ -280,10 +281,11 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // dedos enrolados, antebraco vindo de baixo.
                     handsHolder.transform.localRotation =
                         Quaternion.Euler(-16f, 180f, -10f);
-                    handsHolder.transform.localScale = Vector3.one * 0.15f;
+                    handsHolder.transform.localScale = Vector3.one * 0.14f;
                     CenterOn(handsHolder, visual.transform,
-                        new Vector3(0.015f, -0.045f, -0.01f));
+                        new Vector3(0.015f, -0.022f, -0.01f));
                     TuneRenderers(handsHolder, false);
+                    TintHands(handsHolder);
                 }
             }
             for (int i = visual.transform.childCount - 1; i >= 0; i--)
@@ -358,9 +360,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             if (holder == null)
                 return;
 
-            // 305: GLB do soldado nasce de costas no lobby (print
-            // Gilson); virar 180 para abrir de frente.
-            holder.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            // 306: quem vira de frente e o pivot do lobby (160 graus);
+            // o GLB fica na orientacao natural dele.
+            holder.transform.localRotation = Quaternion.identity;
 
             Bounds bounds = WorldBounds(holder);
             if (bounds.size.y < 0.01f)
@@ -398,6 +400,27 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         finally
         {
             model.SetActive(wasActive);
+        }
+    }
+
+    // 306: maos Meshy vinham palidas/brancas no video; tom de pele/
+    // luva tatica multiplicando a textura, sem trocar material.
+    private static void TintHands(GameObject root)
+    {
+        Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] == null) continue;
+            Material[] mats = renderers[i].sharedMaterials;
+            for (int j = 0; j < mats.Length; j++)
+            {
+                if (mats[j] == null) continue;
+                Color tint = new Color(0.78f, 0.62f, 0.48f, 1f);
+                if (mats[j].HasProperty("_BaseColor"))
+                    mats[j].SetColor("_BaseColor", tint);
+                else if (mats[j].HasProperty("_Color"))
+                    mats[j].SetColor("_Color", tint);
+            }
         }
     }
 
