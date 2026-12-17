@@ -125,6 +125,7 @@ public sealed class NexusRound309 : MonoBehaviour
             FindAnyObjectByType<NexusLobbyCharacter>();
         if (lobby != null && lobby.IsShown)
             return;
+        DrawCrosshair();
         if (weapon.ammo > 5 || weapon.IsReloading)
             return;
         if (warnStyle == null)
@@ -142,5 +143,35 @@ public sealed class NexusRound309 : MonoBehaviour
             : "MUNICAO BAIXA";
         GUI.Label(new Rect(0f, Screen.height * 0.60f, Screen.width, 40f),
             text, warnStyle);
+    }
+
+    private Texture2D crossTex;
+    private void DrawCrosshair()
+    {
+        // 314 game feel: crosshair abre com o bloom real e fecha ao
+        // recuperar (leitura tatica tipo FPS mobile, sem copiar IP).
+        if (crossTex == null)
+        {
+            crossTex = new Texture2D(1, 1);
+            crossTex.SetPixel(0, 0, Color.white);
+            crossTex.Apply();
+        }
+        float gap = Screen.height * 0.012f + weapon.SpreadBloom * Screen.height * 0.55f;
+        float len = Screen.height * 0.016f;
+        float th = Mathf.Max(2f, Screen.height * 0.0028f);
+        float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
+        Color prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.55f);
+        GUI.DrawTexture(new Rect(cx - gap - len - 1f, cy - th * 0.5f - 1f, len + 2f, th + 2f), crossTex);
+        GUI.DrawTexture(new Rect(cx + gap - 1f, cy - th * 0.5f - 1f, len + 2f, th + 2f), crossTex);
+        GUI.DrawTexture(new Rect(cx - th * 0.5f - 1f, cy - gap - len - 1f, th + 2f, len + 2f), crossTex);
+        GUI.DrawTexture(new Rect(cx - th * 0.5f - 1f, cy + gap - 1f, th + 2f, len + 2f), crossTex);
+        GUI.color = new Color(0.35f, 1f, 0.55f, 0.95f);
+        GUI.DrawTexture(new Rect(cx - gap - len, cy - th * 0.5f, len, th), crossTex);
+        GUI.DrawTexture(new Rect(cx + gap, cy - th * 0.5f, len, th), crossTex);
+        GUI.DrawTexture(new Rect(cx - th * 0.5f, cy - gap - len, th, len), crossTex);
+        GUI.DrawTexture(new Rect(cx - th * 0.5f, cy + gap, th, len), crossTex);
+        GUI.DrawTexture(new Rect(cx - 1.5f, cy - 1.5f, 3f, 3f), crossTex);
+        GUI.color = prev;
     }
 }
