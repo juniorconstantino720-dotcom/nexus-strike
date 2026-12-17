@@ -140,13 +140,14 @@ public static class NexusMobilePerformance
 public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 {
     private const float MaxRenderScale = 1f;
-    private const float RenderScaleStep = 0.04f; // 304: passo pequeno, sem piscar
-    private const float EvaluationInterval = 0.8f; // 304
+    private const float RenderScaleStep = 0.02f; // 309: passo minimo
+    private const float EvaluationInterval = 1.6f; // 309: sem pulso visivel
     private const float WarmupSeconds = 2f;
 
     private float smoothedDeltaTime;
     private float nextEvaluationAt;
     private int goodEvaluations;
+    private int badEvaluations;
     private GUIStyle style;
 
     private void Update()
@@ -183,12 +184,16 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         float fps = 1f / smoothedDeltaTime;
         float target = NexusMobilePerformance.TargetFrameRate;
 
-        if (fps < target * 0.90f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
+        if (fps < target * 0.88f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
         {
-            // Sustained shortfall: trade a little sharpness for stable aim,
-            // input response, and lower thermal pressure.
-            float step = fps < target * 0.75f ? RenderScaleStep * 2f : RenderScaleStep;
-            urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - step);
+            // 309: exige 2 janelas ruins seguidas antes de baixar a
+            // escala; dip de troca de arma/facada nao muda a imagem.
+            badEvaluations++;
+            if (badEvaluations >= 2)
+            {
+                urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - RenderScaleStep);
+                badEvaluations = 0;
+            }
             goodEvaluations = 0;
         }
         else if (fps > target * 0.99f && urp.renderScale < MaxRenderScale - 0.001f)
@@ -205,6 +210,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         else
         {
             goodEvaluations = 0;
+            badEvaluations = 0;
         }
     }
 
