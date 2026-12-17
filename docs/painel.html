@@ -126,7 +126,7 @@ async function loadJunior(){
 }
 async function loadActions(){
   try{
-    const d=await getJSON("https://api.github.com/repos/juniorconstantino720-dotcom/nexus-strike/actions/runs?per_page=5");
+    const d=await getJSON("https://api.github.com/repos/juniorconstantino720-dotcom/nexus-strike/actions/workflows/ios-ipa.yml/runs?per_page=5");
     const runs=d.workflow_runs||[];
     if(!runs.length)throw 0;
     const label=r=>r.status!=="completed"?"⏳ rodando":r.conclusion==="success"?"✅ sucesso":r.conclusion==="cancelled"?"🚫 cancelada":"❌ falhou";
