@@ -21,7 +21,6 @@ public sealed class NexusRound309 : MonoBehaviour
     private FPSWeapon weapon;
     private int lastIndex = -1;
     private float nextSlowAt;
-    private bool warmed;
     private GUIStyle warnStyle;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -42,12 +41,8 @@ public sealed class NexusRound309 : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!warmed && Time.unscaledTime > 0.6f)
-        {
-            warmed = true;
-            // Compila variantes no lobby: 1a troca/facada sem hitch.
-            Shader.WarmupAllShaders();
-        }
+        // 314: SEM WarmupAllShaders - no iPhone travava a abertura
+        // em tela preta apos o splash (video Gilson build 313).
         if (system == null)
             system = FindAnyObjectByType<NexusWeaponSystem>();
         if (weapon == null)
