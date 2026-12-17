@@ -21,6 +21,14 @@ public sealed class NexusMeleeWeapon : MonoBehaviour
         restPosition = transform.localPosition;
     }
 
+    private void OnDisable()
+    {
+        // 309: sem isto o lunge deixava o viewmodel deslocado e a
+        // proxima arma entrava com salto (piscada na troca).
+        transform.localPosition = restPosition;
+        lungeUntil = 0f;
+    }
+
     private void Update()
     {
         transform.localPosition = Vector3.Lerp(transform.localPosition,
@@ -43,6 +51,7 @@ public sealed class NexusMeleeWeapon : MonoBehaviour
         nextAttack = Time.time + Mathf.Max(0.2f, cooldown);
         lungeUntil = Time.time + 0.12f;
         NexusNoiseSystem.Emit(transform.position, 2f, transform, "knife");
+        NexusGameAudio.PlayEmpty(transform.position); // whoosh do swing
 
         Vector3 origin = aimCamera.transform.position;
         Vector3 direction = aimCamera.transform.forward;
@@ -58,12 +67,15 @@ public sealed class NexusMeleeWeapon : MonoBehaviour
         if (ownerTeam >= 0 && targetTeam == ownerTeam) return;
 
         int before = target.health;
-        target.TakeDamage(damage);
+        // Backstab: pelas costas dobra o dano (padrao FPS tatico).
+        bool backstab = Vector3.Dot(target.transform.forward, direction) > 0.45f;
+        target.TakeDamage(backstab ? damage * 2 : damage);
         if (target.health < before)
         {
             NexusImpactFx.Spawn(hit.point, hit.normal);
             NexusGameAudio.PlayFlesh(hit.point);
             NexusGameFeel.Shake(0.12f);
+            NexusGameAudio.PlayHitmarker(backstab);
             if (Application.isMobilePlatform)
             NexusStandoffHUD.AddKillMarker(false);
             if (before > 0 && target.health <= 0)
