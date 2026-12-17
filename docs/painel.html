@@ -1,158 +1,42 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Painel de Builds — Nexus Strike & Junior IPAS</title>
-<meta name="theme-color" content="#06121c">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,system-ui,sans-serif;background:linear-gradient(160deg,#06121c,#0a2436 55%,#071018);color:#fff;min-height:100dvh;padding:20px 16px 40px}
-.wrap{width:100%;max-width:560px;margin:0 auto}
-h1{font-size:30px;letter-spacing:1px;font-weight:900;text-align:center}
-h1 span{color:#ffb02e}
-.sub{color:#9fc6dd;text-align:center;margin:6px 0 4px;font-size:14px}
-.updated{color:#5f87a0;text-align:center;font-size:12px;margin-bottom:20px}
-.card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px;margin-bottom:16px}
-.card h2{font-size:19px;display:flex;align-items:center;gap:8px}
-.dot{width:10px;height:10px;border-radius:50%;background:#888;flex:none}
-.dot.ok{background:#2ee6a8;box-shadow:0 0 8px #2ee6a8}
-.dot.run{background:#ffb02e;box-shadow:0 0 8px #ffb02e;animation:pulse 1.2s infinite}
-.dot.bad{background:#ff5470;box-shadow:0 0 8px #ff5470}
-@keyframes pulse{50%{opacity:.35}}
-.big{font-size:34px;font-weight:900;margin:10px 0 2px}
-.big small{font-size:15px;color:#9fc6dd;font-weight:600}
-.meta{color:#9fc6dd;font-size:13px;line-height:1.6}
-a.btn{display:block;text-align:center;text-decoration:none;color:#06121c;font-weight:800;font-size:17px;padding:15px;border-radius:14px;margin-top:14px}
-a.btn:active{transform:scale(.98)}
-.ipa{background:linear-gradient(90deg,#ffb02e,#ff7a1a)}
-.junior{background:linear-gradient(90deg,#2ee6a8,#12b5e5)}
-.links{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.links a{flex:1;text-align:center;text-decoration:none;color:#cfe8f5;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);padding:10px 6px;border-radius:12px;font-size:13px;font-weight:700;white-space:nowrap}
-.run{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
-.run:first-of-type{border-top:none;margin-top:8px}
-.run b{white-space:nowrap}
-.run span{color:#9fc6dd;text-align:right}
-.warn{border-color:rgba(255,176,46,.5)}
-.warn .big{color:#ffb02e}
-button{display:block;width:100%;border:none;cursor:pointer;background:rgba(255,255,255,.1);color:#fff;font-weight:800;font-size:15px;padding:14px;border-radius:14px}
-button:active{transform:scale(.98)}
-.note{color:#7fa8bf;font-size:12px;text-align:center;margin-top:16px;line-height:1.6}
-.note a{color:#9fc6dd}
-</style>
-</head>
-<body>
-<div class="wrap">
-<h1>PAINEL <span>BUILDS</span></h1>
-<p class="sub">Nexus Strike &amp; Junior IPAS — sempre a mais nova</p>
-<p class="updated" id="updated">Atualizando…</p>
-
-<div class="card">
-<h2><span class="dot" id="nx-dot"></span>🎮 NEXUS STRIKE</h2>
-<div class="big" id="nx-ver">—</div>
-<p class="meta" id="nx-meta">Buscando na source…</p>
-<a class="btn ipa" id="nx-ipa" href="https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-308/NEXUS-STRIKE.ipa">📱 BAIXAR IPA</a>
-<div class="links">
-<a href="./source.json">Source</a>
-<a href="./index.html">Download</a>
-<a href="https://github.com/juniorconstantino720-dotcom/nexus-strike">GitHub</a>
-<a href="https://github.com/juniorconstantino720-dotcom/nexus-strike/actions">Actions</a>
+<!doctype html><html lang=pt-BR><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Painel de Builds — Nexus Strike</title><style>
+*{box-sizing:border-box;margin:0}body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#07090f;color:#eef2f8}
+a{color:inherit;text-decoration:none}.wrap{max-width:1080px;margin:auto;padding:20px}
+.hero{position:relative;overflow:hidden;border-radius:28px;padding:56px 28px;background:radial-gradient(600px 300px at 85% 0%,#ff7a1a55,transparent),linear-gradient(135deg,#141b2d,#0a0e18 60%);border:1px solid #ffffff22}
+.hero:before{content:"";position:absolute;inset:auto -10% -55% -10%;height:220px;background:repeating-linear-gradient(90deg,#ffffff14 0 2px,transparent 2px 72px),repeating-linear-gradient(0deg,#ffffff10 0 2px,transparent 2px 42px);transform:perspective(300px) rotateX(58deg)}
+.badge{display:inline-block;background:#ff7a1a;color:#111;font-weight:800;padding:6px 12px;border-radius:99px;font-size:13px}
+h1{font-size:clamp(44px,9vw,84px);letter-spacing:2px;line-height:.95;margin:16px 0}h1 span{color:#ff7a1a}
+.sub{color:#b9c4d8;font-size:18px;max-width:620px;line-height:1.5;position:relative;z-index:1}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px;position:relative;z-index:1}
+.btn{padding:15px 22px;border-radius:16px;font-weight:800;background:#1b2438;border:1px solid #ffffff2a}.btn.main{background:#ff7a1a;color:#14100b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:22px 0}
+.card{background:linear-gradient(160deg,#141c2e,#0c111e);border:1px solid #ffffff1f;border-radius:22px;padding:22px}
+.card h3{font-size:20px;margin-bottom:8px}.card p{color:#aeb9cc;line-height:1.5}.big{font-size:34px;font-weight:900;color:#ff9a3d}
+h2{margin:34px 0 6px;font-size:30px}.muted{color:#93a2ba}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.chip{background:#162033;border:1px solid #ffffff22;padding:10px 14px;border-radius:99px;font-weight:700}
+footer{color:#8b98ae;padding:34px 0;text-align:center}footer a{color:#ff9a3d;font-weight:800}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff14}.ok{color:#43e08a;font-weight:800}.bad{color:#ff6b6b;font-weight:800}
+</style></head><body><div class=wrap>
+<section class=hero style="padding:38px 28px"><span class=badge>AO VIVO • atualiza 60s</span>
+<h1 style="font-size:clamp(36px,7vw,60px)">PAINEL DE <span>BUILDS</span></h1>
+<p class=sub>Nexus Strike + Junior IPAS: versão, source, download e status num lugar só.</p>
+<div class=btns><a class="btn main" href=index.html>← Site</a><a class=btn href="https://github.com/juniorconstantino720-dotcom/nexus-strike/actions">GitHub Actions</a></div></section>
+<div class=grid>
+<div class=card><h3>🎮 Nexus Strike</h3><div class=big id=nb>308</div><p id=nv>carregando…</p><p style=margin-top:14px><a class="btn main" id=nipa href="#">Baixar IPA</a></p></div>
+<div class=card><h3>📦 Junior IPAS</h3><div class=big id=jb>0724</div><p id=jv>carregando…</p><p style=margin-top:14px><a class="btn main" id=jipa href="https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa">Baixar IPA</a></p></div>
+<div class=card><h3>✍️ Assinatura Nexus</h3><div class=big id=exp>—</div><p>Profile válido até 22/12/2026 16:14. Renovar antes com novo .p12 + profile.</p></div>
 </div>
-</div>
-
-<div class="card">
-<h2><span class="dot" id="jr-dot"></span>📲 JUNIOR IPAS</h2>
-<div class="big" id="jr-ver">—</div>
-<p class="meta" id="jr-meta">Buscando na source…</p>
-<a class="btn junior" id="jr-ipa" href="https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa">📲 BAIXAR JUNIOR IPAS</a>
-<div class="links">
-<a href="https://raw.githubusercontent.com/juniorconstantino720-dotcom/junior-ipas/staging/docs/source.json">Source</a>
-<a href="https://github.com/juniorconstantino720-dotcom/junior-ipas">GitHub</a>
-<a href="https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/tag/alpha">Release</a>
-</div>
-</div>
-
-<div class="card">
-<h2><span class="dot" id="ac-dot"></span>⚙️ BUILD NEXUS (GitHub Actions)</h2>
-<div id="runs"><p class="meta" style="margin-top:8px">Buscando execuções…</p></div>
-</div>
-
-<div class="card warn">
-<h2>🔐 Assinatura Nexus</h2>
-<div class="big" id="profile">—</div>
-<p class="meta">Profile expira em 22/12/2026 às 16:14. Antes disso, gerar novo .p12 + profile e renovar.</p>
-</div>
-
-<button onclick="loadAll()">↻ Atualizar agora</button>
-<p class="note">Atualiza sozinho a cada 60s.<br>Instagram: <a href="https://instagram.com/junior9yz">@junior9yz</a></p>
-</div>
+<h2>Últimas builds iOS</h2><div class=card id=runs>Carregando…</div>
+<footer><a href="https://www.instagram.com/junior9yz">@junior9yz</a> • Nexus Strike</footer></div>
 <script>
-const $=id=>document.getElementById(id);
-const fmtMB=b=>b?(b/1048576).toFixed(1).replace(".",",")+" MB":"";
-const fmtDate=d=>d?new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-async function getJSON(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw 0;return r.json();}
-function appOf(src){return (src.apps&&src.apps[0])||null;}
-function latest(app){return app&&app.versions&&app.versions[0];}
-
-async function loadNexus(){
-  try{
-    const src=await getJSON("./source.json?t="+Date.now());
-    const v=latest(appOf(src));
-    if(!v)throw 0;
-    $("nx-ver").innerHTML="Build "+(v.buildVersion||v.version)+' <small>v'+v.version+"</small>";
-    $("nx-meta").textContent="Publicada "+fmtDate(v.date)+" • "+fmtMB(v.size)+" • source atualizada ✓";
-    if(v.downloadURL)$("nx-ipa").href=v.downloadURL;
-    $("nx-dot").className="dot ok";
-  }catch(e){
-    $("nx-ver").innerHTML='Build 308 <small>v0.1.308</small>';
-    $("nx-meta").textContent="Sem conexão com a source agora — link da última build conhecida.";
-    $("nx-dot").className="dot bad";
-  }
-}
-async function loadJunior(){
-  try{
-    const src=await getJSON("https://raw.githubusercontent.com/juniorconstantino720-dotcom/junior-ipas/staging/docs/source.json?t="+Date.now());
-    const v=latest(appOf(src));
-    if(!v)throw 0;
-    $("jr-ver").innerHTML="Build "+(v.buildVersion||v.version)+' <small>v'+v.version+"</small>";
-    $("jr-meta").textContent="Publicada "+fmtDate(v.date)+" • "+fmtMB(v.size)+" • source atualizada ✓";
-    if(v.downloadURL)$("jr-ipa").href=v.downloadURL;
-    $("jr-dot").className="dot ok";
-  }catch(e){
-    $("jr-ver").innerHTML='Build 0724 <small>v0.7.0</small>';
-    $("jr-meta").textContent="Sem conexão com a source agora — link estável da última build conhecida.";
-    $("jr-dot").className="dot bad";
-  }
-}
-async function loadActions(){
-  try{
-    const d=await getJSON("https://api.github.com/repos/juniorconstantino720-dotcom/nexus-strike/actions/workflows/ios-ipa.yml/runs?per_page=5");
-    const runs=d.workflow_runs||[];
-    if(!runs.length)throw 0;
-    const label=r=>r.status!=="completed"?"⏳ rodando":r.conclusion==="success"?"✅ sucesso":r.conclusion==="cancelled"?"🚫 cancelada":"❌ falhou";
-    $("runs").innerHTML=runs.map(r=>
-      '<div class="run"><b>#'+r.run_number+" "+label(r)+'</b><span>'+fmtDate(r.created_at)+"<br>"+(r.head_branch||"")+"</span></div>"
-    ).join("");
-    const top=runs[0];
-    $("ac-dot").className="dot "+(top.status!=="completed"?"run":top.conclusion==="success"?"ok":"bad");
-  }catch(e){
-    $("runs").innerHTML='<p class="meta" style="margin-top:8px">Não deu pra buscar agora (limite da API). Tenta de novo em 1 min.</p>';
-    $("ac-dot").className="dot bad";
-  }
-}
-function loadProfile(){
-  const exp=new Date("2026-12-22T16:14:00-03:00"),now=new Date();
-  const ms=exp-now;
-  if(ms<=0){$("profile").textContent="EXPIRADO ⚠️";return;}
-  const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);
-  $("profile").innerHTML=d+"d "+h+'h <small>restantes</small>';
-}
-function loadAll(){
-  loadNexus();loadJunior();loadActions();loadProfile();
-  $("updated").textContent="Atualizado às "+new Date().toLocaleTimeString("pt-BR");
-}
-loadAll();
-setInterval(loadAll,60000);
-</script>
-</body>
-</html>
+async function load(){
+ try{let s=await(await fetch('source.json?'+Date.now())).json(),v=s.apps[0].versions[0];
+ nb.textContent=v.buildVersion;nv.textContent='v'+v.version+' • '+Math.round(v.size/1e6)+' MB • '+new Date(v.date).toLocaleString('pt-BR');nipa.href=v.downloadURL}catch(e){nv.textContent='source indisponível'}
+ try{let s=await(await fetch('https://raw.githubusercontent.com/juniorconstantino720-dotcom/junior-ipas/staging/docs/source.json?'+Date.now())).json(),v=s.apps[0].versions[0];
+ jb.textContent=v.buildVersion;jv.textContent='v'+v.version+' • '+Math.round(v.size/1e6)+' MB • '+new Date(v.date).toLocaleString('pt-BR');jipa.href=v.downloadURL}catch(e){jv.textContent='source indisponível'}
+ try{let r=await(await fetch('https://api.github.com/repos/juniorconstantino720-dotcom/nexus-strike/actions/runs?per_page=6')).json();
+ runs.innerHTML=r.workflow_runs.map(x=>`<div class=row><span>Build ${x.run_number} • ${x.name}</span><span class="${x.conclusion=='success'?'ok':x.conclusion?'bad':''}">${x.status=='in_progress'?'rodando…':x.conclusion||x.status}</span></div>`).join('')}catch(e){runs.textContent='Actions indisponível agora'}
+ let d=new Date('2026-12-22T16:14:00-03:00')-Date.now();
+ exp.textContent=d>0?Math.floor(d/864e5)+'d '+Math.floor(d%864e5/36e5)+'h':'expirada'}
+load();setInterval(load,60000)
+</script></body></html>
