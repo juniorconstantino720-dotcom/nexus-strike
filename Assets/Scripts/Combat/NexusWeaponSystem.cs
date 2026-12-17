@@ -437,12 +437,17 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         if (i != index) previousIndex = index;
         index = Mathf.Clamp(i, 0, profiles.Length - 1);
 
-        if (akmVisual != null) akmVisual.SetActive(index == 0);
-        if (pistolVisual != null) pistolVisual.SetActive(index == 1);
-        if (sniperVisual != null) sniperVisual.SetActive(index == 2);
-        if (knifeVisual != null) knifeVisual.SetActive(index == 3);
-        if (smgVisual != null) smgVisual.SetActive(index == 4);
-        if (shotgunVisual != null) shotgunVisual.SetActive(index == 5);
+        // 309 anti-flicker: liga a nova ANTES de desligar a antiga
+        // (nunca um frame sem viewmodel) e so alterna o que muda.
+        GameObject[] allVisuals = { akmVisual, pistolVisual, sniperVisual,
+            knifeVisual, smgVisual, shotgunVisual };
+        if (index >= 0 && index < allVisuals.Length &&
+            allVisuals[index] != null && !allVisuals[index].activeSelf)
+            allVisuals[index].SetActive(true);
+        for (int v = 0; v < allVisuals.Length; v++)
+            if (v != index && allVisuals[v] != null &&
+                allVisuals[v].activeSelf)
+                allVisuals[v].SetActive(false);
         inspectUntil = 0f;
         RestoreInspectTarget();
         // Round 10: viewmodel sempre visivel (pistola/sniper invisiveis
@@ -452,11 +457,8 @@ public sealed class NexusWeaponSystem : MonoBehaviour
         {
             activeVisual.transform.localPosition = Vector3.zero;
             activeVisual.transform.localScale = Vector3.one;
-            Renderer[] visualRenderers =
-                activeVisual.GetComponentsInChildren<Renderer>(true);
-            for (int r = 0; r < visualRenderers.Length; r++)
-                if (visualRenderers[r] != null)
-                    visualRenderers[r].enabled = true;
+            // 309: nao religar renderers a cada troca (flash de 1 frame
+            // + alocacao). Renderers ja nascem ligados no attach.
         }
 
         bool meleeSelected = index == 3;
@@ -499,7 +501,8 @@ public sealed class NexusWeaponSystem : MonoBehaviour
 
         nextSwitch = Time.time + 0.25f;
         NexusStandoffHUD.ShowBanner(profiles[index].name, 0.7f);
-        ApplySkin();
+        // 309: ApplySkin fora da troca (so muda em EquipSkin/CycleSkin);
+        // varrer 6 visuais + property blocks a cada troca piscava.
     }
 
     private static void UpgradeRifleVisual(GameObject root)
