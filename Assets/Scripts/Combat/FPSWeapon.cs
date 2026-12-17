@@ -70,6 +70,7 @@ public class FPSWeapon : MonoBehaviour
     public event System.Action ShotFired;
     public event System.Action HitConfirmed;
     public bool IsReloading => reloading;
+    public float SpreadBloom => spreadBloom; // 314 crosshair dinamico
 
     public void ResetShotHandling()
     {
