@@ -45,7 +45,7 @@ public sealed class NexusRound306 : MonoBehaviour
         CleanLobby();
         if (Time.unscaledTime < nextScanAt)
             return;
-        nextScanAt = Time.unscaledTime + 0.6f;
+        nextScanAt = Time.unscaledTime + 3f; // 309: scan raro, sem hitch
         if (!tuned)
         {
             tuned = true;
