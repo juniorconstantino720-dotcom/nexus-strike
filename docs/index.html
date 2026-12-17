@@ -1,53 +1,54 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>NEXUS STRIKE — Download</title>
+<!doctype html><html lang=pt-BR><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>NEXUS STRIKE — FPS Tático Mobile</title><meta name=description content="FPS tático mobile de Gilson Junior. Baixe o IPA, atualize pelo Junior IPAS.">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,system-ui,sans-serif;background:linear-gradient(160deg,#06121c,#0a2436 55%,#071018);color:#fff;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
-.card{width:100%;max-width:460px;text-align:center}
-h1{font-size:42px;letter-spacing:2px;font-weight:900}
-h1 span{color:#ffb02e}
-.sub{color:#9fc6dd;margin:8px 0 26px;font-size:15px}
-.build{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:16px;margin-bottom:22px}
-.build b{font-size:20px}
-.build small{display:block;color:#9fc6dd;margin-top:4px}
-a.btn{display:block;text-decoration:none;color:#06121c;font-weight:800;font-size:21px;padding:20px;border-radius:16px;margin:14px 0}
-.ipa{background:linear-gradient(90deg,#ffb02e,#ff7a1a)}
-.apk{background:linear-gradient(90deg,#2ee6a8,#12b5e5)}
-a.btn:active{transform:scale(.98)}
-.note{color:#7fa8bf;font-size:13px;margin-top:20px;line-height:1.5}
-</style>
-</head>
-<body>
-<div class="card">
-<h1>NEXUS <span>STRIKE</span></h1>
-<p class="sub">Build mais recente, sempre atualizada</p>
-<div class="build"><b id="build">Procurando build…</b><small id="date"></small></div>
-<a class="btn ipa" id="ipa" href="https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-275/NEXUS-STRIKE.ipa">📱 BAIXAR IPA (iPhone)</a>
-<a class="btn apk" id="apk" href="https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/android-build-275/NEXUS-STRIKE.apk">🤖 BAIXAR APK (Android)</a>
-<a class="btn" style="background:rgba(255,255,255,.12);color:#fff;font-size:16px;padding:14px" href="./painel.html">📊 PAINEL DE BUILDS</a>
-<p class="note">iPhone: baixe e instale pelo Junior IPAS.<br>Salve esta página na tela inicial — ela sempre aponta pra build mais nova.</p>
+*{box-sizing:border-box;margin:0}body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#07090f;color:#eef2f8}
+a{color:inherit;text-decoration:none}.wrap{max-width:1080px;margin:auto;padding:20px}
+.hero{position:relative;overflow:hidden;border-radius:28px;padding:56px 28px;background:radial-gradient(600px 300px at 85% 0%,#ff7a1a55,transparent),linear-gradient(135deg,#141b2d,#0a0e18 60%);border:1px solid #ffffff22}
+.hero:before{content:"";position:absolute;inset:auto -10% -55% -10%;height:220px;background:repeating-linear-gradient(90deg,#ffffff14 0 2px,transparent 2px 72px),repeating-linear-gradient(0deg,#ffffff10 0 2px,transparent 2px 42px);transform:perspective(300px) rotateX(58deg)}
+.badge{display:inline-block;background:#ff7a1a;color:#111;font-weight:800;padding:6px 12px;border-radius:99px;font-size:13px}
+h1{font-size:clamp(44px,9vw,84px);letter-spacing:2px;line-height:.95;margin:16px 0}h1 span{color:#ff7a1a}
+.sub{color:#b9c4d8;font-size:18px;max-width:620px;line-height:1.5;position:relative;z-index:1}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px;position:relative;z-index:1}
+.btn{padding:15px 22px;border-radius:16px;font-weight:800;background:#1b2438;border:1px solid #ffffff2a}.btn.main{background:#ff7a1a;color:#14100b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:22px 0}
+.card{background:linear-gradient(160deg,#141c2e,#0c111e);border:1px solid #ffffff1f;border-radius:22px;padding:22px}
+.card h3{font-size:20px;margin-bottom:8px}.card p{color:#aeb9cc;line-height:1.5}.big{font-size:34px;font-weight:900;color:#ff9a3d}
+h2{margin:34px 0 6px;font-size:30px}.muted{color:#93a2ba}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.chip{background:#162033;border:1px solid #ffffff22;padding:10px 14px;border-radius:99px;font-weight:700}
+footer{color:#8b98ae;padding:34px 0;text-align:center}footer a{color:#ff9a3d;font-weight:800}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff14}.ok{color:#43e08a;font-weight:800}.bad{color:#ff6b6b;font-weight:800}
+</style></head><body><div class=wrap>
+<section class=hero><span class=badge>BUILD <span id=build>308</span> • iOS</span>
+<h1>NEXUS<br><span>STRIKE</span></h1>
+<p class=sub>FPS tático mobile em evolução contínua: defuse 5v5, bots, arsenal com skins, ranks, passe e partidas rápidas direto no iPhone.</p>
+<div class=btns><a class="btn main" id=ipa href="https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-308/NEXUS-STRIKE.ipa">⬇ Baixar IPA</a>
+<a class=btn href="https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa">Junior IPAS</a>
+<a class=btn href=painel.html>📊 Painel de Builds</a></div></section>
+
+<div class=grid>
+<div class=card><div class=big id=ver>0.1.308</div><h3>Versão atual</h3><p id=size>250 MB • atualiza sozinho pelo Junior IPAS</p></div>
+<div class=card><div class=big>60 FPS</div><h3>Performance</h3><p>Governador de resolução, sombras otimizadas e HUD leve pra iPhone.</p></div>
+<div class=card><div class=big>5v5</div><h3>Defuse</h3><p>Sites A/B, economia por round, troca de lados e bots com nome e rank.</p></div>
+<div class=card><div class=big>0724</div><h3>Junior IPAS</h3><p>Instalador próprio com auto-update em segundo plano.</p></div>
 </div>
-<script>
-const API="https://api.github.com/repos/juniorconstantino720-dotcom/nexus-strike/releases?per_page=30";
-fetch(API).then(r=>r.json()).then(rels=>{
-  let ios=null,apk=null;
-  for(const rel of rels){
-    for(const a of (rel.assets||[])){
-      if(!ios&&a.name.endsWith(".ipa"))ios={rel,a};
-      if(!apk&&a.name.endsWith(".apk"))apk={rel,a};
-    }
-    if(ios&&apk)break;
-  }
-  const num=t=>{const m=(t||"").match(/(\d+)/);return m?m[1]:"?"};
-  if(ios){document.getElementById("ipa").href=ios.a.browser_download_url;
-    document.getElementById("build").textContent="Build #"+num(ios.rel.tag_name);
-    document.getElementById("date").textContent=new Date(ios.rel.published_at).toLocaleString("pt-BR");}
-  if(apk)document.getElementById("apk").href=apk.a.browser_download_url;
-}).catch(()=>{document.getElementById("build").textContent="Build conhecida (275)";});
-</script>
-</body>
-</html>
+
+<h2>Arsenal</h2><p class=muted>Modelos 3D com mãos em primeira pessoa, animações de saque, recarga e mira.</p>
+<div class=chips><span class=chip>🔫 Rifle tático</span><span class=chip>🎯 Sniper</span><span class=chip>💥 Shotgun pump</span><span class=chip>⚡ SMG</span><span class=chip>🔸 Pistola</span><span class=chip>🗡 Faca</span></div>
+
+<h2>Modos</h2><div class=grid>
+<div class=card><h3>🏆 Competitivo</h3><p>Defuse ranqueado, economia, half-time e progressão.</p></div>
+<div class=card><h3>🎯 Treino</h3><p>Aqueça a mira contra bots sem pressão.</p></div>
+<div class=card><h3>⚔️ Mata-mata</h3><p>Ação rápida, respawn e killfeed.</p></div>
+<div class=card><h3>🎁 Eventos & Passe</h3><p>Missões diárias, XP, créditos e skins.</p></div></div>
+
+<h2>Instalar</h2><div class=grid>
+<div class=card><h3>1. Junior IPAS</h3><p>Baixe o instalador próprio e entre com seu Apple ID.</p><p style=margin-top:12px><a class="btn main" href="https://github.com/juniorconstantino720-dotcom/junior-ipas/releases/download/alpha/JuniorIPAS.ipa">Baixar Junior IPAS</a></p></div>
+<div class=card><h3>2. Fonte do Nexus</h3><p>Source oficial sempre na build mais nova.</p><p style=margin-top:12px><a class=btn href=source.json>source.json</a></p></div>
+<div class=card><h3>3. Acompanhar</h3><p>Builds, status e assinatura em tempo real.</p><p style=margin-top:12px><a class=btn href=painel.html>Abrir painel</a></p></div></div>
+
+<footer>Feito por <b>Gilson Junior</b> • <a href="https://www.instagram.com/junior9yz">@junior9yz</a><br>Modelos: Meshy CC BY 4.0 • Armas CC0 Polyy.AI</footer>
+</div><script>
+fetch('source.json?'+Date.now()).then(r=>r.json()).then(s=>{let v=s.apps[0].versions[0];
+build.textContent=v.buildVersion;ver.textContent=v.version;ipa.href=v.downloadURL;
+size.textContent=Math.round(v.size/1e6)+' MB • '+new Date(v.date).toLocaleDateString('pt-BR')+' • atualiza pelo Junior IPAS'}).catch(()=>{})
+</script></body></html>
