@@ -32,12 +32,12 @@ public sealed class NexusRound322 : MonoBehaviour
     {
         palette = new[]
         {
-            Flat(new Color(0.72f, 0.42f, 0.20f)),
-            Flat(new Color(0.20f, 0.42f, 0.55f)),
-            Flat(new Color(0.35f, 0.48f, 0.30f)),
+            Flat(new Color(0.52f, 0.36f, 0.24f)),
+            Flat(new Color(0.3f, 0.4f, 0.46f)),
+            Flat(new Color(0.36f, 0.44f, 0.32f)),
             Flat(new Color(0.62f, 0.58f, 0.50f)),
             Flat(new Color(0.45f, 0.30f, 0.22f)),
-            Flat(new Color(0.85f, 0.65f, 0.25f)),
+            Flat(new Color(0.66f, 0.56f, 0.38f)),
         };
     }
 
@@ -203,8 +203,8 @@ public sealed class NexusRound322 : MonoBehaviour
                 continue;
             float h = Mathf.Abs(Mathf.Sin(r.bounds.center.x * 12.9898f +
                 r.bounds.center.z * 78.233f));
-            Color tint = Color.Lerp(new Color(0.82f, 0.76f, 0.70f),
-                new Color(1.08f, 0.96f, 0.82f), h);
+            Color tint = Color.Lerp(new Color(0.78f, 0.76f, 0.74f),
+                new Color(0.98f, 0.94f, 0.88f), h);
             r.GetPropertyBlock(block);
             block.SetColor("_BaseColor", tint);
             block.SetColor("_Color", tint);

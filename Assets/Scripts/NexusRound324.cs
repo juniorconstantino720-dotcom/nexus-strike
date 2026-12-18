@@ -46,8 +46,8 @@ public sealed class NexusRound324 : MonoBehaviour
         backdropMat = UnlitMat(MakeLobbyBackdropTexture());
         facadeMat = LitMat(MakeFacadeTexture(), 0.05f, 0.25f);
         asphaltMat = LitMat(MakeAsphaltTexture(), 0f, 0.15f);
-        accentCyan = EmissiveMat(new Color(0.1f, 0.75f, 0.9f), 1.6f);
-        accentOrange = EmissiveMat(new Color(1f, 0.45f, 0.08f), 1.6f);
+        accentCyan = EmissiveMat(new Color(0.25f, 0.45f, 0.55f), 0.25f);
+        accentOrange = EmissiveMat(new Color(0.72f, 0.48f, 0.22f), 0.25f);
         darkMat = LitMat(null, 0.1f, 0.3f);
         SetMatColor(darkMat, new Color(0.13f, 0.16f, 0.2f));
         vignetteTex = MakeVignetteTexture();
@@ -125,23 +125,23 @@ public sealed class NexusRound324 : MonoBehaviour
         if (skyShader != null)
         {
             Material sky = new Material(skyShader);
-            sky.SetColor("_SkyTint", new Color(0.25f, 0.42f, 0.68f));
-            sky.SetColor("_GroundColor", new Color(0.32f, 0.24f, 0.18f));
-            sky.SetFloat("_AtmosphereThickness", 1.15f);
-            sky.SetFloat("_Exposure", 1.15f);
-            sky.SetFloat("_SunSize", 0.045f);
+            sky.SetColor("_SkyTint", new Color(0.38f, 0.52f, 0.72f));
+            sky.SetColor("_GroundColor", new Color(0.36f, 0.34f, 0.3f));
+            sky.SetFloat("_AtmosphereThickness", 0.9f);
+            sky.SetFloat("_Exposure", 1.0f);
+            sky.SetFloat("_SunSize", 0.03f);
             RenderSettings.skybox = sky;
         }
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.62f, 0.52f, 0.44f);
+        RenderSettings.fogColor = new Color(0.58f, 0.62f, 0.66f);
         RenderSettings.fogStartDistance = 55f;
         RenderSettings.fogEndDistance = 165f;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.55f, 0.62f, 0.78f);
-        RenderSettings.ambientEquatorColor = new Color(0.58f, 0.5f, 0.42f);
-        RenderSettings.ambientGroundColor = new Color(0.3f, 0.26f, 0.22f);
-        RenderSettings.ambientIntensity = 1.05f;
+        RenderSettings.ambientSkyColor = new Color(0.45f, 0.53f, 0.66f);
+        RenderSettings.ambientEquatorColor = new Color(0.5f, 0.48f, 0.44f);
+        RenderSettings.ambientGroundColor = new Color(0.28f, 0.27f, 0.25f);
+        RenderSettings.ambientIntensity = 0.9f;
 
         Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
         for (int i = 0; i < lights.Length; i++)
@@ -152,8 +152,8 @@ public sealed class NexusRound324 : MonoBehaviour
             if (l.name.Contains("Lobby") || l.name.Contains("Rim") ||
                 l.name.Contains("Fill") || l.name.Contains("Viewmodel"))
                 continue;
-            l.color = new Color(1f, 0.82f, 0.62f);
-            l.intensity = 2.7f;
+            l.color = new Color(1f, 0.93f, 0.84f);
+            l.intensity = 2.45f;
             l.transform.rotation = Quaternion.Euler(38f, -32f, 0f);
             l.shadowStrength = 0.85f;
         }
@@ -334,31 +334,12 @@ public sealed class NexusRound324 : MonoBehaviour
         if (vignetteTex != null)
         {
             Color old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, inLobby ? 0.55f : 0.8f);
+            GUI.color = new Color(1f, 1f, 1f, inLobby ? 0.4f : 0.55f);
             GUI.DrawTexture(new Rect(0f, 0f, w, h), vignetteTex);
             GUI.color = old;
         }
-        if (!inLobby)
-            return;
-        // Barras laterais + faixa inferior (sem cobrir botoes do centro).
-        Color prev = GUI.color;
-        GUI.color = new Color(1f, 0.45f, 0.08f, 0.9f);
-        GUI.DrawTexture(new Rect(0f, 0f, 5f, h), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(w - 5f, 0f, 5f, h), Texture2D.whiteTexture);
-        GUI.color = new Color(0.02f, 0.04f, 0.09f, 0.72f);
-        GUI.DrawTexture(new Rect(0f, h - h * 0.055f, w, h * 0.055f),
-            Texture2D.whiteTexture);
-        GUI.color = prev;
-        if (seasonStyle == null)
-        {
-            seasonStyle = new GUIStyle(GUI.skin.label);
-            seasonStyle.alignment = TextAnchor.MiddleCenter;
-            seasonStyle.fontStyle = FontStyle.Bold;
-            seasonStyle.normal.textColor = new Color(1f, 0.72f, 0.35f);
-        }
-        seasonStyle.fontSize = Mathf.Max(12, (int)(h * 0.026f));
-        GUI.Label(new Rect(0f, h - h * 0.055f, w, h * 0.055f),
-            "TEMPORADA 1  •  OPERACOES TATICAS  •  5V5", seasonStyle);
+        // 328: sem barras laranja/faixa no lobby (exagero revertido).
+        // So a vinheta suave acima; a UI do lobby fala por si.
     }
 
     // ---------- Texturas geradas ----------
@@ -387,8 +368,8 @@ public sealed class NexusRound324 : MonoBehaviour
         for (int y = 0; y < h; y++)
         {
             float v = y / (float)h;
-            Color sky = Color.Lerp(new Color(0.98f, 0.45f, 0.16f),
-                new Color(0.04f, 0.08f, 0.24f), Mathf.Pow(v, 0.75f));
+            Color sky = Color.Lerp(new Color(0.45f, 0.42f, 0.4f),
+                new Color(0.08f, 0.12f, 0.2f), Mathf.Pow(v, 0.75f));
             for (int x = 0; x < w; x++)
             {
                 Color c = sky;
@@ -397,14 +378,14 @@ public sealed class NexusRound324 : MonoBehaviour
                 float dx = u - 0.62f;
                 float dy = v - 0.34f;
                 float d = Mathf.Sqrt(dx * dx * 4f + dy * dy);
-                if (d < 0.09f)
-                    c = Color.Lerp(new Color(1f, 0.85f, 0.45f), c, d / 0.09f);
-                else if (d < 0.3f)
-                    c = Color.Lerp(new Color(1f, 0.55f, 0.2f), c,
-                        0.35f + d / 0.3f * 0.65f);
+                if (d < 0.05f)
+                    c = Color.Lerp(new Color(0.9f, 0.82f, 0.68f), c, d / 0.05f);
+                else if (d < 0.22f)
+                    c = Color.Lerp(new Color(0.62f, 0.55f, 0.45f), c,
+                        0.55f + d / 0.22f * 0.45f);
                 // Skyline em camadas.
                 Color[] sil = {
-                    new Color(0.16f, 0.18f, 0.3f),
+                    new Color(0.2f, 0.23f, 0.3f),
                     new Color(0.09f, 0.11f, 0.2f),
                     new Color(0.04f, 0.05f, 0.1f) };
                 for (int layer = 0; layer < 3; layer++)
@@ -419,7 +400,7 @@ public sealed class NexusRound324 : MonoBehaviour
                             (layer * 83492791);
                         if (x % 9 >= 3 && x % 9 <= 5 && y % 13 >= 4 &&
                             y % 13 <= 8 && (hash & 7) < 3)
-                            c = new Color(1f, 0.78f, 0.4f);
+                            c = new Color(0.82f, 0.7f, 0.48f);
                     }
                 }
                 // Chao do hangar com grade em perspectiva.
@@ -430,7 +411,7 @@ public sealed class NexusRound324 : MonoBehaviour
                     float persp = 1f - v / 0.16f;
                     float line = Mathf.Abs(((u - 0.5f) * (2f + persp * 9f)) % 1f);
                     if (line < 0.03f || (y % 26) < 2)
-                        c = new Color(0.1f, 0.55f, 0.7f);
+                        c = new Color(0.22f, 0.34f, 0.42f);
                 }
                 tex.SetPixel(x, y, c);
             }
@@ -448,21 +429,21 @@ public sealed class NexusRound324 : MonoBehaviour
         bool[,] lit = new bool[8, 10];
         for (int i = 0; i < 8; i++)
             for (int j = 0; j < 10; j++)
-                lit[i, j] = rng.NextDouble() < 0.35;
+                lit[i, j] = rng.NextDouble() < 0.12;
         for (int y = 0; y < s; y++)
         {
             for (int x = 0; x < s; x++)
             {
                 float n = 0.92f + ((x * 31 + y * 17) % 13) / 13f * 0.14f;
-                Color c = new Color(0.52f * n, 0.47f * n, 0.42f * n);
+                Color c = new Color(0.5f * n, 0.48f * n, 0.45f * n);
                 int cx = x / 32;
                 int cy = y / 25;
                 int lx = x % 32;
                 int ly = y % 25;
                 if (lx >= 7 && lx <= 24 && ly >= 6 && ly <= 18)
                     c = lit[cx, Mathf.Min(9, cy)]
-                        ? new Color(0.95f, 0.75f, 0.42f)
-                        : new Color(0.16f, 0.28f, 0.42f);
+                        ? new Color(0.8f, 0.68f, 0.45f)
+                        : new Color(0.14f, 0.22f, 0.32f);
                 if (ly == 0)
                     c *= 0.75f;
                 tex.SetPixel(x, y, c);
@@ -483,7 +464,7 @@ public sealed class NexusRound324 : MonoBehaviour
             for (int x = 0; x < s; x++)
             {
                 float n = 0.85f + (float)rng.NextDouble() * 0.3f;
-                Color c = new Color(0.3f * n, 0.3f * n, 0.32f * n);
+                Color c = new Color(0.24f * n, 0.24f * n, 0.26f * n);
                 if (x % 64 == 0 || y % 64 == 0)
                     c *= 0.7f;
                 tex.SetPixel(x, y, c);

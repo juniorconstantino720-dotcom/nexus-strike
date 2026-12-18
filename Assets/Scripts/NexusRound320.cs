@@ -189,8 +189,8 @@ public sealed class NexusRound320 : MonoBehaviour
     {
         GameObject root = new GameObject("Nexus320LobbyStage");
         lobbyRing = root.transform;
-        Material glow = GlowMat(new Color(1f, 0.55f, 0.15f), 2.2f);
-        Material glowBlue = GlowMat(new Color(0.2f, 0.65f, 1f), 1.8f);
+        Material glow = GlowMat(new Color(0.72f, 0.48f, 0.22f), 0.5f);
+        Material glowBlue = GlowMat(new Color(0.3f, 0.48f, 0.6f), 0.5f);
         for (int i = 0; i < 16; i++)
         {
             float ang = i * Mathf.PI * 2f / 16f;
@@ -227,7 +227,7 @@ public sealed class NexusRound320 : MonoBehaviour
         Material concrete = FlatMat(new Color(0.62f, 0.60f, 0.55f));
         Material crate = FlatMat(new Color(0.55f, 0.42f, 0.28f));
         Material metal = FlatMat(new Color(0.30f, 0.38f, 0.45f));
-        Material strip = GlowMat(new Color(1f, 0.6f, 0.15f), 1.6f);
+        Material strip = GlowMat(new Color(0.72f, 0.5f, 0.26f), 0.45f);
         Vector3[] barriers =
         {
             new Vector3(-8f, 0.55f, -4f), new Vector3(8f, 0.55f, 4f),
@@ -275,7 +275,7 @@ public sealed class NexusRound320 : MonoBehaviour
             head.transform.localScale = Vector3.one * 0.42f;
             StripCollider(head);
             head.GetComponent<MeshRenderer>().sharedMaterial =
-                GlowMat(new Color(1f, 0.8f, 0.5f), 2.5f);
+                GlowMat(new Color(0.85f, 0.72f, 0.5f), 0.8f);
             GameObject lo = new GameObject("Nexus320LampLight");
             lo.transform.position = lampPos[i];
             lamps[i] = lo.AddComponent<Light>();
@@ -289,10 +289,10 @@ public sealed class NexusRound320 : MonoBehaviour
 
     private void Flags()
     {
-        MakeFlag(new Vector3(-14f, 0f, 14f), new Color(0.15f, 0.55f, 1f));
-        MakeFlag(new Vector3(14f, 0f, -14f), new Color(1f, 0.45f, 0.12f));
-        MakeFlag(new Vector3(-18f, 0f, -14f), new Color(0.15f, 0.55f, 1f));
-        MakeFlag(new Vector3(18f, 0f, 14f), new Color(1f, 0.45f, 0.12f));
+        MakeFlag(new Vector3(-14f, 0f, 14f), new Color(0.28f, 0.45f, 0.68f));
+        MakeFlag(new Vector3(14f, 0f, -14f), new Color(0.78f, 0.46f, 0.24f));
+        MakeFlag(new Vector3(-18f, 0f, -14f), new Color(0.28f, 0.45f, 0.68f));
+        MakeFlag(new Vector3(18f, 0f, 14f), new Color(0.78f, 0.46f, 0.24f));
     }
 
     private static void MakeFlag(Vector3 basePos, Color color)
@@ -354,8 +354,8 @@ public sealed class NexusRound320 : MonoBehaviour
             if (bot == null || bot.transform.Find("Nexus320Strip") != null)
                 continue;
             Color c = bot.TeamId == 0
-                ? new Color(0.15f, 0.7f, 1f)
-                : new Color(1f, 0.45f, 0.12f);
+                ? new Color(0.35f, 0.58f, 0.8f)
+                : new Color(0.78f, 0.46f, 0.24f);
             GameObject strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
             strip.name = "Nexus320Strip";
             strip.transform.SetParent(bot.transform, false);
