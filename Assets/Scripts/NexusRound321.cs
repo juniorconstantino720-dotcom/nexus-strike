@@ -41,7 +41,7 @@ public sealed class NexusRound321 : MonoBehaviour
     {
         if (Time.unscaledTime < nextScanAt)
             return;
-        nextScanAt = Time.unscaledTime + 1.5f;
+        nextScanAt = Time.unscaledTime + 6f; // 322: scan pesado
         Scan();
     }
 
