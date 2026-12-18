@@ -52,6 +52,7 @@ public sealed class NexusBootstrap : MonoBehaviour
             return;
         GameObject go = new GameObject("NexusBootstrap");
         instance = go.AddComponent<NexusBootstrap>();
+        go.AddComponent<NexusCompetitive>();
         NexusSave.Initialize();
         ApplyOwners(Current);
         RefreshRegistry();

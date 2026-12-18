@@ -256,7 +256,7 @@ public class FPSPlayerController : MonoBehaviour
         }
 
         transform.Rotate(Vector3.up * (look.x + recoilYaw), Space.Self);
-        recoilPitch = Mathf.MoveTowards(recoilPitch, 0f, 20f * Time.deltaTime);
+        recoilPitch = Mathf.MoveTowards(recoilPitch, 0f, 26f * Time.deltaTime);
         recoilYaw = Mathf.MoveTowards(recoilYaw, 0f, 24f * Time.deltaTime);
 
         float wantedHeight = crouching ? standingHeight * crouchHeightMultiplier : standingHeight;
@@ -315,7 +315,7 @@ public class FPSPlayerController : MonoBehaviour
         if (sliding)
             planarVelocity = Vector3.MoveTowards(planarVelocity, slideDirection * speed, 5f * Time.deltaTime);
         else if (moveInput.sqrMagnitude < 0.001f)
-            planarVelocity = Vector3.MoveTowards(planarVelocity, Vector3.zero, acceleration * 1.35f * Time.deltaTime);
+            planarVelocity = Vector3.MoveTowards(planarVelocity, Vector3.zero, acceleration * 1.8f * Time.deltaTime);
 
         bool jumpPressed = (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) ||
                            (pad != null && pad.buttonSouth.wasPressedThisFrame) ||

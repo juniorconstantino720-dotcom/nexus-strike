@@ -237,6 +237,7 @@ private void ResolvePlayerController()
         bool silenced = PlayerPrefs.GetInt("NEXUS_SILENCER", 0) == 1;
         NexusNoiseSystem.Emit(transform.position, silenced ? shotNoise * 0.35f : shotNoise, transform, "gunshot");
         ShotFired?.Invoke();
+        NexusCompetitive.RegisterShot(false);
         NexusGameAudio.PlayShot(transform.position, silenced ? 0.4f : 0.85f);
         NexusGameFeel.Shake(0.16f);
 
@@ -253,8 +254,12 @@ private void ResolvePlayerController()
         int pellets = Mathf.Clamp(pelletCount, 1, 12);
         for (int pellet = 0; pellet < pellets; pellet++)
         {
-            Quaternion spreadRotation = Quaternion.Euler(
-                Random.Range(-spread, spread), Random.Range(-spread, spread), 0f);
+            // Deterministic, learnable spray: first shot is centred, then a
+            // fixed pattern the player can pull against (no dice roll).
+            float patternScale = burstShots == 0 ? 0.15f : 1f;
+            float px = Mathf.Sin((burstShots + pellet * 3) * 1.7f) * spread * patternScale;
+            float py = Mathf.Cos((burstShots + pellet * 5) * 1.3f) * spread * patternScale;
+            Quaternion spreadRotation = Quaternion.Euler(-py, px, 0f);
             Vector3 direction = spreadRotation * aimCamera.transform.forward;
             Vector3 origin = aimCamera.transform.position + direction * 0.28f;
             Vector3 endPoint = origin + direction * range;
