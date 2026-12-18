@@ -134,14 +134,14 @@ public sealed class NexusBootstrap : MonoBehaviour
             return;
         QualitySettings.vSyncCount = 0;
         QualitySettings.pixelLightCount = 1;
-        QualitySettings.shadowDistance = 24f;
+        QualitySettings.shadowDistance = 18f;
+        QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
         QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Low;
         QualitySettings.shadowCascades = 1;
         QualitySettings.lodBias = 0.8f;
         QualitySettings.skinWeights = SkinWeights.TwoBones;
         QualitySettings.particleRaycastBudget = 64;
-        if (NexusMobilePerformance.QualityPreset != 2)
-            QualitySettings.antiAliasing = 0;
+QualitySettings.antiAliasing = 2;
     }
 
     // Dono unico: ambiente. Valores sobrios da 329 (sem neon, sem lavado).
@@ -180,9 +180,7 @@ public sealed class NexusBootstrap : MonoBehaviour
     {
         if (!Application.isMobilePlatform)
             return;
-        Application.targetFrameRate = state == NexusScreenState.Match
-            ? Mathf.Max(60, NexusMobilePerformance.TargetFrameRate)
-            : 30;
+Application.targetFrameRate = Mathf.Max(60, NexusMobilePerformance.TargetFrameRate);
     }
 
     // ---- Cache compartilhado de materiais (Fase 4) ----

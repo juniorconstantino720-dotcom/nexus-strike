@@ -57,7 +57,7 @@ public sealed class NexusRound329 : MonoBehaviour
             QualitySettings.pixelLightCount = 1;
             QualitySettings.shadowDistance = 24f;
             QualitySettings.lodBias = 0.8f;
-            QualitySettings.antiAliasing = 0;
+            QualitySettings.antiAliasing = 2;
         }
     }
 

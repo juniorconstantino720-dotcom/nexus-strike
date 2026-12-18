@@ -52,9 +52,7 @@ public sealed class NexusRound323 : MonoBehaviour
         if (menu != wasMenu)
         {
             wasMenu = menu;
-            Application.targetFrameRate = menu
-                ? 30
-                : NexusMobilePerformance.TargetFrameRate;
+Application.targetFrameRate = Mathf.Max(60, NexusMobilePerformance.TargetFrameRate);
             ApplyScreenState(menu);
         }
         if (!batched)

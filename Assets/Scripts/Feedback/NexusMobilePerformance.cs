@@ -29,7 +29,7 @@ public static class NexusMobilePerformance
         Mathf.Clamp(NexusSave.GetInt(QualityPresetKey, 1), 0, 2);
 
     public static float MinRenderScale =>
-        QualityPreset == 0 ? 0.45f : QualityPreset == 2 ? 0.55f : 0.45f;
+        0.85f;
 
     public static void SetQualityPreset(int preset)
     {
@@ -44,11 +44,10 @@ public static class NexusMobilePerformance
             return;
         // Round 10: prints travados em 30 FPS a 80% (Qualidade+alvo 120:
         // MSAA 4x + sombra High + HDR seguravam o piso de render scale).
-        QualitySettings.antiAliasing = QualityPreset == 2 ? 2 : 0; // 297: MSAA fora do equilibrado (48-55 FPS nos prints)
+        QualitySettings.antiAliasing = 2;
         // Round 8: ~30 FPS in video. Balanced targets a stable 60:
         // shorter shadow range and no HDR unless Quality preset.
-        QualitySettings.shadowDistance = QualityPreset == 0 ? 28f :
-            QualityPreset == 2 ? 30f : 26f;
+QualitySettings.shadowDistance = QualityPreset == 2 ? 22f : 18f;
         QualitySettings.shadowResolution =
             UnityEngine.ShadowResolution.Low;
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
@@ -96,8 +95,7 @@ public static class NexusMobilePerformance
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
         if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp)
-            urp.renderScale = QualityPreset == 2 ? 1f :
-                QualityPreset == 0 ? 0.62f : 0.72f;
+urp.renderScale = 1f;
 
         if (Object.FindAnyObjectByType<NexusMobilePerformanceOverlay>() == null)
         {
