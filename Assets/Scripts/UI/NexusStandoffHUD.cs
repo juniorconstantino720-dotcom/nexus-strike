@@ -570,8 +570,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
             // number on a dark plate; armor as a thinner blue bar below.
             float x = Mathf.Clamp(rect.x, 8f, Screen.width - 140f);
             float y = Mathf.Clamp(rect.y, 8f, Screen.height - 76f);
-            float width = Mathf.Clamp(rect.width, 120f, Screen.width * 0.18f);
-            float plateH = 34f;
+            float width = Mathf.Clamp(rect.width * 1.35f, 170f, Screen.width * 0.24f);
+            float plateH = 52f;
             Color oldColor = GUI.color;
             GUI.color = new Color(0.01f, 0.03f, 0.04f, 0.62f);
             GUI.DrawTexture(new Rect(x - 6f, y - 4f, width + 12f, plateH),
@@ -586,15 +586,15 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                     alignment = TextAnchor.MiddleLeft
                 };
             }
-            healthValueStyle.fontSize = Mathf.Clamp(Screen.height / 30, 16, 24);
+            healthValueStyle.fontSize = Mathf.Clamp(Screen.height / 22, 22, 34);
             healthValueStyle.normal.textColor = Color.white;
             healthValueStyle.alignment = TextAnchor.MiddleCenter;
-            GUI.Label(new Rect(x, y, width, 24f),
+            GUI.Label(new Rect(x, y, width, 34f),
                 "+ " + health.CurrentHealth + "  |  " + health.CurrentArmor, healthValueStyle);
 
             float hpRatio = health.MaxHealth > 0
                 ? Mathf.Clamp01(health.CurrentHealth / (float)health.MaxHealth) : 0f;
-            Rect hpBar = new Rect(x, y + 25f, width, 5f);
+            Rect hpBar = new Rect(x, y + 36f, width, 8f);
             int segments = 10;
             float segGap = 2f;
             float segW = (hpBar.width - segGap * (segments - 1)) / segments;
@@ -616,7 +616,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
             float mArmorRatio = health.MaxArmor > 0
                 ? Mathf.Clamp01(health.CurrentArmor / (float)health.MaxArmor) : 0f;
-            Rect mArmorBar = new Rect(x, y + 31f, width, 3f);
+            Rect mArmorBar = new Rect(x, y + 46f, width, 5f);
             GUI.color = new Color(0.08f, 0.12f, 0.13f, 0.85f);
             GUI.DrawTexture(mArmorBar, Texture2D.whiteTexture);
             GUI.color = new Color(0.30f, 0.72f, 1f, 0.98f);
@@ -692,7 +692,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         float cx = rect.center.x;
         float cy = rect.center.y;
         float gap = Mathf.Clamp(5f + spread, 5f, 23f);
-        float len = Mathf.Clamp(rect.width * 0.18f, 7f, 14f);
+        float len = Mathf.Clamp(rect.width * 0.24f, 10f, 18f);
         Color old = GUI.color;
         GUI.color = CrosshairColors[crosshairColorIndex];
 

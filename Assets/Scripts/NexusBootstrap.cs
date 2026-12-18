@@ -150,14 +150,14 @@ QualitySettings.antiAliasing = 2;
     {
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.62f, 0.68f, 0.74f);
+        RenderSettings.fogColor = new Color(0.72f, 0.80f, 0.86f);
         RenderSettings.fogStartDistance = 60f;
         RenderSettings.fogEndDistance = 180f;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.5f, 0.58f, 0.7f);
-        RenderSettings.ambientEquatorColor = new Color(0.52f, 0.5f, 0.46f);
-        RenderSettings.ambientGroundColor = new Color(0.3f, 0.29f, 0.27f);
-        RenderSettings.ambientIntensity = 0.95f;
+        RenderSettings.ambientSkyColor = new Color(0.68f, 0.78f, 0.90f);
+        RenderSettings.ambientEquatorColor = new Color(0.66f, 0.62f, 0.55f);
+        RenderSettings.ambientGroundColor = new Color(0.42f, 0.40f, 0.36f);
+        RenderSettings.ambientIntensity = 1.12f;
         if (RenderSettings.skybox == null)
         {
             Shader skyShader = Shader.Find("Skybox/Procedural");

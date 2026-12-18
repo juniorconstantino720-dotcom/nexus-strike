@@ -45,9 +45,9 @@ public sealed class NexusRound329 : MonoBehaviour
         facadeMat = LitMat(MakeFacadeTexture(), 0.04f, 0.28f, 2.5f);
         asphaltMat = LitMat(MakeAsphaltTexture(), 0f, 0.12f, 9f);
         containerMat = LitMat(MakeContainerTexture(), 0.35f, 0.4f, 1f);
-        woodMat = PlainMat(new Color(0.45f, 0.34f, 0.22f), 0f, 0.35f);
-        concreteMat = PlainMat(new Color(0.52f, 0.52f, 0.5f), 0f, 0.3f);
-        foliageMat = PlainMat(new Color(0.16f, 0.28f, 0.15f), 0f, 0.25f);
+        woodMat = PlainMat(new Color(0.62f, 0.46f, 0.28f), 0f, 0.35f);
+        concreteMat = PlainMat(new Color(0.72f, 0.71f, 0.67f), 0f, 0.3f);
+        foliageMat = PlainMat(new Color(0.25f, 0.45f, 0.22f), 0f, 0.25f);
         teamBlueMat = PlainMat(new Color(0.2f, 0.38f, 0.55f), 0.1f, 0.5f);
         teamRustMat = PlainMat(new Color(0.62f, 0.34f, 0.18f), 0.1f, 0.5f);
         vignetteTex = MakeVignetteTexture();
@@ -65,7 +65,7 @@ public sealed class NexusRound329 : MonoBehaviour
     {
         if (Time.unscaledTime < nextCheckAt)
             return;
-        nextCheckAt = Time.unscaledTime + 0.75f;
+        nextCheckAt = Time.unscaledTime + 2.5f;
         NexusLobbyCharacter lobby = FindAnyObjectByType<NexusLobbyCharacter>();
         inLobbyCached = lobby != null && lobby.IsShown;
         if (inLobbyCached)
@@ -90,23 +90,18 @@ public sealed class NexusRound329 : MonoBehaviour
             if (t == null)
                 continue;
             string n = t.name;
-            if (n == "NEXUS_Lobby_Operator" || n == "NEXUS_Lobby_Pedestal" ||
-                n == "NEXUS_Lobby_Floor_Shadow" || n == "Nexus320LobbyStage" ||
+            if (n == "Nexus320LobbyStage" ||
+                n == "NEXUS_Lobby_Floor_Shadow" ||
                 n.StartsWith("LobbyRingSeg") || n.StartsWith("LobbyPost"))
             {
                 if (t.gameObject.activeSelf)
                     t.gameObject.SetActive(false);
             }
-            else if (n == "R307_LobbyBackdrop")
-            {
-                MeshRenderer r = t.GetComponent<MeshRenderer>();
-                if (r != null && r.sharedMaterial != backdropMat)
-                    r.sharedMaterial = backdropMat;
-            }
+            // 335: backdrop e do NexusRound330; nao brigar pelo material.
         }
         Camera cam = Camera.main;
         if (cam != null)
-            cam.backgroundColor = new Color(0.05f, 0.08f, 0.13f, 1f);
+            cam.backgroundColor = new Color(0.55f, 0.68f, 0.80f, 1f);
     }
 
     private void RegradeWorld()
@@ -115,10 +110,10 @@ public sealed class NexusRound329 : MonoBehaviour
         if (skyShader != null)
         {
             Material sky = new Material(skyShader);
-            sky.SetColor("_SkyTint", new Color(0.42f, 0.58f, 0.78f));
+            sky.SetColor("_SkyTint", new Color(0.55f, 0.72f, 0.92f));
             sky.SetColor("_GroundColor", new Color(0.4f, 0.38f, 0.34f));
             sky.SetFloat("_AtmosphereThickness", 0.75f);
-            sky.SetFloat("_Exposure", 1.05f);
+            sky.SetFloat("_Exposure", 1.18f);
             sky.SetFloat("_SunSize", 0.025f);
             RenderSettings.skybox = sky;
         }
@@ -143,7 +138,7 @@ public sealed class NexusRound329 : MonoBehaviour
                 l.name.Contains("Fill") || l.name.Contains("Viewmodel"))
                 continue;
             l.color = new Color(1f, 0.96f, 0.9f);
-            l.intensity = 2.6f;
+            l.intensity = 2.9f;
             l.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
             l.shadowStrength = 0.8f;
         }

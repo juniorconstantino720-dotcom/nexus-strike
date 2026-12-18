@@ -85,17 +85,17 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         GltfImport hands = await LoadAsync("maos-fps");
 
         if (pistol != null)
-            await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.26f,
+            await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.30f,
                 new Vector3(0f, -0.02f, 0.16f), hands,
                 new Vector3(0f, -0.028f, 0.03f), 0.155f,
                 new Vector3(-14f, 180f, 0f));
         if (smg != null)
-            await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.46f,
+            await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.52f,
                 new Vector3(0f, -0.01f, 0.20f), hands,
                 new Vector3(0f, -0.032f, 0.10f), 0.175f,
                 new Vector3(-12f, 180f, 0f));
         if (sniper != null)
-            await AttachWeaponAsync(sniper, "CC0/sniper-cc0", 0.78f,
+            await AttachWeaponAsync(sniper, "CC0/sniper-cc0", 0.86f,
                 new Vector3(0f, 0f, 0.30f), hands,
                 new Vector3(0f, -0.032f, 0.14f), 0.175f,
                 new Vector3(-10f, 180f, 0f));
@@ -103,12 +103,12 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         // Faca mantem lamina procedural detalhada + maos (pack PSX
         // CC0 tinha faca de 36 tris, pior que a atual).
         if (rifle != null)
-            await AttachWeaponAsync(rifle, "CC0/rifle-cc0", 0.70f,
+            await AttachWeaponAsync(rifle, "CC0/rifle-cc0", 0.78f,
                 new Vector3(0f, -0.01f, 0.26f), hands,
                 new Vector3(0f, -0.030f, 0.12f), 0.18f,
                 new Vector3(-12f, 180f, 0f));
         if (shotgun != null)
-            await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.58f,
+            await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.64f,
                 new Vector3(0.02f, -0.03f, 0.36f), hands,
                 new Vector3(0f, -0.035f, 0.12f), 0.175f,
                 new Vector3(-12f, 180f, 0f));

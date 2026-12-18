@@ -521,7 +521,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         if(renderers.Length==0){pivot.localScale=Vector3.one*1.45f;return;}
         Bounds bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
         float visibleHeight=2f*Mathf.Tan(camera.fieldOfView*.5f*Mathf.Deg2Rad)*3.05f;
-        float scale=Mathf.Clamp(visibleHeight*.76f/Mathf.Max(.1f,bounds.size.y),.8f,2.2f);
+        float scale=Mathf.Clamp(visibleHeight*.88f/Mathf.Max(.1f,bounds.size.y),.8f,2.2f);
         operatorBaseScale=scale;
         pivot.localScale=Vector3.one*scale;
         bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
