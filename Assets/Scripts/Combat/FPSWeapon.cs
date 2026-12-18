@@ -250,6 +250,8 @@ private void ResolvePlayerController()
                 (playerController.IsSprinting ? 1.5f : 1f));
             spread += movingSpread * movementMultiplier;
         }
+        if (playerController != null && !playerController.IsGrounded)
+            spread += movingSpread * 2.2f;
         spreadBloom = Mathf.Min(maxSpreadBloom, spreadBloom + spreadPerShot);
         int pellets = Mathf.Clamp(pelletCount, 1, 12);
         for (int pellet = 0; pellet < pellets; pellet++)

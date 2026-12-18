@@ -82,6 +82,7 @@ public class FPSPlayerController : MonoBehaviour
     public bool IsSilentWalking => silentWalking && !sliding;
     public bool IsSliding => sliding;
     public bool IsMoving => planarVelocity.sqrMagnitude > 0.04f;
+    public bool IsGrounded => controller != null && controller.isGrounded;
 
     private void OnValidate()
     {
