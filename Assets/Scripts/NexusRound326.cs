@@ -76,7 +76,7 @@ public sealed class NexusRound326 : MonoBehaviour
             string n = r.gameObject.name;
             if (n.StartsWith("R326_")) continue;
             Vector3 p = r.transform.position;
-            Color c;
+            Color c = Color.white;
             bool tint = true;
             if (n.Contains("Ground") || n.Contains("Floor") || n.Contains("Asphalt") ||
                 n.Contains("Street") || n.Contains("Road"))
