@@ -235,10 +235,10 @@ public sealed class NexusRound7Overlay : MonoBehaviour
             "TREINO - MUNICAO INFINITA", smallStyle);
         float bw = (w - 18f) * 0.5f;
         if (GUI.Button(new Rect(panel.x + 6f, panel.y + 28f, bw, 40f),
-                "ATIRAM: " + (botsShoot ? "ON" : "OFF"), buttonStyle))
+                "TIRO: " + (botsShoot ? "ON" : "OFF"), buttonStyle))
             botsShoot = !botsShoot;
         if (GUI.Button(new Rect(panel.x + 12f + bw, panel.y + 28f, bw, 40f),
-                "MOVEM: " + (botsMove ? "ON" : "OFF"), buttonStyle))
+                "MOVER: " + (botsMove ? "ON" : "OFF"), buttonStyle))
             botsMove = !botsMove;
         if (GUI.Button(new Rect(panel.x + 6f, panel.y + 76f, w - 12f, 40f),
                 "RESPAWN ALVOS", buttonStyle))

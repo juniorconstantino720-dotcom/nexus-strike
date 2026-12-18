@@ -222,7 +222,7 @@ public sealed class NexusRound316 : MonoBehaviour
         {
             bannerStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = Mathf.RoundToInt(h * 0.045f),
+                fontSize = Mathf.RoundToInt(h * 0.032f),
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -230,7 +230,7 @@ public sealed class NexusRound316 : MonoBehaviour
         float left = bannerUntil - Time.unscaledTime;
         float a = Mathf.Clamp01(left / 0.6f);
         bannerStyle.normal.textColor = new Color(1f, 0.72f, 0.2f, a);
-        GUI.Label(new Rect(0f, h * 0.20f, w, h * 0.08f),
+        GUI.Label(new Rect(w*0.25f, h * 0.11f, w*0.5f, h * 0.06f),
             "ELIMINE A EQUIPE INIMIGA", bannerStyle);
     }
 
@@ -246,7 +246,7 @@ public sealed class NexusRound316 : MonoBehaviour
             };
         }
         hintStyle.normal.textColor = new Color(1f, 1f, 1f, 0.75f);
-        GUI.Label(new Rect(0f, h * 0.795f, w, h * 0.05f),
+        GUI.Label(new Rect(w*0.25f, h * 0.88f, w*0.5f, h * 0.04f),
             "Corra empurrando o joystick  •  Mire para precisao  •  Agache para silenciar",
             hintStyle);
     }

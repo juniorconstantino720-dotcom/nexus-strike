@@ -126,7 +126,7 @@ public sealed class NexusRound309 : MonoBehaviour
         if (lobby != null && lobby.IsShown)
             return;
         DrawCrosshair();
-        if (weapon.ammo > 5 || weapon.IsReloading)
+        if (weapon.ammo > 5 || weapon.IsReloading || weapon.reserveAmmo >= 900)
             return;
         if (warnStyle == null)
         {
@@ -141,7 +141,7 @@ public sealed class NexusRound309 : MonoBehaviour
         warnStyle.normal.textColor = new Color(1f, 0.55f, 0.15f, pulse);
         string text = weapon.ammo <= 0 ? "SEM MUNICAO - RECARREGUE"
             : "MUNICAO BAIXA";
-        GUI.Label(new Rect(0f, Screen.height * 0.60f, Screen.width, 40f),
+        GUI.Label(new Rect(Screen.width*0.35f, Screen.height * 0.13f, Screen.width*0.3f, 34f),
             text, warnStyle);
     }
 
