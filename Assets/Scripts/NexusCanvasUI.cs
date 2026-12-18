@@ -22,6 +22,11 @@ public sealed class NexusCanvasUI : MonoBehaviour
     private Image lowHealthFrame;
     private NexusPlayerHealth health;
     private float nextHealthCheckAt;
+    // Producao 336: cartao de objetivo (game design) + faixa de QA.
+    private Image objectiveCard;
+    private Text qaText;
+    private float matchEnteredAt = -99f;
+    private float nextQaAt;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -88,6 +93,63 @@ public sealed class NexusCanvasUI : MonoBehaviour
         lowHealthFrame = MakeBar("LowHealthTop",
             new Color(0.65f, 0.05f, 0.05f, 0.35f), true);
         lowHealthFrame.gameObject.SetActive(false);
+        BuildObjectiveCard();
+        BuildQaStrip();
+    }
+
+    // Cartao de objetivo no topo central ao entrar na partida: o jogador
+    // sabe o que fazer nos primeiros segundos e o cartao sai sozinho
+    // (6 s), sem poluir mira/botoes como os banners antigos no centro.
+    private void BuildObjectiveCard()
+    {
+        GameObject cardGo = new GameObject("ObjectiveCard");
+        cardGo.transform.SetParent(safeRoot, false);
+        objectiveCard = cardGo.AddComponent<Image>();
+        objectiveCard.color = new Color(0.03f, 0.06f, 0.08f, 0.62f);
+        objectiveCard.raycastTarget = false;
+        RectTransform cardRect = objectiveCard.rectTransform;
+        cardRect.anchorMin = new Vector2(0.5f, 1f);
+        cardRect.anchorMax = new Vector2(0.5f, 1f);
+        cardRect.pivot = new Vector2(0.5f, 1f);
+        cardRect.anchoredPosition = new Vector2(0f, -72f);
+        cardRect.sizeDelta = new Vector2(820f, 66f);
+
+        GameObject textGo = new GameObject("ObjectiveText");
+        textGo.transform.SetParent(cardGo.transform, false);
+        Text text = textGo.AddComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.text = "OBJETIVO  -  ELIMINE A EQUIPE INIMIGA  |  SITES A E B";
+        text.fontSize = 30;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = new Color(0.92f, 0.95f, 0.96f, 0.95f);
+        text.raycastTarget = false;
+        RectTransform textRect = text.rectTransform;
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = Vector2.zero;
+        textRect.offsetMax = Vector2.zero;
+        objectiveCard.gameObject.SetActive(false);
+    }
+
+    // Faixa de QA: so aparece com o contador de FPS ligado nas
+    // configuracoes (NEXUS_SHOW_FPS). Mostra media, minimo e travadas.
+    private void BuildQaStrip()
+    {
+        GameObject qaGo = new GameObject("QaStrip");
+        qaGo.transform.SetParent(safeRoot, false);
+        qaText = qaGo.AddComponent<Text>();
+        qaText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        qaText.fontSize = 24;
+        qaText.alignment = TextAnchor.LowerLeft;
+        qaText.color = new Color(0.85f, 0.92f, 0.95f, 0.85f);
+        qaText.raycastTarget = false;
+        RectTransform qaRect = qaText.rectTransform;
+        qaRect.anchorMin = Vector2.zero;
+        qaRect.anchorMax = Vector2.zero;
+        qaRect.pivot = Vector2.zero;
+        qaRect.anchoredPosition = new Vector2(18f, 14f);
+        qaRect.sizeDelta = new Vector2(640f, 36f);
+        qaText.gameObject.SetActive(false);
     }
 
     private Image MakeBar(string name, Color color, bool top)
@@ -133,12 +195,33 @@ public sealed class NexusCanvasUI : MonoBehaviour
         if (seasonText != null) seasonText.gameObject.SetActive(lobby);
         if (!lobby && lowHealthFrame != null)
             lowHealthFrame.gameObject.SetActive(false);
+        bool match = state == NexusScreenState.Match;
+        if (objectiveCard != null)
+        {
+            objectiveCard.gameObject.SetActive(match);
+            if (match) matchEnteredAt = Time.unscaledTime;
+        }
+        if (qaText != null)
+            qaText.gameObject.SetActive(match &&
+                NexusSave.GetInt("NEXUS_SHOW_FPS", 0) == 1);
     }
 
     private void Update()
     {
         if (NexusBootstrap.Current != NexusScreenState.Match)
             return;
+        if (objectiveCard != null && objectiveCard.gameObject.activeSelf &&
+            Time.unscaledTime - matchEnteredAt > 6f)
+            objectiveCard.gameObject.SetActive(false);
+        if (qaText != null && qaText.gameObject.activeSelf &&
+            Time.unscaledTime >= nextQaAt)
+        {
+            nextQaAt = Time.unscaledTime + 0.5f;
+            float min = NexusCompetitive.FpsMinimum;
+            qaText.text = "FPS " + Mathf.RoundToInt(NexusCompetitive.FpsAverage) +
+                "  MIN " + (min > 900f ? "-" : Mathf.RoundToInt(min).ToString()) +
+                "  TRAVADAS " + NexusCompetitive.HitchCount;
+        }
         if (Time.unscaledTime < nextHealthCheckAt)
             return;
         nextHealthCheckAt = Time.unscaledTime + 0.25f;
