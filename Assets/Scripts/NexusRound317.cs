@@ -108,7 +108,7 @@ public sealed class NexusRound317 : MonoBehaviour
         RenderSettings.fogStartDistance = 60f;
         RenderSettings.fogEndDistance = 175f;
         RenderSettings.reflectionIntensity = 0.85f;
-        QualitySettings.pixelLightCount = 2;
+        QualitySettings.pixelLightCount = 1; // 322 FPS
     }
 
     // ---------- Skyline: predios com janelas fora da arena ----------
