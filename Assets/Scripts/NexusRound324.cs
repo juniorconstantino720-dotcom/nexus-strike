@@ -98,12 +98,17 @@ public sealed class NexusRound324 : MonoBehaviour
             if (t == null)
                 continue;
             string n = t.name;
-            if (n == "NEXUS_Lobby_Operator" || n == "NEXUS_Lobby_Pedestal" ||
+            if (n == "NEXUS_Lobby_Pedestal" ||
                 n == "NEXUS_Lobby_Floor_Shadow" || n == "Nexus320LobbyStage" ||
                 n.StartsWith("LobbyRingSeg") || n.StartsWith("LobbyPost"))
             {
                 if (t.gameObject.activeSelf)
                     t.gameObject.SetActive(false);
+            }
+            else if (n == "NEXUS_Lobby_Operator")
+            {
+                if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                t.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.unscaledTime*0.35f)*7f, 0f);
             }
             else if (n == "R307_LobbyBackdrop")
             {
