@@ -23,6 +23,11 @@ public sealed class NexusRound317 : MonoBehaviour
     private GUIStyle compassStyle;
     private Light lobbyLight;
     private bool dressed;
+    private float baseFov = -1f;
+    private int lastBotCount = -1;
+    private float killMarkUntil;
+    private Vector3 lastPlayerPos;
+    private float strafeRoll;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -56,6 +61,7 @@ public sealed class NexusRound317 : MonoBehaviour
                 lobbyLight.intensity =
                     1.15f + 0.12f * Mathf.Sin(Time.unscaledTime * 1.7f);
         }
+        GameplayFeel();
         if (!dressed || Time.unscaledTime < nextScanAt)
             return;
         nextScanAt = Time.unscaledTime + 3f;
@@ -417,6 +423,7 @@ public sealed class NexusRound317 : MonoBehaviour
         }
         DrawVignette();
         DrawCompass(cam.transform.eulerAngles.y);
+        DrawKillMark();
     }
 
     private void DrawVignette()
@@ -480,6 +487,84 @@ public sealed class NexusRound317 : MonoBehaviour
                     new Rect(x - 1f, y + barH * 0.62f, 2f, barH * 0.30f),
                     tex);
             }
+        }
+        GUI.color = prev;
+    }
+
+    // ---------- Gameplay: FOV sprint/ADS, tilt strafe, kill confirm ----------
+    private void GameplayFeel()
+    {
+        FPSPlayerController player = FPSPlayerController.Instance;
+        Camera cam = Camera.main;
+        if (player == null || cam == null)
+            return;
+        NexusLobbyCharacter lobby =
+            FindAnyObjectByType<NexusLobbyCharacter>();
+        if (lobby != null && lobby.IsShown)
+        {
+            lastBotCount = -1;
+            return;
+        }
+        if (baseFov < 0f)
+        {
+            baseFov = cam.fieldOfView;
+            lastPlayerPos = player.transform.position;
+        }
+        float target = baseFov;
+        if (player.IsSprinting && player.IsMoving)
+            target = baseFov + 6f;
+        else if (player.IsAiming && !player.IsScoped)
+            target = baseFov - 9f;
+        cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, target,
+            1f - Mathf.Exp(-8f * Time.deltaTime));
+        Vector3 delta = player.transform.position - lastPlayerPos;
+        lastPlayerPos = player.transform.position;
+        float lateral = Time.deltaTime > 0f
+            ? Vector3.Dot(delta, cam.transform.right) / Time.deltaTime
+            : 0f;
+        float targetRoll = Mathf.Clamp(-lateral * 0.55f, -2.4f, 2.4f);
+        strafeRoll = Mathf.Lerp(strafeRoll, targetRoll,
+            1f - Mathf.Exp(-10f * Time.deltaTime));
+        Vector3 e = cam.transform.localEulerAngles;
+        cam.transform.localRotation =
+            Quaternion.Euler(e.x, e.y, strafeRoll);
+        NexusBotAI[] bots =
+            FindObjectsByType<NexusBotAI>(FindObjectsSortMode.None);
+        int alive = 0;
+        for (int i = 0; i < bots.Length; i++)
+        {
+            if (bots[i] != null && bots[i].gameObject.activeInHierarchy)
+                alive++;
+        }
+        if (lastBotCount >= 0 && alive < lastBotCount)
+        {
+            killMarkUntil = Time.unscaledTime + 0.45f;
+            NexusGameAudio.PlayKill();
+        }
+        lastBotCount = alive;
+    }
+
+    private void DrawKillMark()
+    {
+        if (Time.unscaledTime > killMarkUntil || tex == null)
+            return;
+        float cx = Screen.width * 0.5f;
+        float cy = Screen.height * 0.5f;
+        float r = Screen.height * 0.030f;
+        float t = Mathf.Max(3f, Screen.height * 0.004f);
+        Color prev = GUI.color;
+        GUI.color = new Color(1f, 0.25f, 0.15f, 0.95f);
+        for (int i = 0; i < 4; i++)
+        {
+            float sx = i % 2 == 0 ? -1f : 1f;
+            float sy = i < 2 ? -1f : 1f;
+            GUI.DrawTexture(new Rect(
+                cx + sx * r - (sx < 0f ? r * 0.7f : 0f),
+                cy + sy * r - t * 0.5f, r * 0.7f, t), tex);
+            GUI.DrawTexture(new Rect(
+                cx + sx * r - t * 0.5f,
+                cy + sy * r - (sy < 0f ? r * 0.7f : 0f),
+                t, r * 0.7f), tex);
         }
         GUI.color = prev;
     }
