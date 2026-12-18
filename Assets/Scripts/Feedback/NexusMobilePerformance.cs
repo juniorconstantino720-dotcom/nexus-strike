@@ -97,7 +97,7 @@ public static class NexusMobilePerformance
 
         if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp)
             urp.renderScale = QualityPreset == 2 ? 1f :
-                QualityPreset == 0 ? 0.68f : 0.78f;
+                QualityPreset == 0 ? 0.62f : 0.72f;
 
         if (Object.FindAnyObjectByType<NexusMobilePerformanceOverlay>() == null)
         {
@@ -140,8 +140,8 @@ public static class NexusMobilePerformance
 public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 {
     private const float MaxRenderScale = 1f;
-    private const float RenderScaleStep = 0.02f; // 309: passo minimo
-    private const float EvaluationInterval = 1.6f; // 309: sem pulso visivel
+    private const float RenderScaleStep = 0.05f; // 322: reage ao FPS 30
+    private const float EvaluationInterval = 0.8f; // 322
     private const float WarmupSeconds = 2f;
 
     private float smoothedDeltaTime;
@@ -189,7 +189,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
             // 309: exige 2 janelas ruins seguidas antes de baixar a
             // escala; dip de troca de arma/facada nao muda a imagem.
             badEvaluations++;
-            if (badEvaluations >= 2)
+            if (badEvaluations >= (fps < 45f ? 1 : 2))
             {
                 urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - RenderScaleStep);
                 badEvaluations = 0;
