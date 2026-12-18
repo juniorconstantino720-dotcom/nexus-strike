@@ -376,29 +376,52 @@ public sealed class NexusThrownGrenade : MonoBehaviour
 
     private void CreateSmoke(Vector3 position)
     {
-        GameObject cloud = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        cloud.name = "NEXUS_Smoke_Cloud";
-        cloud.transform.position = position + Vector3.up * 1.6f;
-        cloud.transform.localScale = new Vector3(9f, 4.5f, 9f);
-
-        SphereCollider collider = cloud.GetComponent<SphereCollider>();
-        if (collider != null) collider.isTrigger = true;
-
-        Renderer renderer = cloud.GetComponent<Renderer>();
+        // 322: nuvem de puffs pequenos e transparentes de verdade;
+        // a esfera unica 9x4.5 sem blend virava ovo branco gigante.
         Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
-        if (renderer != null && shader != null)
+        Material material = null;
+        if (shader != null)
         {
-            Material material = new Material(shader);
-            Color tint = new Color(0.56f, 0.63f, 0.66f, 0.30f);
+            material = new Material(shader);
+            Color tint = new Color(0.62f, 0.66f, 0.68f, 0.16f);
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tint);
             if (material.HasProperty("_Color")) material.SetColor("_Color", tint);
             if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
+            if (material.HasProperty("_Blend")) material.SetFloat("_Blend", 0f);
+            if (material.HasProperty("_SrcBlend"))
+                material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (material.HasProperty("_DstBlend"))
+                material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.renderQueue = 3000;
-            renderer.material = material;
         }
-
+        GameObject cloud = new GameObject("NEXUS_Smoke_Cloud");
+        cloud.transform.position = position;
+        for (int i = 0; i < 16; i++)
+        {
+            GameObject puff = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            puff.name = "NEXUS_Smoke_Puff";
+            puff.transform.SetParent(cloud.transform, false);
+            float ang = i * 2.39996f;
+            float rad = 0.4f + (i % 5) * 0.55f;
+            puff.transform.localPosition = new Vector3(
+                Mathf.Cos(ang) * rad, 0.7f + (i % 4) * 0.55f,
+                Mathf.Sin(ang) * rad);
+            float s = 1.5f + (i % 3) * 0.5f;
+            puff.transform.localScale = new Vector3(s, s * 0.75f, s);
+            Collider col = puff.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            Renderer renderer = puff.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                if (material != null) renderer.sharedMaterial = material;
+                renderer.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+        }
         Destroy(cloud, 9f);
     }
 
