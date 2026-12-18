@@ -301,10 +301,10 @@ public sealed class NexusRound8 : MonoBehaviour
         float[] spots = { -60f, -36f, -18f, 18f, 36f, 60f };
         for (int i = 0; i < spots.Length; i++)
         {
-            Lamp(p, new Vector3(spots[i], 0f, 8.2f), 180f);
-            Lamp(p, new Vector3(spots[i], 0f, -8.2f), 0f);
-            Lamp(p, new Vector3(8.2f, 0f, spots[i]), -90f);
-            Lamp(p, new Vector3(-8.2f, 0f, spots[i]), 90f);
+            Lamp(p, new Vector3(spots[i], 0f, 13.5f), 180f);
+            Lamp(p, new Vector3(spots[i], 0f, -13.5f), 0f);
+            Lamp(p, new Vector3(13.5f, 0f, spots[i]), -90f);
+            Lamp(p, new Vector3(-13.5f, 0f, spots[i]), 90f);
         }
         // Round 9 FPS: street detail shares materials; batch it static.
         StaticBatchingUtility.Combine(root);

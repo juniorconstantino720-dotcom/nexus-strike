@@ -410,7 +410,7 @@ public sealed class NexusRound317 : MonoBehaviour
     {
         NexusLobbyCharacter lobby =
             FindAnyObjectByType<NexusLobbyCharacter>();
-        if (lobby != null && lobby.IsShown)
+        if ((lobby != null && lobby.IsShown) || FindAnyObjectByType<NexusAccountUI>() != null)
             return;
         Camera cam = Camera.main;
         if (cam == null)

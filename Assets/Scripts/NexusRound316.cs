@@ -246,7 +246,7 @@ public sealed class NexusRound316 : MonoBehaviour
             };
         }
         hintStyle.normal.textColor = new Color(1f, 1f, 1f, 0.75f);
-        GUI.Label(new Rect(0f, h * 0.86f, w, h * 0.05f),
+        GUI.Label(new Rect(0f, h * 0.795f, w, h * 0.05f),
             "Corra empurrando o joystick  •  Mire para precisao  •  Agache para silenciar",
             hintStyle);
     }

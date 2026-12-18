@@ -168,11 +168,11 @@ public sealed class NexusRound320 : MonoBehaviour
             GUI.color = Color.white;
         }
         NexusLobbyCharacter lobby = FindAnyObjectByType<NexusLobbyCharacter>();
-        bool inLobby = lobby != null && lobby.IsShown;
+        bool inLobby = (lobby != null && lobby.IsShown) || FindAnyObjectByType<NexusAccountUI>() != null;
         if (!inLobby)
         {
             GUI.color = new Color(1f, 1f, 1f, 0.55f);
-            GUI.Label(new Rect(w * 0.3f, h * 0.925f, w * 0.4f, h * 0.04f),
+            GUI.Label(new Rect(w * 0.3f, h * 0.88f, w * 0.4f, h * 0.04f),
                 Tips[tipIndex], tipStyle);
             GUI.color = Color.white;
         }
@@ -256,8 +256,8 @@ public sealed class NexusRound320 : MonoBehaviour
         }
         Vector3[] lampPos =
         {
-            new Vector3(-10f, 4.2f, -10f), new Vector3(10f, 4.2f, 10f),
-            new Vector3(-10f, 4.2f, 12f), new Vector3(10f, 4.2f, -12f),
+            new Vector3(-16f, 4.2f, -16f), new Vector3(16f, 4.2f, 16f),
+            new Vector3(-16f, 4.2f, 16f), new Vector3(16f, 4.2f, -16f),
         };
         for (int i = 0; i < lampPos.Length; i++)
         {
@@ -285,8 +285,8 @@ public sealed class NexusRound320 : MonoBehaviour
     {
         MakeFlag(new Vector3(-14f, 0f, 14f), new Color(0.15f, 0.55f, 1f));
         MakeFlag(new Vector3(14f, 0f, -14f), new Color(1f, 0.45f, 0.12f));
-        MakeFlag(new Vector3(0f, 0f, 20f), new Color(0.15f, 0.55f, 1f));
-        MakeFlag(new Vector3(0f, 0f, -20f), new Color(1f, 0.45f, 0.12f));
+        MakeFlag(new Vector3(-18f, 0f, -14f), new Color(0.15f, 0.55f, 1f));
+        MakeFlag(new Vector3(18f, 0f, 14f), new Color(1f, 0.45f, 0.12f));
     }
 
     private static void MakeFlag(Vector3 basePos, Color color)
@@ -295,8 +295,14 @@ public sealed class NexusRound320 : MonoBehaviour
         Box("Nexus320FlagPole", basePos + Vector3.up * 2.4f,
             new Vector3(0.1f, 4.8f, 0.1f), pole, false);
         GameObject flag = Box("Nexus320Flag",
-            basePos + new Vector3(0.85f, 4.25f, 0f),
-            new Vector3(1.6f, 0.95f, 0.05f), GlowMat(color, 0.9f), false);
+            basePos + new Vector3(0.58f, 4.35f, 0f),
+            new Vector3(1.1f, 0.62f, 0.04f), FlatMat(color), false);
+        flag.transform.rotation = Quaternion.Euler(0f, 28f, 0f);
+        GameObject stripe = Box("Nexus320FlagStripe",
+            flag.transform.position + flag.transform.right * 0.1f,
+            new Vector3(1.12f, 0.14f, 0.045f),
+            FlatMat(new Color(0.92f, 0.92f, 0.9f)), false);
+        stripe.transform.rotation = flag.transform.rotation;
         flag.AddComponent<Nexus320FlagWave>();
     }
 
@@ -318,6 +324,15 @@ public sealed class NexusRound320 : MonoBehaviour
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = new Vector3(38f, 4f, 38f);
         ParticleSystemRenderer r = go.GetComponent<ParticleSystemRenderer>();
+        Shader psShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (psShader == null) psShader = Shader.Find("Particles/Standard Unlit");
+        if (psShader != null)
+        {
+            Material pm = new Material(psShader);
+            if (pm.HasProperty("_BaseColor"))
+                pm.SetColor("_BaseColor", new Color(1f, 0.9f, 0.75f, 0.35f));
+            r.sharedMaterial = pm;
+        }
         r.shadowCastingMode = ShadowCastingMode.Off;
         r.receiveShadows = false;
     }
