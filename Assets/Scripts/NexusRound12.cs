@@ -675,12 +675,12 @@ public sealed class NexusRound12 : MonoBehaviour
         Vector3 muzzle = cam.transform.position + cam.transform.forward * 0.85f +
                          cam.transform.right * 0.18f + cam.transform.up * -0.10f;
         muzzleFlash.transform.position = muzzle;
-        float s = Random.Range(0.10f, 0.17f);
+        float s = Random.Range(0.035f, 0.055f);
         muzzleFlash.transform.localScale = new Vector3(s, s, s * 1.8f);
         muzzleFlash.transform.rotation = cam.transform.rotation;
         muzzleFlash.SetActive(true);
         muzzleOffAt = Time.time + 0.045f;
-        SpawnSmoke(muzzle);
+        if (Random.value < 0.35f) SpawnSmoke(muzzle);
         SpawnCasing(cam);
     }
 
@@ -702,7 +702,7 @@ public sealed class NexusRound12 : MonoBehaviour
             smokeLife.Add(0f);
         }
         go.transform.position = pos;
-        go.transform.localScale = Vector3.one * 0.08f;
+        go.transform.localScale = Vector3.one * 0.04f;
         go.SetActive(true);
     }
 
@@ -755,7 +755,7 @@ public sealed class NexusRound12 : MonoBehaviour
             if (!smokes[i].activeSelf) continue;
             smokeLife[i] += Time.deltaTime;
             smokes[i].transform.position += Vector3.up * 0.35f * Time.deltaTime;
-            float s = 0.08f + smokeLife[i] * 0.35f;
+            float s = 0.04f + smokeLife[i] * 0.14f;
             smokes[i].transform.localScale = Vector3.one * s;
             if (smokeLife[i] > 0.55f) smokes[i].SetActive(false);
         }
