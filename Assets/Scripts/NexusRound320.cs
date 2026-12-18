@@ -140,6 +140,12 @@ public sealed class NexusRound320 : MonoBehaviour
 
     private void OnGUI()
     {
+        // 322: banner/dica nao sobrepoe menu do lobby/login.
+        NexusLobbyCharacter lobby322 =
+            FindAnyObjectByType<NexusLobbyCharacter>();
+        if ((lobby322 != null && lobby322.IsShown) ||
+            FindAnyObjectByType<NexusAccountUI>() != null)
+            return;
         if (bannerStyle == null)
         {
             bannerStyle = new GUIStyle(GUI.skin.label)
