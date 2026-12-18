@@ -108,8 +108,8 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 new Vector3(0f, -0.030f, 0.12f), 0.18f,
                 new Vector3(-12f, 180f, 0f));
         if (shotgun != null)
-            await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.66f,
-                new Vector3(0f, -0.01f, 0.24f), hands,
+            await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.58f,
+                new Vector3(0.02f, -0.03f, 0.36f), hands,
                 new Vector3(0f, -0.035f, 0.12f), 0.175f,
                 new Vector3(-12f, 180f, 0f));
         if (knife != null)
@@ -200,6 +200,16 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     new Vector3(sc.x, sc.y * thickness, sc.z * thickness);
             }
             CenterOn(holder, visual.transform, centerOffset);
+            // 334: bounds do CC0 nao podem cobrir a camera (tela preta
+            // na shotgun). Revalida tamanho e afasta o centro do near clip.
+            Bounds fitted = WorldBounds(holder);
+            float longest = Mathf.Max(fitted.size.x,
+                Mathf.Max(fitted.size.y, fitted.size.z));
+            if (longest > targetLength * 1.02f && longest > 0.001f)
+            {
+                holder.transform.localScale *= targetLength / longest;
+                CenterOn(holder, visual.transform, centerOffset);
+            }
             TuneRenderers(holder, false);
 
             if (hands != null)
