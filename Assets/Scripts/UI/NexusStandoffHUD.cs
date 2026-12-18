@@ -225,6 +225,9 @@ public sealed class NexusStandoffHUD : MonoBehaviour
 
     private void OnGUI()
     {
+        // 332: HUD de partida so existe em Partida (estado unico).
+        if (NexusBootstrap.Current != NexusScreenState.Match)
+            return;
         EnsureStyles();
 
         bool mobile = Application.isMobilePlatform || Screen.width < 900;

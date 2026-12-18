@@ -328,6 +328,8 @@ public sealed class NexusRound324 : MonoBehaviour
     // ---------- HUD/lobby: moldura tatica + vinheta ----------
     private void OnGUI()
     {
+        // 332: vinheta absorvida pelo NexusCanvasUI (Canvas/uGUI).
+        return;
         bool inLobby = inLobbyCached;
         float w = Screen.width;
         float h = Screen.height;

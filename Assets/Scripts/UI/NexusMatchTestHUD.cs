@@ -20,6 +20,8 @@ public sealed class NexusMatchTestHUD : MonoBehaviour
 
     private void OnGUI()
     {
+        // 332: HUD de teste congelado; HUD unico e o NexusStandoffHUD.
+        return;
         if (roundManager == null || botSpawner == null) return;
 
         if (titleStyle == null)

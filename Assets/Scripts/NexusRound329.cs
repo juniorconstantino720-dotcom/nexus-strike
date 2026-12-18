@@ -317,6 +317,8 @@ public sealed class NexusRound329 : MonoBehaviour
 
     private void OnGUI()
     {
+        // 332: vinheta absorvida pelo NexusCanvasUI (Canvas/uGUI).
+        return;
         if (!inLobbyCached || vignetteTex == null)
             return;
         Color old = GUI.color;

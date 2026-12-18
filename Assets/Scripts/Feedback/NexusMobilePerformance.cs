@@ -26,15 +26,15 @@ public static class NexusMobilePerformance
     private const int DefaultTargetFrameRate = 60;
 
     public static int QualityPreset =>
-        Mathf.Clamp(PlayerPrefs.GetInt(QualityPresetKey, 1), 0, 2);
+        Mathf.Clamp(NexusSave.GetInt(QualityPresetKey, 1), 0, 2);
 
     public static float MinRenderScale =>
         QualityPreset == 0 ? 0.45f : QualityPreset == 2 ? 0.55f : 0.45f;
 
     public static void SetQualityPreset(int preset)
     {
-        PlayerPrefs.SetInt(QualityPresetKey, Mathf.Clamp(preset, 0, 2));
-        PlayerPrefs.Save();
+        NexusSave.SetInt(QualityPresetKey, Mathf.Clamp(preset, 0, 2));
+        NexusSave.Save();
         ApplyQualityPreset();
     }
 
@@ -60,8 +60,8 @@ public static class NexusMobilePerformance
     /// <summary>Apply a new FPS target immediately (Settings preset).</summary>
     public static void SetTargetFrameRate(int requested)
     {
-        PlayerPrefs.SetInt(TargetFpsKey, requested);
-        PlayerPrefs.Save();
+        NexusSave.SetInt(TargetFpsKey, requested);
+        NexusSave.Save();
         TargetFrameRate = ResolveTargetFrameRate();
         Application.targetFrameRate = TargetFrameRate;
     }
@@ -69,8 +69,8 @@ public static class NexusMobilePerformance
     public static void SetMasterVolume(float volume)
     {
         float clamped = Mathf.Clamp01(volume);
-        PlayerPrefs.SetFloat(MasterVolumeKey, clamped);
-        PlayerPrefs.Save();
+        NexusSave.SetFloat(MasterVolumeKey, clamped);
+        NexusSave.Save();
         AudioListener.volume = clamped;
     }
 
@@ -81,7 +81,7 @@ public static class NexusMobilePerformance
     {
         QualitySettings.vSyncCount = 0;
         AudioListener.volume = Mathf.Clamp01(
-            PlayerPrefs.GetFloat(MasterVolumeKey, 1f));
+            NexusSave.GetFloat(MasterVolumeKey, 1f));
         // Keep desktop quality unchanged while reducing mobile MSAA cost.
         if (Application.isMobilePlatform)
             ApplyQualityPreset();
@@ -111,14 +111,14 @@ public static class NexusMobilePerformance
     {
         // Round 285: alvo salvo de 30 FPS (print 30 FPS a 68%) sobe pra
         // 60 uma vez; quem quiser 30 de novo escolhe nas configuracoes.
-        if (PlayerPrefs.GetInt("NEXUS_FPS_MIGRATED_285", 0) != 1)
+        if (NexusSave.GetInt("NEXUS_FPS_MIGRATED_285", 0) != 1)
         {
-            PlayerPrefs.SetInt("NEXUS_FPS_MIGRATED_285", 1);
-            if (PlayerPrefs.GetInt(TargetFpsKey, DefaultTargetFrameRate) < 60)
-                PlayerPrefs.SetInt(TargetFpsKey, 60);
-            PlayerPrefs.Save();
+            NexusSave.SetInt("NEXUS_FPS_MIGRATED_285", 1);
+            if (NexusSave.GetInt(TargetFpsKey, DefaultTargetFrameRate) < 60)
+                NexusSave.SetInt(TargetFpsKey, 60);
+            NexusSave.Save();
         }
-        int requested = PlayerPrefs.GetInt(TargetFpsKey, DefaultTargetFrameRate);
+        int requested = NexusSave.GetInt(TargetFpsKey, DefaultTargetFrameRate);
         // Snap to the tiers players expect from mobile FPS settings menus.
         if (requested >= 120)
             requested = 120;
@@ -216,7 +216,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 
     private void OnGUI()
     {
-        if (PlayerPrefs.GetInt("NEXUS_SHOW_FPS", 0) != 1)
+        if (NexusSave.GetInt("NEXUS_SHOW_FPS", 0) != 1)
             return;
 
         if (style == null)

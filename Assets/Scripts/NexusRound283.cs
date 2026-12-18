@@ -15,6 +15,11 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public sealed class NexusRound283 : MonoBehaviour
 {
+    // CONGELADA na consolidacao 332: nao e instanciada desde a 285
+    // (recriava procedural sobreposto). Nao reativar sem passar pelo
+    // NexusBootstrap. Asset/codigo mantidos, nada deletado.
+    public const bool Frozen332 = true;
+
     private readonly List<Transform> roots = new List<Transform>();
     private readonly List<Vector3> lastPos = new List<Vector3>();
     private readonly List<Transform> legs = new List<Transform>();
