@@ -195,7 +195,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
             badEvaluations++;
             if (badEvaluations >= (fps < 45f ? 1 : 2))
             {
-                urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - RenderScaleStep);
+                urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - (fps < 35f ? 0.10f : RenderScaleStep));
                 badEvaluations = 0;
             }
             goodEvaluations = 0;

@@ -44,6 +44,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         public CharacterController Controller;
         public Vector3 BaseLocal;
         public float Phase;
+        public float PrevYaw;
     }
 
     private readonly List<BotDress> dressedBots = new List<BotDress>();
@@ -76,6 +77,10 @@ public sealed class NexusMeshyAssets : MonoBehaviour
 
     private async Task IntegrateAsync()
     {
+        // 342: vestir bots desde o inicio (antes esperava armas+lobby
+        // +props e o verde aparecia na partida). Playlist FPS mobile:
+        // personagem legivel desde o primeiro frame.
+        _ = DressBotsLoopAsync();
         // Espera o sistema de armas montar os visuais (Awake dele roda no
         // mesmo frame, mas o lobby pode nascer depois).
         GameObject pistol = null;
@@ -107,38 +112,36 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         if (pistol != null)
             await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.30f,
                 new Vector3(0f, -0.02f, 0.16f), hands,
-                new Vector3(0f, -0.028f, 0.03f), 0.155f,
-                new Vector3(-14f, 180f, 0f));
+                new Vector3(0f, -0.012f, 0.075f), 0.15f,
+                new Vector3(-8f, 180f, 0f));
         if (smg != null)
             await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.52f,
                 new Vector3(0f, -0.01f, 0.20f), hands,
-                new Vector3(0f, -0.032f, 0.10f), 0.175f,
-                new Vector3(-12f, 180f, 0f));
+                new Vector3(0f, -0.016f, 0.14f), 0.17f,
+                new Vector3(-8f, 180f, 0f));
         if (sniper != null)
             await AttachWeaponAsync(sniper, "CC0/sniper-cc0", 0.86f,
                 new Vector3(0f, 0f, 0.30f), hands,
-                new Vector3(0f, -0.032f, 0.14f), 0.175f,
-                new Vector3(-10f, 180f, 0f));
+                new Vector3(0f, -0.016f, 0.19f), 0.17f,
+                new Vector3(-8f, 180f, 0f));
         // 308: rifle/shotgun CC0 de verdade (antes SMG/AWP reusadas).
         // Faca mantem lamina procedural detalhada + maos (pack PSX
         // CC0 tinha faca de 36 tris, pior que a atual).
         if (rifle != null)
             await AttachWeaponAsync(rifle, "CC0/rifle-cc0", 0.78f,
                 new Vector3(0f, -0.01f, 0.26f), hands,
-                new Vector3(0f, -0.030f, 0.12f), 0.18f,
-                new Vector3(-12f, 180f, 0f));
+                new Vector3(0f, -0.014f, 0.17f), 0.175f,
+                new Vector3(-8f, 180f, 0f));
         if (shotgun != null)
             await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.64f,
                 new Vector3(0.02f, -0.03f, 0.36f), hands,
-                new Vector3(0f, -0.035f, 0.12f), 0.175f,
-                new Vector3(-12f, 180f, 0f));
+                new Vector3(0f, -0.018f, 0.21f), 0.17f,
+                new Vector3(-8f, 180f, 0f));
         if (knife != null)
             await AttachKnifeAsync(knife, hands);
 
         await AttachLobbySoldierAsync();
         await PlaceFree3DPropsAsync();
-        // 341: loop proprio, bots nascem/respawnam a qualquer momento.
-        _ = DressBotsLoopAsync();
         Debug.Log("NEXUS: armas CC0 + maos/lobby/bots Meshy integrados.");
     }
 
@@ -487,6 +490,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // Sem o modelo, mantem o visual atual (fallback) e
                     // nao fica tentando/logando a cada meio segundo.
                     soldierLoadFailed = true;
+                    ShowFallbackBots();
                     return;
                 }
             }
@@ -516,7 +520,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 bot.transform.position.x - bounds.center.x,
                 bot.transform.position.y - bounds.min.y,
                 bot.transform.position.z - bounds.center.z);
-            TuneRenderers(holder, true);
+            TuneRenderers(holder, false); // 342: sombra de bot custa FPS
 
             // Um boneco so: corpos do prefab (verde LowPoly e o
             // original) escondidos; animators deles desligados para
@@ -555,8 +559,10 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         }
     }
 
-    // Bob/lean procedural: o soldado Meshy nao tem rig, sem isso ele
-    // deslizaria estatico pelo mapa.
+    // 342: animacao procedural do soldado Meshy (sem rig, 1 mesh):
+    // passo com bob+sway lateral, inclinacao de corrida, lean na curva,
+    // respiracao parado e mira (pitch) andando. Braco nao dobra sem
+    // rig - corpo inteiro le como locomocao, nao deslize em T-pose.
     private void Update()
     {
         for (int i = dressedBots.Count - 1; i >= 0; i--)
@@ -572,14 +578,39 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     dress.Controller.velocity.z).magnitude
                 : 0f;
             float move = Mathf.Clamp01(speed / 4f);
-            dress.Phase += Time.deltaTime * (2f + speed * 1.9f);
-            float bob = Mathf.Sin(dress.Phase) * 0.035f * move;
-            dress.Holder.localPosition =
-                dress.BaseLocal + Vector3.up * bob;
+            dress.Phase += Time.deltaTime * (2.2f + speed * 2.4f);
+            float step = Mathf.Sin(dress.Phase);
+            float bob = Mathf.Abs(Mathf.Cos(dress.Phase)) * 0.055f * move
+                + Mathf.Sin(Time.time * 1.6f + dress.Phase) * 0.006f * (1f - move);
+            float yaw = dress.Bot.transform.eulerAngles.y;
+            float turn = Mathf.DeltaAngle(dress.PrevYaw, yaw);
+            dress.PrevYaw = yaw;
+            dress.Holder.localPosition = dress.BaseLocal
+                + Vector3.up * bob
+                + Vector3.right * (step * 0.03f * move);
             dress.Holder.localRotation = Quaternion.Euler(
-                Mathf.Clamp(speed * 1.1f, 0f, 5f),
-                0f,
-                Mathf.Sin(dress.Phase) * 1.6f * move);
+                Mathf.Clamp(speed * 1.6f, 0f, 7f) + step * 1.2f * move,
+                step * 4f * move,
+                step * 2.6f * move - Mathf.Clamp(turn * 0.35f, -6f, 6f));
+        }
+    }
+
+    // Sem o modelo Meshy: mostra o corpo camo do prefab (nunca o verde).
+    private static void ShowFallbackBots()
+    {
+        NexusBotAI[] bots = FindObjectsByType<NexusBotAI>(FindObjectsSortMode.None);
+        for (int i = 0; i < bots.Length; i++)
+        {
+            if (bots[i] == null) continue;
+            Transform[] parts = bots[i].GetComponentsInChildren<Transform>(true);
+            Transform low = null;
+            for (int j = 0; j < parts.Length; j++)
+                if (parts[j].name == "LowPolySoldier_Visual") low = parts[j];
+            Renderer[] rs = bots[i].GetComponentsInChildren<Renderer>(true);
+            for (int j = 0; j < rs.Length; j++)
+                if (rs[j] != null)
+                    rs[j].enabled = low == null ||
+                        !(rs[j].transform == low || rs[j].transform.IsChildOf(low));
         }
     }
 

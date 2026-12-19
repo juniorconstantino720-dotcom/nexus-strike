@@ -41,7 +41,7 @@ public sealed class NexusSquadMatchController : MonoBehaviour
             playerHealth = FindObjectOfType<NexusPlayerHealth>();
     }
 
-    public void StartMatch()
+    public void StartMatch(bool respawnEnemies = false)
     {
         if (IsActive)
             return;
@@ -63,7 +63,7 @@ public sealed class NexusSquadMatchController : MonoBehaviour
 
         // Enemy team uses ID 1; player and allied AI use ID 0.
         // Tactical squad rounds do not respawn eliminated enemies.
-        botSpawner.SetEnemyRespawnEnabled(false);
+        botSpawner.SetEnemyRespawnEnabled(respawnEnemies);
         botSpawner.StartMatch();
         if (!botSpawner.matchActive)
         {

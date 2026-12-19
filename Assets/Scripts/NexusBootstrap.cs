@@ -142,11 +142,11 @@ public sealed class NexusBootstrap : MonoBehaviour
             return;
         QualitySettings.vSyncCount = 0;
         QualitySettings.pixelLightCount = 1;
-        QualitySettings.shadowDistance = 18f;
+        QualitySettings.shadowDistance = 14f; // 342: FPS25 no print
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
         QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Low;
         QualitySettings.shadowCascades = 1;
-        QualitySettings.lodBias = 0.8f;
+        QualitySettings.lodBias = 0.6f;
         QualitySettings.skinWeights = SkinWeights.TwoBones;
         QualitySettings.particleRaycastBudget = 64;
 QualitySettings.antiAliasing = 2;

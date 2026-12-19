@@ -1704,7 +1704,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 objective.ActivateIfSelected();
         }
         if (owner != null)
-            // Round 7: training reuses the deathmatch spawner/respawn.
-            owner.LaunchMode(mode == 0 || mode == 3 ? 0 : 1);
+            // 342: cada modo e um modo (antes Defuse=Squad, Treino=DM).
+            owner.LaunchMode(mode);
     }
 }

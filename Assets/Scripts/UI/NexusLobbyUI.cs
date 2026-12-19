@@ -9,7 +9,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
 {
     private enum Tab { Play, Arsenal, Store, Profile, Settings }
     private enum MorePage { Menu, Profile, Hud, Settings, Store, Pass }
-    private enum MatchMode { Deathmatch, Squad, Online }
+    // 342: 0 DM, 1 Defuse, 2 Squad, 3 Treino (ordem do lobby mobile)
+    private enum MatchMode { Deathmatch, Defuse, Squad, Training }
 
     public static NexusLobbyUI Instance { get; private set; }
 
@@ -87,7 +88,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
     /// <summary>Starts the requested mode from the mobile lobby shell.</summary>
     public void LaunchMode(int selectedMode)
     {
-        mode = (MatchMode)Mathf.Clamp(selectedMode, 0, 2);
+        mode = (MatchMode)Mathf.Clamp(selectedMode, 0, 3);
         StartMatch();
     }
 
@@ -300,8 +301,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
         GUI.Label(new Rect(selector.x, selector.y - 20f, selector.width, 18f),
             "SELECIONE O MODO", NexusVisualTheme.Label(10, NexusVisualTheme.Muted, TextAnchor.MiddleRight, false));
 
-        string[] labels = { "DM", "SQUAD", "ONLINE" };
-        MatchMode[] modes = { MatchMode.Deathmatch, MatchMode.Squad, MatchMode.Online };
+        string[] labels = { "DM", "DEFUSE", "SQUAD" };
+        MatchMode[] modes = { MatchMode.Deathmatch, MatchMode.Defuse, MatchMode.Squad };
         float buttonW = (selector.width - 12f) / 3f;
         for (int i = 0; i < 3; i++)
         {
@@ -318,7 +319,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
         if (GUI.Button(playRect, "PLAY", playButton))
             StartMatch();
         GUI.Label(new Rect(selector.x, playRect.yMax + 2f, selector.width, 16f),
-            mode == MatchMode.Online ? "CONECTANDO AO SERVER ONLINE" :
+            mode == MatchMode.Defuse ? "DEFUSE SITES A/B" :
             (mode == MatchMode.Squad ? "SQUAD VS BOTS" : "DEATHMATCH LOCAL"),
             NexusVisualTheme.Label(9, NexusVisualTheme.Muted, TextAnchor.MiddleRight, false));
     }
@@ -389,12 +390,12 @@ public sealed class NexusLobbyUI : MonoBehaviour
             "Eliminacoes contra bots.", mode == MatchMode.Deathmatch, MatchMode.Deathmatch, compact);
         DrawModeCard(new Rect(body.x + cardW + gap, cardY, cardW, cardH), "SQUAD VS BOTS",
             "Voce e aliados contra IA.", mode == MatchMode.Squad, MatchMode.Squad, compact);
-        DrawModeCard(new Rect(body.x + (cardW + gap) * 2f, cardY, cardW, cardH), "ONLINE",
-            "Mata-mata com jogadores reais.", mode == MatchMode.Online, MatchMode.Online, compact);
+        DrawModeCard(new Rect(body.x + (cardW + gap) * 2f, cardY, cardW, cardH), "DEFUSE",
+            "Plante ou defuse nos sites.", mode == MatchMode.Defuse, MatchMode.Defuse, compact);
 
         float lowerY = cardY + cardH + gap;
         float lowerH = Mathf.Max(20f, body.yMax - startH - lowerY - 6f);
-        if (mode == MatchMode.Online)
+        if (false) // 342: online fora dos modos do lobby
         {
             float fieldW = body.width * 0.68f;
             serverAddress = GUI.TextField(new Rect(body.x, lowerY, fieldW, compact ? 30f : 36f), serverAddress, 48);
@@ -814,7 +815,7 @@ public sealed class NexusLobbyUI : MonoBehaviour
         NexusDeathmatchManager deathmatch = FindObjectOfType<NexusDeathmatchManager>();
         NexusBotMatchSpawner spawner = FindObjectOfType<NexusBotMatchSpawner>();
 
-        if (mode == MatchMode.Online)
+        if (false) // 342 online fora
         {
             if (squad != null)
                 squad.EndMatch();
@@ -856,7 +857,9 @@ public sealed class NexusLobbyUI : MonoBehaviour
             }
         }
 
-        if (mode == MatchMode.Deathmatch)
+        // 342: Treino = alvos que nao atiram; resto atira.
+        NexusBotAI.HoldFire = mode == MatchMode.Training;
+        if (mode == MatchMode.Deathmatch || mode == MatchMode.Training)
         {
             if (squad != null)
                 squad.EndMatch();
@@ -886,7 +889,8 @@ public sealed class NexusLobbyUI : MonoBehaviour
                 return;
             }
             squad.enabled = true;
-            squad.StartMatch();
+            // 342: Defuse sem respawn (rodada); Squad com respawn.
+            squad.StartMatch(mode == MatchMode.Squad);
             if (!squad.IsActive)
             {
                 notice = "Nao foi possivel iniciar o Squad.";
@@ -901,7 +905,11 @@ public sealed class NexusLobbyUI : MonoBehaviour
             mobileShell.gameObject.SetActive(false);
         Cursor.lockState = Application.isMobilePlatform ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = Application.isMobilePlatform;
-        NexusStandoffHUD.ShowBanner("BEM-VINDO, " + account.Username.ToUpperInvariant(), 2f);
+        NexusStandoffHUD.ShowBanner(
+            mode == MatchMode.Training ? "TREINO - ALVOS NAO ATIRAM" :
+            mode == MatchMode.Defuse ? "DEFUSE - PLANTE OU DEFUSE" :
+            mode == MatchMode.Squad ? "COUNTER SQUAD" :
+            "TEAM DM - PRIMEIRO A 30", 2.5f);
     }
 
     public void ReturnToLobby()

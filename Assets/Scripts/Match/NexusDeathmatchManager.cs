@@ -99,6 +99,7 @@ public sealed class NexusDeathmatchManager : MonoBehaviour
         }
 
         botSpawner.EndMatch();
+        botSpawner.SetEnemyRespawnEnabled(true); // 342 DM/Treino respawna
         botSpawner.StartMatch();
         if (!botSpawner.matchActive)
         {
