@@ -96,7 +96,11 @@ public sealed class NexusCompetitive : MonoBehaviour
         SiteMarker(b.position, "B", new Color(0.45f, 0.26f, 0.14f));
         RouteLane(mid, a.position, new Color(0.30f, 0.42f, 0.52f), "Rota_Meio_A");
         RouteLane(mid, b.position, new Color(0.55f, 0.38f, 0.24f), "Rota_Meio_B");
-        BuildOwnAssets(mid, a.position, b.position);
+        // 340: assets procedurais da 338 desligados (pedido do Gilson:
+        // 3D ja feito, nao procedural). Props prontos/gratis entram via
+        // NexusMeshyAssets.PlaceFree3DPropsAsync. Metodo mantido abaixo
+        // congelado, sem deletar nada.
+        // BuildOwnAssets(mid, a.position, b.position);
     }
 
     private void LateUpdate()

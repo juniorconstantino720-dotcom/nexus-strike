@@ -116,6 +116,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             await AttachKnifeAsync(knife, hands);
 
         await AttachLobbySoldierAsync();
+        await PlaceFree3DPropsAsync();
         Debug.Log("NEXUS: armas CC0 + maos/lobby Meshy integrados.");
     }
 
@@ -349,6 +350,74 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             r.sharedMaterial = mat;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+        }
+    }
+
+    // 340: 3D pronto/gratis ja no repo (ExternalAssets/Downloaded,
+    // modelos militares GLB pequenos) implementado no mapa via
+    // Resources/Free3D/*.txt + glTFast, mesmo caminho das armas CC0.
+    // Nada procedural: torre/checkpoint/tanque/containers/sacos sao
+    // modelo pronto, com colisao, fora das rotas (lado dos sites).
+    private async Task PlaceFree3DPropsAsync()
+    {
+        Transform a = null;
+        Transform b = null;
+        for (int i = 0; i < 40 && (a == null || b == null); i++)
+        {
+            GameObject goA = GameObject.Find("Site_A");
+            GameObject goB = GameObject.Find("Site_B");
+            if (goA != null) a = goA.transform;
+            if (goB != null) b = goB.transform;
+            if (a == null || b == null) await Task.Delay(250);
+        }
+        if (a == null || b == null) return;
+        if (GameObject.Find("NEXUS_Free3D") != null) return;
+        GameObject root = new GameObject("NEXUS_Free3D");
+        Vector3 mid = (a.position + b.position) * 0.5f;
+        Vector3 dir = b.position - a.position;
+        dir.y = 0f;
+        dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
+        Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
+        float groundY = mid.y;
+        await PlacePropAsync(root.transform, "Free3D/torre", 7f,
+            a.position + side * 9f, groundY, 0f);
+        await PlacePropAsync(root.transform, "Free3D/checkpoint", 4.5f,
+            b.position - side * 9f, groundY, 180f);
+        await PlacePropAsync(root.transform, "Free3D/tanque", 8f,
+            mid - side * 10f, groundY, 30f);
+        await PlacePropAsync(root.transform, "Free3D/container", 6f,
+            mid + side * 10f + dir * 4f, groundY, 0f);
+        await PlacePropAsync(root.transform, "Free3D/container", 6f,
+            mid + side * 10f - dir * 4f, groundY, 90f);
+        await PlacePropAsync(root.transform, "Free3D/sacos", 3.2f,
+            a.position + side * 4.5f, groundY, 0f);
+        await PlacePropAsync(root.transform, "Free3D/sacos", 3.2f,
+            b.position - side * 4.5f, groundY, 180f);
+        Debug.Log("NEXUS: props 3D prontos/gratis no mapa.");
+    }
+
+    private async Task PlacePropAsync(Transform parent, string resource,
+        float targetLongest, Vector3 position, float groundY, float yaw)
+    {
+        GltfImport gltf = await LoadAsync(resource);
+        if (gltf == null) return;
+        GameObject holder = await InstantiateAsync(gltf, parent,
+            "NEXUS_Free3D_" + resource.Replace("/", "_"));
+        if (holder == null) return;
+        holder.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        FitToLength(holder, targetLongest);
+        Bounds bounds = WorldBounds(holder);
+        Vector3 pos = position;
+        pos.y = groundY + (holder.transform.position.y - bounds.min.y);
+        holder.transform.position = pos;
+        TuneRenderers(holder, true);
+        bounds = WorldBounds(holder);
+        float s = holder.transform.localScale.x;
+        if (s > 0.0001f)
+        {
+            BoxCollider col = holder.AddComponent<BoxCollider>();
+            col.center = (bounds.center - holder.transform.position) / s;
+            col.size = bounds.size / s;
         }
     }
 
