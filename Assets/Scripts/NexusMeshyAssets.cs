@@ -32,6 +32,11 @@ using UnityEngine.Rendering;
 /// (itch.io, CC0 1.0), luvas pretas, clips guard/knife/grab em
 /// Resources/CC0/maos-cc0.txt. Substitui as maos Meshy (bloco unico sem
 /// rig, grip nunca acertava); Meshy vira fallback se a carga falhar.
+/// 346: personagem RIGADO de verdade nos bots/lobby (pedido Gilson):
+/// "Infantry Soldier" by vinish.dev (https://vinish.dev/free-3d-models/),
+/// CC BY 4.0, 17 ossos, clips Idle/Walk/Run em
+/// Resources/Free3D/soldado-rigado.txt. Troca de clip por velocidade
+/// do bot; Meshy sem rig vira fallback. Rifle CC0 na mao direita.
 /// Qualquer falha de
 /// carga mantem o visual anterior intacto (fallback). Nao toca
 /// assinatura/login/gameplay, sem vibracao.
@@ -53,12 +58,15 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         public Vector3 BaseScale;
         public float Phase;
         public float PrevYaw;
+        public Animation Anim;
+        public string Clip;
     }
 
     private readonly List<BotDress> dressedBots = new List<BotDress>();
     private readonly HashSet<GameObject> dressingBots =
         new HashSet<GameObject>();
     private GltfImport soldierImport;
+    private GltfImport botRifleImport;
     private bool soldierLoadFailed;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -604,7 +612,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         {
             if (soldierImport == null)
             {
-                soldierImport = await LoadAsync("soldado-fps");
+                soldierImport = await LoadAsync("Free3D/soldado-rigado");
+                if (soldierImport == null)
+                    soldierImport = await LoadAsync("soldado-fps");
                 if (soldierImport == null)
                 {
                     // Sem o modelo, mantem o visual atual (fallback) e
@@ -641,6 +651,18 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 bot.transform.position.y - bounds.min.y,
                 bot.transform.position.z - bounds.center.z);
             TuneRenderers(holder, false); // 342: sombra de bot custa FPS
+            Animation rigAnim = holder.GetComponentInChildren<Animation>(true);
+            if (rigAnim != null)
+            {
+                rigAnim.cullingType = AnimationCullingType.BasedOnRenderers;
+                PlayClip(rigAnim, "Idle", 1f);
+                await AttachBotRifleAsync(holder);
+                if (bot == null)
+                {
+                    UnityEngine.Object.Destroy(holder);
+                    return;
+                }
+            }
 
             // Um boneco so: corpos do prefab (verde LowPoly e o
             // original) escondidos; animators deles desligados para
@@ -671,7 +693,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 Ai = bot.GetComponent<NexusBotAI>(),
                 BaseLocal = holder.transform.localPosition,
                 BaseScale = holder.transform.localScale,
-                Phase = UnityEngine.Random.Range(0f, 6.28f)
+                Phase = UnityEngine.Random.Range(0f, 6.28f),
+                Anim = rigAnim,
+                Clip = rigAnim != null ? "Idle" : null
             });
         }
         finally
@@ -679,6 +703,38 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             if (bot != null)
                 dressingBots.Remove(bot);
         }
+    }
+
+    // 346: clip do rig por nome, loop, com velocidade do passo.
+    private static void PlayClip(Animation anim, string clip, float speed)
+    {
+        if (anim == null || anim[clip] == null) return;
+        anim[clip].wrapMode = WrapMode.Loop;
+        anim[clip].speed = speed;
+        anim.CrossFade(clip, 0.18f);
+    }
+
+    // 346: rifle CC0 na mao direita do rig (modelo nao traz arma).
+    private async Task AttachBotRifleAsync(GameObject holder)
+    {
+        GameObject handGo = FindChild(holder.transform, "Hand_R");
+        if (handGo == null) return;
+        Transform hand = handGo.transform;
+        if (botRifleImport == null)
+            botRifleImport = await LoadAsync("CC0/rifle-cc0");
+        if (botRifleImport == null || holder == null) return;
+        GameObject rifle = await InstantiateAsync(
+            botRifleImport, hand, "NEXUS_Bot_Rifle");
+        if (rifle == null) return;
+        rifle.transform.rotation = Quaternion.LookRotation(
+            holder.transform.forward, Vector3.up) *
+            Quaternion.Euler(0f, 90f, 0f);
+        FitToLength(rifle, 0.72f);
+        Bounds rb = WorldBounds(rifle);
+        rifle.transform.position += hand.position
+            + holder.transform.forward * 0.20f
+            + Vector3.down * 0.04f - rb.center;
+        TuneRenderers(rifle, false);
     }
 
     // 342: animacao procedural do soldado Meshy (sem rig, 1 mesh):
@@ -700,6 +756,29 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     dress.Controller.velocity.z).magnitude
                 : 0f;
             float move = Mathf.Clamp01(speed / 4f);
+            // 346: rigado anima pelos clips Idle/Walk/Run conforme
+            // a velocidade real; sem bob procedural por cima (o
+            // passo ja vem do clip, senao desliza/treme).
+            if (dress.Anim != null)
+            {
+                string clip = speed < 0.3f ? "Idle"
+                    : speed < 2.6f ? "Walk" : "Run";
+                float clipSpeed = clip == "Idle" ? 1f
+                    : clip == "Walk"
+                        ? Mathf.Clamp(speed / 1.6f, 0.7f, 1.4f)
+                        : Mathf.Clamp(speed / 4.2f, 0.8f, 1.35f);
+                if (dress.Clip != clip)
+                {
+                    dress.Clip = clip;
+                    PlayClip(dress.Anim, clip, clipSpeed);
+                }
+                else if (dress.Anim[clip] != null)
+                    dress.Anim[clip].speed = clipSpeed;
+                dress.Holder.localPosition = dress.BaseLocal;
+                dress.Holder.localRotation = Quaternion.identity;
+                dress.Holder.localScale = dress.BaseScale;
+                continue;
+            }
             dress.Phase += Time.deltaTime * (2.2f + speed * 2.4f);
             float step = Mathf.Sin(dress.Phase);
             float bob = Mathf.Abs(Mathf.Cos(dress.Phase)) * 0.055f * move
@@ -771,7 +850,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         if (model == null)
             return;
 
-        GltfImport gltf = await LoadAsync("soldado-fps");
+        GltfImport gltf = await LoadAsync("Free3D/soldado-rigado");
+        if (gltf == null)
+            gltf = await LoadAsync("soldado-fps");
         if (gltf == null)
             return;
 
@@ -810,6 +891,13 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 anchor.y - bounds.min.y,
                 anchor.z - bounds.center.z);
             TuneRenderers(holder, true);
+            Animation lobbyAnim =
+                holder.GetComponentInChildren<Animation>(true);
+            if (lobbyAnim != null)
+            {
+                PlayClip(lobbyAnim, "Idle", 1f);
+                await AttachBotRifleAsync(holder);
+            }
 
             // Um personagem so no lobby: original sai, Meshy fica.
             for (int i = model.transform.childCount - 1; i >= 0; i--)
