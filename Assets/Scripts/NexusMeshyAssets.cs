@@ -268,7 +268,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // das maos pro lado; yaw curto + compensacao no
                     // pivot (AttachRiggedHandsAsync) + escala menor.
                     await AttachRiggedHandsAsync(visual, hands,
-                        handsCenter, handsScale * 3.05f, 9f, "guard_idle");
+                        handsCenter, handsScale * 3.65f, 9f, "guard_idle");
                 }
                 else
                 {
@@ -333,7 +333,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
         // Comprime a largura: fists do pack sao guarda de boxe
         // (x +-0.22); no rifle as maos ficam perto do corpo da arma.
-        pivot.transform.localScale = new Vector3(0.48f, 1f, 1f);
+        pivot.transform.localScale = new Vector3(0.58f, 1f, 1f);
         GameObject holder = await InstantiateAsync(
             hands, pivot.transform, "NEXUS_CC0_Bracos");
         if (holder == null)
@@ -495,15 +495,15 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             a.position + side * 9f, groundY, 0f);
         await PlacePropAsync(root.transform, "Free3D/checkpoint", 4.5f,
             b.position - side * 9f, groundY, 180f);
-        await PlacePropAsync(root.transform, "Free3D/tanque", 8f,
+        await PlacePropAsync(root.transform, "Free3D/tanque", 6.5f,
             mid - side * 10f, groundY, 30f);
-        await PlacePropAsync(root.transform, "Free3D/container", 6f,
+        await PlacePropAsync(root.transform, "Free3D/container", 4.2f,
             mid + side * 10f + dir * 4f, groundY, 0f);
-        await PlacePropAsync(root.transform, "Free3D/container", 6f,
+        await PlacePropAsync(root.transform, "Free3D/container", 4.2f,
             mid + side * 10f - dir * 4f, groundY, 90f);
-        await PlacePropAsync(root.transform, "Free3D/sacos", 3.2f,
+        await PlacePropAsync(root.transform, "Free3D/sacos", 2.4f,
             a.position + side * 4.5f, groundY, 0f);
-        await PlacePropAsync(root.transform, "Free3D/sacos", 3.2f,
+        await PlacePropAsync(root.transform, "Free3D/sacos", 2.4f,
             b.position - side * 4.5f, groundY, 180f);
         // 345 video 344: mapa vazio nas bordas/rotas. Mesmo 3D
         // pronto repetido (sem procedural, sem download novo):
@@ -518,10 +518,10 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             float sgn = i % 2 == 0 ? 1f : -1f;
             await PlacePropAsync(root.transform,
                 i % 3 == 0 ? "Free3D/container" : "Free3D/sacos",
-                i % 3 == 0 ? 6f : 3.2f,
+                i % 3 == 0 ? 4.2f : 2.4f,
                 mid + half * ts[i] + side * (7.5f * sgn),
                 groundY, i * 37f);
-            await PlacePropAsync(root.transform, "Free3D/sacos", 3.2f,
+            await PlacePropAsync(root.transform, "Free3D/sacos", 2.4f,
                 mid + half * ts[i] - side * (6f * sgn),
                 groundY, 180f - i * 29f);
         }
@@ -535,9 +535,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             mid + side * 16f + half * 0.55f, groundY, 180f);
         await PlacePropAsync(root.transform, "Free3D/checkpoint", 5f,
             mid - side * 16f - half * 0.55f, groundY, 0f);
-        await PlacePropAsync(root.transform, "Free3D/container", 6.5f,
+        await PlacePropAsync(root.transform, "Free3D/container", 4.4f,
             a.position - dir * 8f + side * 5f, groundY, 45f);
-        await PlacePropAsync(root.transform, "Free3D/container", 6.5f,
+        await PlacePropAsync(root.transform, "Free3D/container", 4.4f,
             b.position + dir * 8f - side * 5f, groundY, -45f);
         Debug.Log("NEXUS: props 3D prontos/gratis no mapa.");
     }
@@ -557,6 +557,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         pos.y = groundY + (holder.transform.position.y - bounds.min.y);
         holder.transform.position = pos;
         TuneRenderers(holder, true);
+        DesaturateProp(holder); // 347: vermelho neon do print vira ferrugem
         bounds = WorldBounds(holder);
         float s = holder.transform.localScale.x;
         if (s > 0.0001f)
@@ -564,6 +565,32 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             BoxCollider col = holder.AddComponent<BoxCollider>();
             col.center = (bounds.center - holder.transform.position) / s;
             col.size = bounds.size / s;
+        }
+    }
+
+    // 347: prop pronto vinha vermelho/laranja saturado dominando a
+    // tela (print 346). Dessatura 1x por material (nome marca).
+    private static void DesaturateProp(GameObject root)
+    {
+        Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] == null) continue;
+            Material[] mats = renderers[i].sharedMaterials;
+            for (int j = 0; j < mats.Length; j++)
+            {
+                Material m = mats[j];
+                if (m == null || m.name.Contains("347")) continue;
+                string prop = m.HasProperty("_BaseColor") ? "_BaseColor"
+                    : m.HasProperty("_Color") ? "_Color" : null;
+                if (prop == null) continue;
+                Color c = m.GetColor(prop);
+                float gray = (c.r + c.g + c.b) / 3f;
+                Color mixed = Color.Lerp(c,
+                    new Color(gray, gray, gray, c.a), 0.45f);
+                m.name = m.name + "347";
+                m.SetColor(prop, mixed * 0.92f);
+            }
         }
     }
 

@@ -158,24 +158,27 @@ QualitySettings.antiAliasing = 2;
     {
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.72f, 0.80f, 0.86f);
-        RenderSettings.fogStartDistance = 60f;
-        RenderSettings.fogEndDistance = 180f;
+        // 347 salto visual (prints 346: lavado/sem profundidade):
+        // fim de tarde quente, fog de horizonte puxa fundo e da
+        // profundidade; valores identicos no NexusVisuals.
+        RenderSettings.fogColor = new Color(0.84f, 0.76f, 0.66f);
+        RenderSettings.fogStartDistance = 38f;
+        RenderSettings.fogEndDistance = 145f;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.68f, 0.78f, 0.90f);
-        RenderSettings.ambientEquatorColor = new Color(0.66f, 0.62f, 0.55f);
-        RenderSettings.ambientGroundColor = new Color(0.42f, 0.40f, 0.36f);
-        RenderSettings.ambientIntensity = 1.12f;
+        RenderSettings.ambientSkyColor = new Color(0.55f, 0.68f, 0.88f);
+        RenderSettings.ambientEquatorColor = new Color(0.72f, 0.62f, 0.48f);
+        RenderSettings.ambientGroundColor = new Color(0.34f, 0.30f, 0.26f);
+        RenderSettings.ambientIntensity = 0.95f;
         if (RenderSettings.skybox == null)
         {
             Shader skyShader = Shader.Find("Skybox/Procedural");
             if (skyShader != null)
             {
                 Material sky = new Material(skyShader);
-                sky.SetColor("_SkyTint", new Color(0.45f, 0.55f, 0.68f));
-                sky.SetColor("_GroundColor", new Color(0.35f, 0.34f, 0.32f));
-                sky.SetFloat("_AtmosphereThickness", 0.75f);
-                sky.SetFloat("_Exposure", 1.05f);
+                sky.SetColor("_SkyTint", new Color(0.30f, 0.48f, 0.72f));
+                sky.SetColor("_GroundColor", new Color(0.42f, 0.36f, 0.29f));
+                sky.SetFloat("_AtmosphereThickness", 1.15f);
+                sky.SetFloat("_Exposure", 1.18f);
                 sky.SetFloat("_SunSize", 0.025f);
                 RenderSettings.skybox = sky;
             }

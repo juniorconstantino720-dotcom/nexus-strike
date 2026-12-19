@@ -96,6 +96,7 @@ public sealed class NexusCompetitive : MonoBehaviour
         SiteMarker(b.position, "B", new Color(0.45f, 0.26f, 0.14f));
         RouteLane(mid, a.position, new Color(0.30f, 0.42f, 0.52f), "Rota_Meio_A");
         RouteLane(mid, b.position, new Color(0.55f, 0.38f, 0.24f), "Rota_Meio_B");
+        FixConeFoliage(); // 347: scan existia mas so rodava no metodo congelado
         // 340: assets procedurais da 338 desligados (pedido do Gilson:
         // 3D ja feito, nao procedural). Props prontos/gratis entram via
         // NexusMeshyAssets.PlaceFree3DPropsAsync. Metodo mantido abaixo
@@ -240,6 +241,31 @@ public sealed class NexusCompetitive : MonoBehaviour
             bool neonGreen = c.g > 0.55f && c.g > c.r * 1.8f &&
                              c.g > c.b * 1.8f;
             Bounds b = r.bounds;
+            // 347: predio bege chapado / vermelho saturado da cena
+            // ganham tom sobrio variado (material renomeado = 1x so).
+            if (b.size.y > 3f)
+            {
+                bool beige = c.r > 0.45f && c.r >= c.g && c.g > c.b &&
+                             c.r - c.b < 0.35f;
+                bool hotRed = c.r > 0.55f && c.r > c.g * 2f;
+                if (beige || hotRed)
+                {
+                    int h = Mathf.Abs(Mathf.RoundToInt(
+                        b.center.x * 3f + b.center.z * 7f)) % 3;
+                    Color tint = hotRed
+                        ? new Color(0.52f, 0.30f, 0.24f)
+                        : h == 0 ? new Color(0.62f, 0.56f, 0.47f)
+                        : h == 1 ? new Color(0.52f, 0.55f, 0.56f)
+                                 : new Color(0.66f, 0.52f, 0.42f);
+                    // MPB: cada predio com seu tom, material
+                    // compartilhado/textura intactos.
+                    MaterialPropertyBlock block =
+                        new MaterialPropertyBlock();
+                    r.GetPropertyBlock(block);
+                    block.SetColor("_BaseColor", tint);
+                    r.SetPropertyBlock(block);
+                }
+            }
             bool coneLike = b.size.y > 1.6f &&
                             b.size.y > Mathf.Max(b.size.x, b.size.z) * 1.7f;
             if (!neonGreen || !coneLike) continue;

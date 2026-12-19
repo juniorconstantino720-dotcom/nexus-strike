@@ -63,6 +63,18 @@ public static class NexusAssetDressing
             new Placement("RoadBlock", 0f, -36f, 0f, 1.1f),
             new Placement("RoadBlock", 34f, 6f, 90f, 1.1f),
             new Placement("RoadBlock", -34f, -6f, 90f, 1.1f),
+            // 347: segunda fileira alta fecha o horizonte (print 346:
+            // ceu e chao vazios atras dos predios). So perimetro.
+            new Placement("OilTank", -45f, 92f, 0f, 9f),
+            new Placement("OilTank", 30f, -92f, 0f, 8f),
+            new Placement("Container", -20f, 90f, 0f, 5.2f),
+            new Placement("Container", 12f, 90f, 0f, 5.2f),
+            new Placement("Container", -12f, -90f, 180f, 5.2f),
+            new Placement("Container", 48f, -90f, 180f, 5.2f),
+            new Placement("Container", 90f, 25f, 90f, 5.2f),
+            new Placement("Container", -90f, -25f, -90f, 5.2f),
+            new Placement("Generator", 88f, -55f, -90f, 3.2f),
+            new Placement("Generator", -88f, 55f, 90f, 3.2f),
         };
 
         int placed = 0;
