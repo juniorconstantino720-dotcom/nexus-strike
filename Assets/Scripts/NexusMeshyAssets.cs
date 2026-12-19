@@ -26,6 +26,12 @@ using UnityEngine.Rendering;
 /// entao o movimento ganha bob/lean procedural no holder; os corpos do
 /// prefab (verde LowPoly + original) ficam escondidos e o respawn nao
 /// os religa (guarda em NexusBotMatchSpawner.NormalizeSingleCharacter).
+/// 343: maos novas com rig+animacao de verdade (pedido Gilson apos
+/// video com downloads na descricao; YouTube retornou 429 aqui, entao
+/// download livre equivalente): "PSX First Person Arms" de Drillimpact
+/// (itch.io, CC0 1.0), luvas pretas, clips guard/knife/grab em
+/// Resources/CC0/maos-cc0.txt. Substitui as maos Meshy (bloco unico sem
+/// rig, grip nunca acertava); Meshy vira fallback se a carga falhar.
 /// Qualquer falha de
 /// carga mantem o visual anterior intacto (fallback). Nao toca
 /// assinatura/login/gameplay, sem vibracao.
@@ -107,23 +113,27 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 await Task.Delay(250);
         }
 
-        GltfImport hands = await LoadAsync("maos-fps");
+        // 343: maos rigadas CC0 primeiro; Meshy so como fallback.
+        GltfImport hands = await LoadAsync("CC0/maos-cc0");
+        bool riggedHands = hands != null;
+        if (!riggedHands)
+            hands = await LoadAsync("maos-fps");
 
         if (pistol != null)
             await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.30f,
                 new Vector3(0f, -0.02f, 0.16f), hands,
                 new Vector3(0f, -0.012f, 0.075f), 0.15f,
-                new Vector3(-8f, 180f, 0f));
+                new Vector3(-8f, 180f, 0f), riggedHands);
         if (smg != null)
             await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.52f,
                 new Vector3(0f, -0.01f, 0.20f), hands,
                 new Vector3(0f, -0.016f, 0.14f), 0.17f,
-                new Vector3(-8f, 180f, 0f));
+                new Vector3(-8f, 180f, 0f), riggedHands);
         if (sniper != null)
             await AttachWeaponAsync(sniper, "CC0/sniper-cc0", 0.86f,
                 new Vector3(0f, 0f, 0.30f), hands,
                 new Vector3(0f, -0.016f, 0.19f), 0.17f,
-                new Vector3(-8f, 180f, 0f));
+                new Vector3(-8f, 180f, 0f), riggedHands);
         // 308: rifle/shotgun CC0 de verdade (antes SMG/AWP reusadas).
         // Faca mantem lamina procedural detalhada + maos (pack PSX
         // CC0 tinha faca de 36 tris, pior que a atual).
@@ -131,18 +141,18 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             await AttachWeaponAsync(rifle, "CC0/rifle-cc0", 0.78f,
                 new Vector3(0f, -0.01f, 0.26f), hands,
                 new Vector3(0f, -0.014f, 0.17f), 0.175f,
-                new Vector3(-8f, 180f, 0f));
+                new Vector3(-8f, 180f, 0f), riggedHands);
         if (shotgun != null)
             await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.64f,
                 new Vector3(0.02f, -0.03f, 0.36f), hands,
                 new Vector3(0f, -0.018f, 0.21f), 0.17f,
-                new Vector3(-8f, 180f, 0f));
+                new Vector3(-8f, 180f, 0f), riggedHands);
         if (knife != null)
-            await AttachKnifeAsync(knife, hands);
+            await AttachKnifeAsync(knife, hands, riggedHands);
 
         await AttachLobbySoldierAsync();
         await PlaceFree3DPropsAsync();
-        Debug.Log("NEXUS: armas CC0 + maos/lobby/bots Meshy integrados.");
+        Debug.Log("NEXUS: armas CC0 + maos rigadas CC0 + lobby/bots Meshy integrados.");
     }
 
     private static async Task<GltfImport> LoadAsync(string resourceName)
@@ -196,7 +206,8 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     private async Task AttachWeaponAsync(
         GameObject visual, string resourceName, float targetLength,
         Vector3 centerOffset, GltfImport hands, Vector3 handsCenter,
-        float handsScale, Vector3 handsEuler, float thickness = 1f)
+        float handsScale, Vector3 handsEuler, bool riggedHands,
+        float thickness = 1f)
     {
         GltfImport gltf = await LoadAsync(resourceName);
         if (gltf == null)
@@ -240,23 +251,25 @@ public sealed class NexusMeshyAssets : MonoBehaviour
 
             if (hands != null)
             {
-                GameObject handsHolder = await InstantiateAsync(
-                    hands, visual.transform, "NEXUS_Meshy_Maos");
-                if (handsHolder != null)
+                if (riggedHands)
                 {
-                    // Maos nascem alcancando o espectador (maos +Y/-Z,
-                    // cotovelos -Y/+Z); 180 em Y poe maos para frente
-                    // (+Z, segurando) e cotovelos para tras/baixo.
-                    // Rodada 304: maos na escala da arma e na altura
-                    // do grip/gatilho (antes 0.26 e 13cm abaixo do
-                    // centro: flutuavam sem segurar nada).
-                    handsHolder.transform.localRotation =
-                        Quaternion.Euler(handsEuler);
-                    handsHolder.transform.localScale =
-                        Vector3.one * handsScale;
-                    CenterOn(handsHolder, visual.transform, handsCenter);
-                    TuneRenderers(handsHolder, false);
-                    TintHands(handsHolder);
+                    await AttachRiggedHandsAsync(visual, hands,
+                        handsCenter, handsScale * 4.6f, 45f, "guard_idle");
+                }
+                else
+                {
+                    GameObject handsHolder = await InstantiateAsync(
+                        hands, visual.transform, "NEXUS_Meshy_Maos");
+                    if (handsHolder != null)
+                    {
+                        handsHolder.transform.localRotation =
+                            Quaternion.Euler(handsEuler);
+                        handsHolder.transform.localScale =
+                            Vector3.one * handsScale;
+                        CenterOn(handsHolder, visual.transform, handsCenter);
+                        TuneRenderers(handsHolder, false);
+                        TintHands(handsHolder);
+                    }
                 }
             }
 
@@ -277,7 +290,43 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     }
 
 
-    private async Task AttachKnifeAsync(GameObject visual, GltfImport hands)
+    // 343: braco rigado CC0 (Drillimpact). Geometria conferida fora
+    // do jogo: camera do pack em (0,1.743,0), maos guard_idle em
+    // (+-0.22,1.56,0.25). Pivot na camera do pack + yaw 45 graus poe
+    // a mao esquerda a frente no guarda-mao e a direita atras no
+    // grip/gatilho (diagonal de FPS de verdade, nao maos simetricas
+    // de boxe). Clip inicial em loop; NexusRound304 troca os clips
+    // (sacar/recarregar/faca) pelo Animation legacy do glTFast.
+    private async Task AttachRiggedHandsAsync(GameObject visual,
+        GltfImport hands, Vector3 handsCenter, float scale, float yaw,
+        string idleClip)
+    {
+        GameObject pivot = new GameObject("NEXUS_Meshy_Maos");
+        pivot.transform.SetParent(visual.transform, false);
+        pivot.transform.localPosition = new Vector3(
+            handsCenter.x - 0.02f, handsCenter.y + 0.15f,
+            handsCenter.z - 0.20f);
+        pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        GameObject holder = await InstantiateAsync(
+            hands, pivot.transform, "NEXUS_CC0_Bracos");
+        if (holder == null)
+        {
+            UnityEngine.Object.Destroy(pivot);
+            return;
+        }
+        holder.transform.localScale = Vector3.one * scale;
+        holder.transform.localPosition = new Vector3(0f, -1.743f * scale, 0f);
+        holder.transform.localRotation = Quaternion.identity;
+        TuneRenderers(holder, false);
+        Animation anim = holder.GetComponentInChildren<Animation>(true);
+        if (anim != null && anim[idleClip] != null)
+        {
+            anim[idleClip].wrapMode = WrapMode.Loop;
+            anim.Play(idleClip);
+        }
+    }
+
+    private async Task AttachKnifeAsync(GameObject visual, GltfImport hands, bool riggedHands)
     {
         bool wasActive = visual.activeSelf;
         visual.SetActive(true);
@@ -317,19 +366,28 @@ public sealed class NexusMeshyAssets : MonoBehaviour
 
             if (hands != null)
             {
-                GameObject handsHolder = await InstantiateAsync(
-                    hands, visual.transform, "NEXUS_Meshy_Maos");
-                if (handsHolder != null)
+                if (riggedHands)
                 {
-                    // Faca: punho fechado no cabo (cabo em z~-0.02),
-                    // dedos enrolados, antebraco vindo de baixo.
-                    handsHolder.transform.localRotation =
-                        Quaternion.Euler(-16f, 180f, -10f);
-                    handsHolder.transform.localScale = Vector3.one * 0.14f;
-                    CenterOn(handsHolder, visual.transform,
-                        new Vector3(0.015f, -0.022f, -0.01f));
-                    TuneRenderers(handsHolder, false);
-                    TintHands(handsHolder);
+                    // Faca: clips knife_idle/knife_hit do pack CC0,
+                    // mao direita no cabo, esquerda de guarda.
+                    await AttachRiggedHandsAsync(visual, hands,
+                        new Vector3(0.015f, -0.022f, 0.02f), 0.72f, 32f,
+                        "knife_idle");
+                }
+                else
+                {
+                    GameObject handsHolder = await InstantiateAsync(
+                        hands, visual.transform, "NEXUS_Meshy_Maos");
+                    if (handsHolder != null)
+                    {
+                        handsHolder.transform.localRotation =
+                            Quaternion.Euler(-16f, 180f, -10f);
+                        handsHolder.transform.localScale = Vector3.one * 0.14f;
+                        CenterOn(handsHolder, visual.transform,
+                            new Vector3(0.015f, -0.022f, -0.01f));
+                        TuneRenderers(handsHolder, false);
+                        TintHands(handsHolder);
+                    }
                 }
             }
             for (int i = visual.transform.childCount - 1; i >= 0; i--)

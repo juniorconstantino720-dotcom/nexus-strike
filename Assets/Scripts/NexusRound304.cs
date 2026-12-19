@@ -53,6 +53,11 @@ public sealed class NexusRound304 : MonoBehaviour
     private GameObject boltProp;
     private float lobbyNextScanAt;
     private bool lobbyDressed;
+    // 343: clips das maos rigadas CC0 (guard/knife) via Animation.
+    private Animation handsAnim;
+    private Transform handsVisual;
+    private string handsClip;
+    private int knifeHitSide;
 
     // 337: sem RuntimeInitialize proprio. Dono unico da animacao do
     // viewmodel, instanciado em ordem deterministica pelo NexusBootstrap.
@@ -213,6 +218,62 @@ public sealed class NexusRound304 : MonoBehaviour
 
         visual.localPosition = pos;
         visual.localRotation = Quaternion.Euler(euler);
+        UpdateHandsClip(index, now, sprinting, aiming);
+    }
+
+    // 343: animacao das maos novas (pack CC0 rigado): sacar com
+    // guard_draw/knife_draw, idle guard_idle/knife_idle em loop,
+    // corrida relax, golpe de faca knife_hit_01/02 alternando.
+    // Recarga mantem guard_idle (grab.L do pack joga o braco direito
+    // pra T-pose) e o carregador/ferrolho ja animam acima.
+    private void UpdateHandsClip(int index, float now,
+        bool sprinting, bool aiming)
+    {
+        if (handsVisual != visual)
+        {
+            handsVisual = visual;
+            handsAnim = visual != null
+                ? visual.GetComponentInChildren<Animation>(true) : null;
+            handsClip = null;
+        }
+        if (handsAnim == null)
+            return;
+        string clip;
+        bool loop = true;
+        float drawT = (now - drawStartedAt) / 0.63f;
+        if (index == 3)
+        {
+            float st = (now - swingStartedAt) / 0.70f;
+            if (st >= 0f && st < 1f)
+            {
+                clip = knifeHitSide == 0 ? "knife_hit_01" : "knife_hit_02";
+                loop = false;
+            }
+            else if (drawT >= 0f && drawT < 1f)
+            {
+                clip = "knife_draw";
+                loop = false;
+            }
+            else clip = "knife_idle";
+        }
+        else if (drawT >= 0f && drawT < 1f)
+        {
+            clip = "guard_draw";
+            loop = false;
+        }
+        else if (sprinting && !aiming) clip = "relax";
+        else clip = "guard_idle";
+        if (clip == handsClip && handsAnim.IsPlaying(clip))
+            return;
+        if (handsAnim[clip] == null)
+            return;
+        if (index == 3 && clip.StartsWith("knife_hit"))
+            knifeHitSide = 1 - knifeHitSide;
+        handsClip = clip;
+        handsAnim[clip].wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
+        handsAnim[clip].speed = index == 3 && clip.StartsWith("knife_hit")
+            ? 1.5f : 1f;
+        handsAnim.CrossFade(clip, 0.12f);
     }
 
     private void UpdateReload(int index, float now,
