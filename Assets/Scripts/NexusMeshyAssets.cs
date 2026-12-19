@@ -255,11 +255,12 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             {
                 if (riggedHands)
                 {
-                    // 344 maos tortas no print: yaw 45 + escala
-                    // 4.6x torcia os bracos na diagonal e estourava
-                    // a tela. Escala menor e yaw de grip tatico.
+                    // 345 video 344: mao solta na lateral. Yaw gira
+                    // o rig inteiro em volta do pivot e joga o meio
+                    // das maos pro lado; yaw curto + compensacao no
+                    // pivot (AttachRiggedHandsAsync) + escala menor.
                     await AttachRiggedHandsAsync(visual, hands,
-                        handsCenter, handsScale * 3.35f, 17f, "guard_idle");
+                        handsCenter, handsScale * 3.05f, 9f, "guard_idle");
                 }
                 else
                 {
@@ -312,15 +313,19 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         // y~1.59, z~0.26, camera y=1.743): mao cai um pouco abaixo
         // do centro da arma, no grip, em qualquer escala. Antes os
         // offsets fixos (+0.15/-0.20) so batiam numa escala.
+        // 345: compensa o deslocamento lateral do yaw: o meio das
+        // maos (0, z=0.25*scale no pack) girado cai em
+        // x=sin(yaw)*0.25*scale; sem compensar, uma mao voa pra
+        // lateral solta e a outra some atras da arma (video 344).
         pivot.transform.localPosition = new Vector3(
-            handsCenter.x - 0.025f,
-            handsCenter.y - 0.035f + 0.153f * scale,
-            handsCenter.z + 0.02f - 0.26f * scale *
+            handsCenter.x - Mathf.Sin(yaw * Mathf.Deg2Rad) * 0.25f * scale,
+            handsCenter.y - 0.015f + 0.153f * scale,
+            handsCenter.z + 0.02f - 0.25f * scale *
                 Mathf.Cos(yaw * Mathf.Deg2Rad));
         pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
         // Comprime a largura: fists do pack sao guarda de boxe
         // (x +-0.22); no rifle as maos ficam perto do corpo da arma.
-        pivot.transform.localScale = new Vector3(0.62f, 1f, 1f);
+        pivot.transform.localScale = new Vector3(0.48f, 1f, 1f);
         GameObject holder = await InstantiateAsync(
             hands, pivot.transform, "NEXUS_CC0_Bracos");
         if (holder == null)
@@ -387,7 +392,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // Faca: clips knife_idle/knife_hit do pack CC0,
                     // mao direita no cabo, esquerda de guarda.
                     await AttachRiggedHandsAsync(visual, hands,
-                        new Vector3(0.015f, -0.022f, 0.02f), 0.54f, 13f,
+                        new Vector3(0.015f, -0.022f, 0.02f), 0.50f, 8f,
                         "knife_idle");
                 }
                 else
@@ -492,6 +497,40 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             a.position + side * 4.5f, groundY, 0f);
         await PlacePropAsync(root.transform, "Free3D/sacos", 3.2f,
             b.position - side * 4.5f, groundY, 180f);
+        // 345 video 344: mapa vazio nas bordas/rotas. Mesmo 3D
+        // pronto repetido (sem procedural, sem download novo):
+        // cobertura nas duas rotas laterais e fundo no perimetro,
+        // fora da linha central mid->sites. Posicoes relativas ao
+        // eixo A-B, entao acompanham o tamanho real da arena.
+        Vector3 half = (b.position - a.position) * 0.5f;
+        half.y = 0f;
+        float[] ts = { -0.8f, -0.45f, -0.1f, 0.25f, 0.6f, 0.9f };
+        for (int i = 0; i < ts.Length; i++)
+        {
+            float sgn = i % 2 == 0 ? 1f : -1f;
+            await PlacePropAsync(root.transform,
+                i % 3 == 0 ? "Free3D/container" : "Free3D/sacos",
+                i % 3 == 0 ? 6f : 3.2f,
+                mid + half * ts[i] + side * (7.5f * sgn),
+                groundY, i * 37f);
+            await PlacePropAsync(root.transform, "Free3D/sacos", 3.2f,
+                mid + half * ts[i] - side * (6f * sgn),
+                groundY, 180f - i * 29f);
+        }
+        // Fundo/perimetro: torre e checkpoint altos fecham o
+        // horizonte que no video era so chao e ceu.
+        await PlacePropAsync(root.transform, "Free3D/torre", 8f,
+            mid + side * 17f - half * 0.7f, groundY, 90f);
+        await PlacePropAsync(root.transform, "Free3D/torre", 8f,
+            mid - side * 17f + half * 0.7f, groundY, -90f);
+        await PlacePropAsync(root.transform, "Free3D/checkpoint", 5f,
+            mid + side * 16f + half * 0.55f, groundY, 180f);
+        await PlacePropAsync(root.transform, "Free3D/checkpoint", 5f,
+            mid - side * 16f - half * 0.55f, groundY, 0f);
+        await PlacePropAsync(root.transform, "Free3D/container", 6.5f,
+            a.position - dir * 8f + side * 5f, groundY, 45f);
+        await PlacePropAsync(root.transform, "Free3D/container", 6.5f,
+            b.position + dir * 8f - side * 5f, groundY, -45f);
         Debug.Log("NEXUS: props 3D prontos/gratis no mapa.");
     }
 
