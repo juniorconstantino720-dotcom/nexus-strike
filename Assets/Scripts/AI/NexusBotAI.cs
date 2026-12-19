@@ -482,6 +482,9 @@ private bool HasSightTo(FPSDamageable candidate)
 private void OnEnable()
     {
         NexusNoiseSystem.NoiseEmitted += HearNoise;
+        // 339: respawn/reativacao reaplica um corpo so e em pe; nada de
+        // duplicado verde ressuscitar entre mortes (print 338).
+        NexusBotMatchSpawner.NormalizeSingleCharacter(gameObject);
     }
 
     private void OnDisable()

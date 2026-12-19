@@ -300,18 +300,27 @@ public class NexusBotMatchSpawner : MonoBehaviour
         Transform lowPoly = null;
         for (int i = 0; i < all.Length; i++)
             if (all[i].name == "LowPolySoldier_Visual") lowPoly = all[i];
+        // 339: duplicado verde desligado POR INTEIRO (GameObject + animator
+        // dele), nao so renderers. So renderer desligado ainda deixava o
+        // animator do verde vivo e qualquer religada trazia o boneco de
+        // volta (print 338: verde de cabeca para baixo, sem o camo).
+        if (lowPoly != null)
+            lowPoly.gameObject.SetActive(false);
+        // Bot sempre em pe: spawn/respawn nunca herda pitch/roll.
+        Vector3 euler = bot.transform.eulerAngles;
+        bot.transform.rotation = Quaternion.Euler(0f, euler.y, 0f);
         Renderer[] renderers = bot.GetComponentsInChildren<Renderer>(true);
         Bounds bounds = new Bounds(bot.transform.position, Vector3.zero);
         bool hasBounds = false;
         for (int i = 0; i < renderers.Length; i++)
         {
             Renderer r = renderers[i];
-            if (r == null || !r.gameObject.activeInHierarchy)
+            if (r == null)
                 continue;
             bool duplicate = lowPoly != null &&
                 (r.transform == lowPoly || r.transform.IsChildOf(lowPoly));
             r.enabled = !duplicate;
-            if (duplicate)
+            if (duplicate || !r.gameObject.activeInHierarchy)
                 continue;
             // Sombra so do corpo principal: custo curto no celular.
             r.shadowCastingMode = r is SkinnedMeshRenderer
@@ -324,9 +333,21 @@ public class NexusBotMatchSpawner : MonoBehaviour
             }
         }
         // Animator do corpo camo (raiz) ligado e dirigido; o do verde nao.
+        // 339: qualquer animator filho (duplicado) fica desligado e sem
+        // root motion, para nenhum clip girar o corpo.
         Animator rootAnimator = bot.GetComponent<Animator>();
+        Animator[] animators = bot.GetComponentsInChildren<Animator>(true);
+        for (int i = 0; i < animators.Length; i++)
+        {
+            if (animators[i] == null || animators[i] == rootAnimator)
+                continue;
+            animators[i].enabled = false;
+        }
         if (rootAnimator != null && rootAnimator.runtimeAnimatorController != null)
+        {
             rootAnimator.enabled = true;
+            rootAnimator.applyRootMotion = false;
+        }
         NexusAnimatorDriver driver = bot.GetComponent<NexusAnimatorDriver>();
         if (driver != null && rootAnimator != null)
             driver.SetTarget(rootAnimator);

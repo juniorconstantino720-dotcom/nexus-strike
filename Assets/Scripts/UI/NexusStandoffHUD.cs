@@ -683,18 +683,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 rect.width - 12f, rect.height * 0.55f), mobileAmmo ? "" : "ATAQUE CORPO A CORPO", label);
             return;
         }
-        if (mobileAmmo)
-        {
-            // 338: placa pequena e limitada atras da municao (nunca o
-            // retangulo preto gigante dos prints).
-            Rect plate = new Rect(rect.x, rect.y,
-                Mathf.Min(rect.width, Screen.width * 0.17f),
-                Mathf.Min(rect.height, Screen.height * 0.09f));
-            Color oldPlate = GUI.color;
-            GUI.color = new Color(0.01f, 0.03f, 0.04f, 0.45f);
-            GUI.DrawTexture(plate, Texture2D.whiteTexture);
-            GUI.color = oldPlate;
-        }
+        // 339: sem placa atras da municao. Placa escura sobre a arma era
+        // lida como retangulo preto; numero grande com contraste basta.
         string name = weaponSystem != null ? weaponSystem.CurrentName : weapon.displayName;
         GUI.Label(new Rect(rect.x + 8f, rect.y + 1f, rect.width - 16f, rect.height * 0.40f),
             name, themeSmall);
@@ -968,6 +958,12 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private void DrawKillfeed()
     {
         Rect rect = NexusHUDLayout.GetRect("killfeed");
+        // 339: feed preso no topo direito, pequeno, nunca sobre a arma.
+        rect.width = Mathf.Min(rect.width, Screen.width * 0.34f);
+        rect.height = Mathf.Min(rect.height, Screen.height * 0.20f);
+        rect.x = Mathf.Clamp(rect.x, Screen.width * 0.60f,
+            Screen.width - rect.width - 8f);
+        rect.y = Mathf.Clamp(rect.y, 8f, Screen.height * 0.22f);
         float rowHeight = Mathf.Clamp(rect.height / 5f, 17f, 25f);
         float y = rect.y;
         for (int i = 0; i < Feed.Count; i++)

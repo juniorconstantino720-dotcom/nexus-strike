@@ -110,6 +110,10 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
 
     private void OnGUI()
     {
+        // 339: shell do lobby so no lobby. Sem esta trava, painel do
+        // lobby podia vazar sobre a partida (retangulo preto no print).
+        if (NexusBootstrap.Current != NexusScreenState.Lobby)
+            return;
         EnsureStyles();
         if (character != null)
             character.SetPresentationActive(tab == Tab.Play);

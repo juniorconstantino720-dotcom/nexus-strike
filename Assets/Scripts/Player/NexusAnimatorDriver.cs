@@ -33,6 +33,13 @@ public class NexusAnimatorDriver : MonoBehaviour
             : 0f;
         smoothedSpeed = Mathf.Lerp(smoothedSpeed, speed, 1f - Mathf.Exp(-smoothing * Time.deltaTime));
         if (targetAnimator.runtimeAnimatorController != null)
-            targetAnimator.SetFloat(speedParameter, smoothedSpeed);
+        {
+            // 339: teto abaixo do estado Run (>3). O clip de corrida do
+            // operador virava o bot de cabeca para baixo no aparelho
+            // (print 338); Walk acelerado le como corrida sem virar.
+            targetAnimator.SetFloat(speedParameter, Mathf.Min(smoothedSpeed, 2.9f));
+            targetAnimator.speed = smoothedSpeed > 0.1f
+                ? Mathf.Clamp(smoothedSpeed / 2.6f, 1f, 1.7f) : 1f;
+        }
     }
 }

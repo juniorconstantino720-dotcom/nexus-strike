@@ -242,7 +242,11 @@ public sealed class NexusRound7Overlay : MonoBehaviour
         float safeTop = Screen.height - safe.yMax;
         float w = Mathf.Clamp(Screen.width * 0.26f, 170f, 260f);
         Rect panel = new Rect(safe.xMax - w - 12f, safeTop + 56f, w, 132f);
-        GUI.Box(panel, GUIContent.none);
+        // 339: fundo translucido proprio, sem caixa padrao arredondada.
+        Color oldPanel = GUI.color;
+        GUI.color = new Color(0.01f, 0.03f, 0.04f, 0.72f);
+        GUI.DrawTexture(panel, Texture2D.whiteTexture);
+        GUI.color = oldPanel;
         GUI.Label(new Rect(panel.x, panel.y + 2f, w, 22f),
             "TREINO - MUNICAO INFINITA", smallStyle);
         float bw = (w - 18f) * 0.5f;
