@@ -96,7 +96,7 @@ public sealed class NexusCompetitive : MonoBehaviour
         SiteMarker(b.position, "B", new Color(0.45f, 0.26f, 0.14f));
         RouteLane(mid, a.position, new Color(0.30f, 0.42f, 0.52f), "Rota_Meio_A");
         RouteLane(mid, b.position, new Color(0.55f, 0.38f, 0.24f), "Rota_Meio_B");
-        FixConeFoliage(); // 347: scan existia mas so rodava no metodo congelado
+        FixConeFoliage(); DressFlatSurfaces(); // 348 salto visual
         // 340: assets procedurais da 338 desligados (pedido do Gilson:
         // 3D ja feito, nao procedural). Props prontos/gratis entram via
         // NexusMeshyAssets.PlaceFree3DPropsAsync. Metodo mantido abaixo
@@ -273,6 +273,92 @@ public sealed class NexusCompetitive : MonoBehaviour
             Vector3 scale = r.transform.localScale;
             r.transform.localScale = new Vector3(scale.x * 1.7f,
                 scale.y * 0.72f, scale.z * 1.7f);
+        }
+    }
+
+    // 348 SALTO REAL (print 347: caixas laranja/marrom chapadas
+    // dominando o mapa = "mesma coisa"). Superficie grande sem
+    // textura ganha textura gerada (concreto/madeira/metal
+    // canelado) via MPB: material compartilhado intacto, 1 scan
+    // na entrada da partida, zero custo por frame.
+    private static Texture2D MakeTex(int kind)
+    {
+        const int n = 256;
+        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, true);
+        Color[] px = new Color[n * n];
+        System.Random rng = new System.Random(348 + kind * 77);
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float noise = (float)rng.NextDouble() * 0.16f - 0.08f;
+            float v;
+            if (kind == 0) // concreto com junta de painel
+            {
+                v = 0.62f + noise;
+                if (x % 128 < 3 || y % 128 < 3) v *= 0.55f;
+                if ((x * 7 + y * 13) % 997 < 6) v *= 0.7f;
+                px[y * n + x] = new Color(v, v * 0.98f, v * 0.92f);
+            }
+            else if (kind == 1) // madeira: tabuas + veio
+            {
+                int plank = y / 42;
+                float grain = Mathf.Sin((x + plank * 37) * 0.55f) * 0.05f;
+                v = 0.52f + noise + grain + (plank % 2) * 0.05f;
+                if (y % 42 < 3) v *= 0.45f;
+                px[y * n + x] = new Color(v, v * 0.74f, v * 0.50f);
+            }
+            else // metal canelado de container
+            {
+                float rib = Mathf.Abs(Mathf.Sin(x * Mathf.PI / 32f));
+                v = 0.42f + rib * 0.30f + noise;
+                if (y % 128 < 4) v *= 0.6f;
+                px[y * n + x] = new Color(v * 0.92f, v * 0.97f, v);
+            }
+        }
+        tex.SetPixels(px);
+        tex.wrapMode = TextureWrapMode.Repeat;
+        tex.filterMode = FilterMode.Bilinear;
+        tex.anisoLevel = 4;
+        tex.Apply(true);
+        return tex;
+    }
+
+    private static void DressFlatSurfaces()
+    {
+        Texture2D[] texs = { MakeTex(0), MakeTex(1), MakeTex(2) };
+        Renderer[] renderers =
+            FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null || r is SkinnedMeshRenderer) continue;
+            if (r.GetComponentInParent<NexusBotAI>() != null) continue;
+            if (r.GetComponentInParent<Camera>() != null) continue;
+            if (r.name.StartsWith("NEXUS_") ||
+                r.name.StartsWith("Rota") ||
+                r.name.StartsWith("SiteMarker")) continue;
+            Material mat = r.sharedMaterial;
+            if (mat == null || !mat.HasProperty("_BaseColor")) continue;
+            if (mat.HasProperty("_BaseMap") &&
+                mat.GetTexture("_BaseMap") != null) continue;
+            Bounds b = r.bounds;
+            float biggest = Mathf.Max(b.size.x,
+                Mathf.Max(b.size.y, b.size.z));
+            if (biggest < 0.9f || b.size.y < 0.35f) continue;
+            Color c = mat.GetColor("_BaseColor");
+            int kind = c.r > c.g * 1.35f && c.r > c.b * 1.6f ? 2
+                : c.r > c.b * 1.5f && b.size.y < 2.2f ? 1 : 0;
+            Color tint = kind == 2 ? new Color(0.55f, 0.42f, 0.34f)
+                : kind == 1 ? Color.white
+                : new Color(0.92f, 0.90f, 0.86f);
+            float tile = Mathf.Max(1f, biggest / 2.2f);
+            MaterialPropertyBlock block = new MaterialPropertyBlock();
+            r.GetPropertyBlock(block);
+            block.SetTexture("_BaseMap", texs[kind]);
+            block.SetColor("_BaseColor", tint);
+            block.SetVector("_BaseMap_ST",
+                new Vector4(tile, tile, 0f, 0f));
+            r.SetPropertyBlock(block);
         }
     }
 

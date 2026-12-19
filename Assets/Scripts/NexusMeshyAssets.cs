@@ -617,8 +617,19 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     if (ai == null)
                         continue;
                     GameObject bot = ai.gameObject;
-                    if (FindChild(bot.transform, "NEXUS_Meshy_BotSoldier") != null)
+                    GameObject dressed = FindChild(bot.transform,
+                        "NEXUS_Meshy_BotSoldier");
+                    if (dressed != null)
+                    {
+                        // 348: respawn/culling nunca deixa bot invisivel.
+                        if (!dressed.activeSelf) dressed.SetActive(true);
+                        Renderer[] dr =
+                            dressed.GetComponentsInChildren<Renderer>(true);
+                        for (int j = 0; j < dr.Length; j++)
+                            if (dr[j] != null && !dr[j].enabled)
+                                dr[j].enabled = true;
                         continue;
+                    }
                     await DressBotAsync(bot);
                 }
             }
@@ -678,10 +689,14 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 bot.transform.position.y - bounds.min.y,
                 bot.transform.position.z - bounds.center.z);
             TuneRenderers(holder, false); // 342: sombra de bot custa FPS
+            Transform[] holderParts =
+                holder.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < holderParts.Length; i++)
+                holderParts[i].gameObject.layer = 0;
             Animation rigAnim = holder.GetComponentInChildren<Animation>(true);
             if (rigAnim != null)
             {
-                rigAnim.cullingType = AnimationCullingType.BasedOnRenderers;
+                rigAnim.cullingType = AnimationCullingType.AlwaysAnimate; // 348: BasedOnRenderers + bounds do rig = bot invisivel
                 PlayClip(rigAnim, "Idle", 1f);
                 await AttachBotRifleAsync(holder);
                 if (bot == null)
@@ -1019,8 +1034,14 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 renderers[i] as SkinnedMeshRenderer;
             if (skinned != null)
             {
-                skinned.updateWhenOffscreen = false;
+                // 348 BOTS SUMIRAM: bounds do bind-pose do GLB nao
+                // acompanham escala/posicao do holder; com
+                // updateWhenOffscreen=false a camera culla o bot
+                // inteiro mesmo na frente do jogador (print 347).
+                skinned.updateWhenOffscreen = true;
                 skinned.quality = SkinQuality.Bone2;
+                skinned.localBounds = new Bounds(Vector3.zero,
+                    new Vector3(4f, 4f, 4f));
             }
             Collider[] colliders = renderers[i].GetComponentsInChildren<Collider>(true);
             for (int j = 0; j < colliders.Length; j++)
