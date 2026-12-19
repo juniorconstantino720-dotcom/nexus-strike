@@ -31,6 +31,12 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private int mode = 0; // 0 = Team DM, 1 = Defuse, 2 = Counter Squad
     private string notice = "";
     private bool mailHasNew;
+    private bool chatOpen;
+    private string chatInput = "";
+    private readonly System.Collections.Generic.List<string> chatLog =
+        new System.Collections.Generic.List<string>
+        { "[SISTEMA] Bem-vindo ao Nexus Strike.",
+          "[LOBBY] Boa partida, operador!" };
 
     private static readonly string[] ModeNames = { "TEAM DM", "DEFUSE", "COUNTER SQUAD", "TREINO" };
     private static readonly string[] ModeDesc =
@@ -135,7 +141,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
             DrawHeader(w, topH, playerName);
             DrawTeamColumn(w, topH, h, bottomH);
             DrawPlay(topH + 6f, h - bottomH - 4f, w);
-            DrawBottomStatus(w, h, bottomH);
+            DrawBottomStatus(w, h, bottomH); DrawChat(w, h, bottomH, playerName);
         }
         else
         {
@@ -391,7 +397,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     {
         float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
         Color previous=GUI.color;GUI.color=new Color(.008f,.045f,.058f,.72f);GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);GUI.color=previous;
-        Rect profile=new Rect(8*z,5*z,Mathf.Min(260*z,width*.38f),height-10*z);NexusVisualTheme.DrawAngularPanel(profile,new Color(.012f,.055f,.068f,.88f),new Color(.12f,.62f,.68f,.66f),9*z);
+        Rect profile=new Rect(8*z,5*z,Mathf.Min(215*z,width*.32f),height-10*z);NexusVisualTheme.DrawAngularPanel(profile,new Color(.012f,.055f,.068f,.88f),new Color(.12f,.62f,.68f,.66f),9*z);
         Rect avatar=new Rect(profile.x+6*z,profile.y+4*z,42*z,42*z);if(avatarFrameTexture==null)avatarFrameTexture=CreateAvatarFrame();GUI.DrawTexture(avatar,avatarFrameTexture);GUI.Label(avatar,playerName.Substring(0,1).ToUpperInvariant(),NexusVisualTheme.Label(Mathf.RoundToInt(18*z),Color.white,TextAnchor.MiddleCenter));
         float tx=avatar.xMax+7*z,tw=Mathf.Max(50*z,profile.xMax-tx-6*z);
         string displayName=playerName.Length>14?playerName.Substring(0,11)+"...":playerName;GUI.Label(new Rect(tx,profile.y+1*z,tw,17*z),displayName.ToUpperInvariant(),FitLabel(displayName.ToUpperInvariant(),tw,Mathf.RoundToInt(14*z),11,NexusVisualTheme.Text,TextAnchor.MiddleLeft));
@@ -401,8 +407,8 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         if(GUI.Button(profile,GUIContent.none,GUIStyle.none)){tab=Tab.Profile;}
         float size=48*z,gap=6*z,right=width-8*z;Rect settings=new Rect(right-size,6*z,size,height-12*z),mail=new Rect(settings.x-size-gap,settings.y,size,settings.height);
         float currencyW=Mathf.Min(80*z,Mathf.Max(56*z,(mail.x-profile.xMax-12*z)*.43f));Rect gems=new Rect(mail.x-currencyW-gap,settings.y,currencyW,settings.height);Rect credits=new Rect(gems.x-currencyW-gap,settings.y,currencyW,settings.height);
-        if(credits.x>profile.xMax+5*z){NexusVisualTheme.DrawAngularPanel(credits,new Color(.015f,.06f,.075f,.78f),new Color(.42f,.34f,.16f,.55f),7*z);DrawCurrencyMark(new Rect(credits.x+3*z,credits.center.y-8*z,16*z,16*z),false);GUI.Label(new Rect(credits.x+19*z,credits.y,credits.width-20*z,credits.height),NexusAccountProgression.Credits+"  +",FitLabel(NexusAccountProgression.Credits+"  +",credits.width-22*z,Mathf.RoundToInt(12*z),Mathf.RoundToInt(9*z),NexusVisualTheme.Yellow,TextAnchor.MiddleCenter));if(GUI.Button(credits,GUIContent.none,GUIStyle.none))tab=Tab.Store;
-        NexusVisualTheme.DrawAngularPanel(gems,new Color(.015f,.06f,.075f,.78f),new Color(.12f,.48f,.65f,.55f),7*z);DrawCurrencyMark(new Rect(gems.x+3*z,gems.center.y-8*z,16*z,16*z),true);GUI.Label(new Rect(gems.x+19*z,gems.y,gems.width-20*z,gems.height),"GEMAS  +",FitLabel("GEMAS  +",gems.width-22*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(8*z),NexusVisualTheme.Cyan,TextAnchor.MiddleCenter));if(GUI.Button(gems,GUIContent.none,GUIStyle.none))tab=Tab.Store;}
+        { // 349 moedas sempre visiveisNexusVisualTheme.DrawAngularPanel(credits,new Color(.015f,.06f,.075f,.78f),new Color(.42f,.34f,.16f,.55f),7*z);DrawCurrencyMark(new Rect(credits.x+3*z,credits.center.y-8*z,16*z,16*z),false);GUI.Label(new Rect(credits.x+19*z,credits.y,credits.width-20*z,credits.height),NexusAccountProgression.Credits+"  +",FitLabel(NexusAccountProgression.Credits+"  +",credits.width-22*z,Mathf.RoundToInt(12*z),Mathf.RoundToInt(9*z),NexusVisualTheme.Yellow,TextAnchor.MiddleCenter));if(GUI.Button(credits,GUIContent.none,GUIStyle.none))tab=Tab.Store;
+        NexusVisualTheme.DrawAngularPanel(gems,new Color(.015f,.06f,.075f,.78f),new Color(.12f,.48f,.65f,.55f),7*z);DrawCurrencyMark(new Rect(gems.x+3*z,gems.center.y-8*z,16*z,16*z),true);GUI.Label(new Rect(gems.x+19*z,gems.y,gems.width-20*z,gems.height),PlayerPrefs.GetInt("NEXUS_GEMS",0)+"  +",FitLabel(PlayerPrefs.GetInt("NEXUS_GEMS",0)+"  +",gems.width-22*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(8*z),NexusVisualTheme.Cyan,TextAnchor.MiddleCenter));if(GUI.Button(gems,GUIContent.none,GUIStyle.none))tab=Tab.Store;}
         float passW = Mathf.Min(58f*z, currencyW);
         Rect pass = new Rect(credits.x-passW-gap, settings.y, passW, settings.height);
         if (pass.x > profile.xMax + 5f*z)
@@ -429,6 +435,37 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
         int[] iconKinds={0,1,3,2};
         float bw=80*z,bh=Mathf.Clamp((height-top-bottomBarHeight-22*z)/4f-4*z,40*z,56*z),gap=4*z,x=8*z,y=top+6*z;
         for(int i=0;i<4;i++){Rect r=new Rect(x,y+i*(bh+gap),bw,bh);bool selected=tab==tabs[i];NexusVisualTheme.DrawAngularPanel(r,selected?new Color(.018f,.14f,.16f,.97f):new Color(.008f,.045f,.058f,.88f),selected?NexusVisualTheme.Cyan:new Color(.16f,.43f,.48f,.68f),7*z);DrawNavIcon(new Rect(r.center.x-16*z,r.y+2*z,32*z,32*z),iconKinds[i],selected?NexusVisualTheme.Cyan:NexusVisualTheme.Text);GUI.Label(new Rect(r.x+2*z,r.yMax-20*z,r.width-4*z,17*z),labels[i],FitLabel(labels[i],r.width-8*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(7*z),selected?Color.white:NexusVisualTheme.Text,TextAnchor.MiddleCenter));if(GUI.Button(r,GUIContent.none,GUIStyle.none)){tab=tabs[i];}}
+    }
+
+    // 349: chat do lobby (local; online depende de servidor).
+    private void DrawChat(float width,float height,float barHeight,string playerName)
+    {
+        float z=Mathf.Clamp(Screen.dpi>0f?Screen.dpi/160f:(Application.isMobilePlatform?2.5f:1f),1f,3f);
+        Rect btn=new Rect(8*z,height-barHeight-38*z,86*z,32*z);
+        NexusVisualTheme.DrawAngularPanel(btn,new Color(.008f,.045f,.058f,.92f),NexusVisualTheme.Cyan,7*z);
+        GUI.Label(btn,"CHAT",NexusVisualTheme.Label(Mathf.RoundToInt(12*z),Color.white,TextAnchor.MiddleCenter));
+        if(GUI.Button(btn,GUIContent.none,GUIStyle.none))chatOpen=!chatOpen;
+        if(!chatOpen)return;
+        Rect panel=new Rect(8*z,btn.y-176*z,Mathf.Min(330*z,width*.55f),170*z);
+        NexusVisualTheme.DrawAngularPanel(panel,new Color(.006f,.03f,.04f,.96f),new Color(.16f,.55f,.62f,.8f),8*z);
+        int start=Mathf.Max(0,chatLog.Count-6);
+        for(int i=start;i<chatLog.Count;i++)
+            GUI.Label(new Rect(panel.x+8*z,panel.y+6*z+(i-start)*19*z,panel.width-16*z,18*z),
+                chatLog[i],FitLabel(chatLog[i],panel.width-16*z,Mathf.RoundToInt(11*z),Mathf.RoundToInt(8*z),NexusVisualTheme.Text,TextAnchor.MiddleLeft));
+        Rect field=new Rect(panel.x+8*z,panel.yMax-36*z,panel.width-76*z,28*z);
+        chatInput=GUI.TextField(field,chatInput,80);
+        Rect send=new Rect(field.xMax+6*z,field.y,62*z,28*z);
+        NexusVisualTheme.DrawAngularPanel(send,new Color(.96f,.31f,.045f,1f),new Color(1f,.64f,.25f,1f),6*z);
+        GUI.Label(send,"ENVIAR",NexusVisualTheme.Label(Mathf.RoundToInt(11*z),Color.white,TextAnchor.MiddleCenter));
+        bool enter=Event.current.type==EventType.KeyDown &&
+            (Event.current.keyCode==KeyCode.Return || Event.current.keyCode==KeyCode.KeypadEnter);
+        if((GUI.Button(send,GUIContent.none,GUIStyle.none)||enter) &&
+           !string.IsNullOrWhiteSpace(chatInput))
+        {
+            chatLog.Add("["+playerName.ToUpperInvariant()+"] "+chatInput.Trim());
+            chatInput="";
+            if(chatLog.Count>30)chatLog.RemoveAt(0);
+        }
     }
 
     private void DrawBottomStatus(float width,float height,float barHeight)
