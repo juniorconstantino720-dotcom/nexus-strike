@@ -293,6 +293,42 @@ public class NexusBotMatchSpawner : MonoBehaviour
                 n.StartsWith("NEXUS_R12_Part") || n.StartsWith("NEXUS_R12_Plate"))
                 all[i].gameObject.SetActive(false);
         }
+        // 341: bot ja vestido com o soldado Meshy (o boneco 3D criado
+        // junto das armas, pedido do Gilson apos a 340 mostrar boneco
+        // verde). Respawn/reativacao NUNCA religa os corpos do prefab:
+        // so o Meshy fica visivel, animators do prefab desligados.
+        Transform meshy = null;
+        for (int i = 0; i < all.Length; i++)
+            if (all[i].name == "NEXUS_Meshy_BotSoldier" ||
+                all[i].name == "NEXUS_Meshy_Soldado")
+                meshy = all[i];
+        if (meshy != null)
+        {
+            for (int i = 0; i < all.Length; i++)
+                if (all[i].name == "LowPolySoldier_Visual")
+                    all[i].gameObject.SetActive(false);
+            Renderer[] meshyRenderers =
+                bot.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < meshyRenderers.Length; i++)
+            {
+                if (meshyRenderers[i] == null)
+                    continue;
+                bool isMeshy = meshyRenderers[i].transform == meshy ||
+                    meshyRenderers[i].transform.IsChildOf(meshy);
+                meshyRenderers[i].enabled = isMeshy;
+                if (isMeshy)
+                    meshyRenderers[i].shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            Animator[] prefabAnimators =
+                bot.GetComponentsInChildren<Animator>(true);
+            for (int i = 0; i < prefabAnimators.Length; i++)
+                if (prefabAnimators[i] != null)
+                    prefabAnimators[i].enabled = false;
+            Vector3 meshyEuler = bot.transform.eulerAngles;
+            bot.transform.rotation = Quaternion.Euler(0f, meshyEuler.y, 0f);
+            return;
+        }
         // 338: prefab tem DOIS corpos (camo detalhado + LowPoly verde em
         // T-pose). Reativar todos os renderers ressuscitava o verde sobre o
         // camo (prints 337). Um corpo so: camo visivel, verde desligado

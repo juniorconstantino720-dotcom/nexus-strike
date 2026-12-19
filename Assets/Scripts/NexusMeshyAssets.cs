@@ -21,8 +21,12 @@ using UnityEngine.Rendering;
 /// pistola/SMG/sniper e dao rifle/shotgun de verdade (antes reusavam
 /// SMG/AWP alongadas). Modelos low decimados (3-8k tris, textura 512)
 /// em Resources/CC0/*.txt. Maos/lobby seguem Meshy CC BY 4.0.
-/// Bots continuam com o personagem original animado (o soldado Meshy nao
-/// tem rig/animacao; nos bots ele deslizaria estatico). Qualquer falha de
+/// 341: bots usam o soldado Meshy (o boneco 3D criado junto das armas;
+/// Gilson rejeitou o boneco verde do prefab na 340). Ele nao tem rig,
+/// entao o movimento ganha bob/lean procedural no holder; os corpos do
+/// prefab (verde LowPoly + original) ficam escondidos e o respawn nao
+/// os religa (guarda em NexusBotMatchSpawner.NormalizeSingleCharacter).
+/// Qualquer falha de
 /// carga mantem o visual anterior intacto (fallback). Nao toca
 /// assinatura/login/gameplay, sem vibracao.
 /// </summary>
@@ -31,6 +35,22 @@ public sealed class NexusMeshyAssets : MonoBehaviour
 {
     // Mantem os imports vivos: materiais/texturas pertencem ao GltfImport.
     private static readonly List<GltfImport> Imports = new List<GltfImport>();
+
+    // 341: bots vestidos com o soldado Meshy + bob/lean procedural.
+    private sealed class BotDress
+    {
+        public GameObject Bot;
+        public Transform Holder;
+        public CharacterController Controller;
+        public Vector3 BaseLocal;
+        public float Phase;
+    }
+
+    private readonly List<BotDress> dressedBots = new List<BotDress>();
+    private readonly HashSet<GameObject> dressingBots =
+        new HashSet<GameObject>();
+    private GltfImport soldierImport;
+    private bool soldierLoadFailed;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -117,7 +137,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
 
         await AttachLobbySoldierAsync();
         await PlaceFree3DPropsAsync();
-        Debug.Log("NEXUS: armas CC0 + maos/lobby Meshy integrados.");
+        // 341: loop proprio, bots nascem/respawnam a qualquer momento.
+        _ = DressBotsLoopAsync();
+        Debug.Log("NEXUS: armas CC0 + maos/lobby/bots Meshy integrados.");
     }
 
     private static async Task<GltfImport> LoadAsync(string resourceName)
@@ -418,6 +440,146 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             BoxCollider col = holder.AddComponent<BoxCollider>();
             col.center = (bounds.center - holder.transform.position) / s;
             col.size = bounds.size / s;
+        }
+    }
+
+    // 341: veste todo bot (inimigo, aliado, treino) com o soldado
+    // Meshy criado junto das armas. Frente do GLB e +Z local (mesma
+    // orientacao do operador do lobby), que e a frente do bot.
+    private async Task DressBotsLoopAsync()
+    {
+        while (this != null && !soldierLoadFailed)
+        {
+            try
+            {
+                NexusBotAI[] bots =
+                    FindObjectsByType<NexusBotAI>(FindObjectsSortMode.None);
+                for (int i = 0; i < bots.Length; i++)
+                {
+                    if (bots[i] == null)
+                        continue;
+                    GameObject bot = bots[i].gameObject;
+                    if (FindChild(bot.transform, "NEXUS_Meshy_BotSoldier") != null)
+                        continue;
+                    await DressBotAsync(bot);
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("NEXUS Meshy: vestir bots falhou. " + e.Message);
+            }
+            await Task.Delay(500);
+        }
+    }
+
+    private async Task DressBotAsync(GameObject bot)
+    {
+        if (bot == null || dressingBots.Contains(bot))
+            return;
+        dressingBots.Add(bot);
+        try
+        {
+            if (soldierImport == null)
+            {
+                soldierImport = await LoadAsync("soldado-fps");
+                if (soldierImport == null)
+                {
+                    // Sem o modelo, mantem o visual atual (fallback) e
+                    // nao fica tentando/logando a cada meio segundo.
+                    soldierLoadFailed = true;
+                    return;
+                }
+            }
+            if (bot == null)
+                return;
+            GameObject holder = await InstantiateAsync(
+                soldierImport, bot.transform, "NEXUS_Meshy_BotSoldier");
+            if (holder == null)
+                return;
+            if (bot == null)
+            {
+                UnityEngine.Object.Destroy(holder);
+                return;
+            }
+            holder.transform.localRotation = Quaternion.identity;
+            holder.transform.localPosition = Vector3.zero;
+            Bounds bounds = WorldBounds(holder);
+            if (bounds.size.y < 0.01f)
+            {
+                UnityEngine.Object.Destroy(holder);
+                return;
+            }
+            holder.transform.localScale =
+                Vector3.one * (1.80f / bounds.size.y);
+            bounds = WorldBounds(holder);
+            holder.transform.position += new Vector3(
+                bot.transform.position.x - bounds.center.x,
+                bot.transform.position.y - bounds.min.y,
+                bot.transform.position.z - bounds.center.z);
+            TuneRenderers(holder, true);
+
+            // Um boneco so: corpos do prefab (verde LowPoly e o
+            // original) escondidos; animators deles desligados para
+            // nenhum clip mexer no que nao aparece.
+            Transform[] parts = bot.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < parts.Length; i++)
+                if (parts[i].name == "LowPolySoldier_Visual")
+                    parts[i].gameObject.SetActive(false);
+            Renderer[] renderers = bot.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null)
+                    continue;
+                bool isMeshy = renderers[i].transform == holder.transform ||
+                    renderers[i].transform.IsChildOf(holder.transform);
+                renderers[i].enabled = isMeshy;
+            }
+            Animator[] animators = bot.GetComponentsInChildren<Animator>(true);
+            for (int i = 0; i < animators.Length; i++)
+                if (animators[i] != null)
+                    animators[i].enabled = false;
+
+            dressedBots.Add(new BotDress
+            {
+                Bot = bot,
+                Holder = holder.transform,
+                Controller = bot.GetComponent<CharacterController>(),
+                BaseLocal = holder.transform.localPosition,
+                Phase = UnityEngine.Random.Range(0f, 6.28f)
+            });
+        }
+        finally
+        {
+            if (bot != null)
+                dressingBots.Remove(bot);
+        }
+    }
+
+    // Bob/lean procedural: o soldado Meshy nao tem rig, sem isso ele
+    // deslizaria estatico pelo mapa.
+    private void Update()
+    {
+        for (int i = dressedBots.Count - 1; i >= 0; i--)
+        {
+            BotDress dress = dressedBots[i];
+            if (dress.Bot == null || dress.Holder == null)
+            {
+                dressedBots.RemoveAt(i);
+                continue;
+            }
+            float speed = dress.Controller != null
+                ? new Vector3(dress.Controller.velocity.x, 0f,
+                    dress.Controller.velocity.z).magnitude
+                : 0f;
+            float move = Mathf.Clamp01(speed / 4f);
+            dress.Phase += Time.deltaTime * (2f + speed * 1.9f);
+            float bob = Mathf.Sin(dress.Phase) * 0.035f * move;
+            dress.Holder.localPosition =
+                dress.BaseLocal + Vector3.up * bob;
+            dress.Holder.localRotation = Quaternion.Euler(
+                Mathf.Clamp(speed * 1.1f, 0f, 5f),
+                0f,
+                Mathf.Sin(dress.Phase) * 1.6f * move);
         }
     }
 
