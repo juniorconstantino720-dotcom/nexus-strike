@@ -192,7 +192,7 @@ public sealed class NexusCanvasUI : MonoBehaviour
         bool lobby = state == NexusScreenState.Lobby;
         if (topBar != null) topBar.gameObject.SetActive(lobby);
         if (bottomBar != null) bottomBar.gameObject.SetActive(lobby);
-        if (seasonText != null) seasonText.gameObject.SetActive(lobby);
+        if (seasonText != null) seasonText.gameObject.SetActive(lobby && Application.isMobilePlatform); // 337: texto unico
         if (!lobby && lowHealthFrame != null)
             lowHealthFrame.gameObject.SetActive(false);
         bool match = state == NexusScreenState.Match;

@@ -28,6 +28,10 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public sealed class NexusRound284 : MonoBehaviour
 {
+    // CONGELADA 337 (base jogavel): nao e mais instanciada; essencial
+    // absorvido nos donos (Visuals/AssetDressing/Competitive/BotSpawner/
+    // LobbyCharacter/WeaponSystem). Nada deletado.
+    public const bool Frozen337 = true;
     private const int LobbyLayer = 5;
     private float nextScanAt;
     private Material glassMat;
@@ -36,6 +40,7 @@ public sealed class NexusRound284 : MonoBehaviour
 
     private void Start()
     {
+        if (Frozen337) { enabled = false; return; } // 337
         Application.targetFrameRate = 60;
         QualitySettings.shadowDistance = Mathf.Min(QualitySettings.shadowDistance, 32f);
         glassMat = MakeMat(new Color(0.32f, 0.52f, 0.72f));
@@ -46,6 +51,7 @@ public sealed class NexusRound284 : MonoBehaviour
 
     private void Update()
     {
+        if (Frozen337) return; // 337
         if (Time.unscaledTime < nextScanAt)
             return;
         nextScanAt = Time.unscaledTime + 0.5f;

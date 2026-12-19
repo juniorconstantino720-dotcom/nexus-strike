@@ -190,17 +190,29 @@ public sealed class NexusRound7Overlay : MonoBehaviour
         };
     }
 
+    private bool trainingPanelOpen; // 337: oculto por padrao
+
     private void OnGUI()
     {
+        // 337: feedback de partida so em Partida (estado unico) - nada de
+        // dica/painel vazando no login/lobby.
+        if (NexusBootstrap.Current != NexusScreenState.Match)
+            return;
         EnsureStyles();
-        NexusLobbyUI lobby = NexusLobbyUI.Instance;
-        if (lobby != null && lobby.IsVisible) return;
 
         DrawDamagePopups();
         DrawFlash();
         DrawFinisher();
         if (NexusRound7.IsTraining)
-            DrawTrainingPanel();
+        {
+            Rect safe = Screen.safeArea;
+            float safeTop = Screen.height - safe.yMax;
+            if (GUI.Button(new Rect(safe.x + 10f, safeTop + 56f, 92f, 36f),
+                    trainingPanelOpen ? "FECHAR" : "TREINO", buttonStyle))
+                trainingPanelOpen = !trainingPanelOpen;
+            if (trainingPanelOpen)
+                DrawTrainingPanel();
+        }
         DrawQuickSwitchButton();
     }
 

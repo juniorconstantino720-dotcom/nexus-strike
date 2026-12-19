@@ -80,6 +80,14 @@ public sealed class NexusCompetitive : MonoBehaviour
         Cover(b.position + new Vector3(2.5f, 0f, -1.5f), "RotaB_Caixa");
         Cover(mid + new Vector3(0f, 0f, 3f), "Meio_Cobertura");
         Cover(mid + new Vector3(0f, 0f, -3f), "Meio_Caixa");
+        // 337 (absorvido de 295/322/329): cobertura legivel nas tres
+        // rotas, com colisao e chao por raycast (Cover ja faz isso).
+        Vector3 toA = a.position - mid; toA.y = 0f;
+        Vector3 toB = b.position - mid; toB.y = 0f;
+        Cover(mid + toA * 0.45f + new Vector3(1.6f, 0f, 0f), "RotaA_Meio");
+        Cover(mid + toA * 0.45f + new Vector3(-1.6f, 0f, 0f), "RotaA_Meio2");
+        Cover(mid + toB * 0.45f + new Vector3(1.6f, 0f, 0f), "RotaB_Meio");
+        Cover(mid + toB * 0.45f + new Vector3(-1.6f, 0f, 0f), "RotaB_Meio2");
         // Level design (336): leitura de mapa de FPS tatico profissional.
         // Marcador A/B sobre cada site + faixa de rota no chao ligando o
         // meio aos sites. O jogador novo entende para onde ir sem tutorial;

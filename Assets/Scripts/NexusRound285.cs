@@ -25,6 +25,10 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public sealed class NexusRound285 : MonoBehaviour
 {
+    // CONGELADA 337 (base jogavel): nao e mais instanciada; essencial
+    // absorvido nos donos (Visuals/AssetDressing/Competitive/BotSpawner/
+    // LobbyCharacter/WeaponSystem). Nada deletado.
+    public const bool Frozen337 = true;
     private const int LobbyLayer = 5;
     private float nextScanAt;
     private Material steelMat;
@@ -39,6 +43,7 @@ public sealed class NexusRound285 : MonoBehaviour
 
     private void Start()
     {
+        if (Frozen337) { enabled = false; return; } // 337
         if (Application.targetFrameRate < 60)
             Application.targetFrameRate = 60;
         QualitySettings.shadowDistance =

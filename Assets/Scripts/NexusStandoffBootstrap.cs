@@ -52,48 +52,16 @@ public static class NexusStandoffBootstrap
         if (weapon != null && weapon.GetComponent<NexusWeaponSystem>() == null)
             weapon.gameObject.AddComponent<NexusWeaponSystem>();
 
-        if (Object.FindObjectOfType<NexusRound8>() == null)
-        {
-            GameObject round8Object = new GameObject("NexusRound8");
-            round8Object.AddComponent<NexusRound8>();
-        }
-
-        if (Object.FindObjectOfType<NexusRound10>() == null)
-        {
-            GameObject round10Object = new GameObject("NexusRound10");
-            round10Object.AddComponent<NexusRound10>();
-        }
-
-        if (Object.FindObjectOfType<NexusRound12>() == null)
-        {
-            GameObject round12Object = new GameObject("NexusRound12");
-            round12Object.AddComponent<NexusRound12>();
-        }
-
-        if (Object.FindAnyObjectByType<NexusRound284>() == null)
-        {
-            GameObject round284Object = new GameObject("NexusRound284");
-            round284Object.AddComponent<NexusRound284>();
-        }
-
-        // Round 285: R282/R283 nao sao mais instanciadas (recriavam o
-        // procedural verde sobreposto ao personagem original).
-        if (Object.FindAnyObjectByType<NexusRound285>() == null)
-        {
-            GameObject round285Object = new GameObject("NexusRound285");
-            round285Object.AddComponent<NexusRound285>();
-        }
-
+        // 337 (base jogavel): NexusRound8/10/12/284/285/7Overlay NAO sao
+        // mais instanciadas aqui. Essencial absorvido nos donos:
+        // ambiente/mapa (NexusVisuals+AssetDressing+Competitive), um
+        // personagem (BotSpawner/LobbyCharacter), viewmodel
+        // (WeaponSystem+MeshyAssets+Round304 via NexusBootstrap),
+        // dano/flash/treino (Round7Overlay via NexusBootstrap).
         if (Object.FindAnyObjectByType<NexusUpdater>() == null)
         {
             GameObject updaterObject = new GameObject("NexusUpdater");
             updaterObject.AddComponent<NexusUpdater>();
-        }
-
-        if (Object.FindObjectOfType<NexusRound7Overlay>() == null)
-        {
-            GameObject round7Object = new GameObject("NexusRound7Overlay");
-            round7Object.AddComponent<NexusRound7Overlay>();
         }
 
         if (Object.FindObjectOfType<NexusDefuseObjective>() == null)
@@ -125,11 +93,11 @@ public static class NexusStandoffBootstrap
 
         Application.targetFrameRate = 60;
         QualitySettings.vSyncCount = 0;
-        QualitySettings.antiAliasing = 0;
+        QualitySettings.antiAliasing = 2; // 337: MSAA 2x (dono: Bootstrap)
         QualitySettings.pixelLightCount = 1;
-        QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Medium;
-        QualitySettings.shadowDistance = 35f;
-        QualitySettings.lodBias = 0.85f;
+        QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Low;
+        QualitySettings.shadowDistance = 18f; // 337: sombra curta
+        QualitySettings.lodBias = 0.8f;
         Application.backgroundLoadingPriority = ThreadPriority.Low;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
     }

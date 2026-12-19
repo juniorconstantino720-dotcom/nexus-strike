@@ -23,6 +23,10 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public sealed class NexusRound12 : MonoBehaviour
 {
+    // CONGELADA 337 (base jogavel): nao e mais instanciada; essencial
+    // absorvido nos donos (Visuals/AssetDressing/Competitive/BotSpawner/
+    // LobbyCharacter/WeaponSystem). Nada deletado.
+    public const bool Frozen337 = true;
     private bool mapDone;
     private float nextScan;
     private FPSWeapon weapon;
@@ -78,11 +82,13 @@ public sealed class NexusRound12 : MonoBehaviour
 
     private void Start()
     {
+        if (Frozen337) { enabled = false; return; } // 337
         Invoke(nameof(BuildMap), 1.1f);
     }
 
     private void Update()
     {
+        if (Frozen337) return; // 337
         if (Time.unscaledTime >= nextScan)
         {
             nextScan = Time.unscaledTime + 0.5f;

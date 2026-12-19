@@ -36,6 +36,8 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private static float hitMarkerUntil;
     private static string bannerText = "";
     private static float bannerUntil;
+    private static float bannerStartedAt;
+    private static float bannerDuration = 1f;
     private static int playerKillStreak;
     private static float lastPlayerKillAt;
 
@@ -124,7 +126,9 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     public static void ShowBanner(string text, float duration)
     {
         bannerText = text;
-        bannerUntil = Time.unscaledTime + duration;
+        bannerStartedAt = Time.unscaledTime;
+        bannerDuration = Mathf.Max(0.1f, duration);
+        bannerUntil = bannerStartedAt + bannerDuration;
     }
 
     private void Start()
@@ -177,7 +181,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         if (label != null)
             return;
 
-        themeTitle = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 42, 14, 24),
+        themeTitle = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 34, 18, 30), // 337: vida/municao grandes
             NexusVisualTheme.Yellow, TextAnchor.MiddleCenter);
         themeSmall = NexusVisualTheme.Label(Mathf.Clamp(Screen.height / 68, 10, 14),
             NexusVisualTheme.Text, TextAnchor.MiddleLeft, false);
@@ -304,6 +308,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         DrawCrosshair();
         DrawKillfeed();
         DrawMinimap();
+        DrawCompass();
         DrawBanner();
         DrawDefuseScore();
         NexusMobileControls.DrawControls();
@@ -326,6 +331,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         DrawMinimap();
         DrawKillfeed();
         DrawCrosshair();
+        DrawCompass();
         DrawBanner();
         DrawDefuseScore();
     }
@@ -398,6 +404,9 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private void DrawLowAmmoWarning()
     {
         if (weapon == null || weapon.IsReloading || weaponSystem != null && weaponSystem.IsMelee)
+            return;
+        // 337: reserva infinita (treino) nao gera aviso de municao baixa.
+        if (weapon.reserveAmmo >= 999)
             return;
         if (weapon.ammo > 5)
             return;
@@ -972,10 +981,60 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         }
     }
 
+    // 337: aviso pequeno no topo central, com fade, dentro da safe area -
+    // nunca sobre a mira nem sobre os botoes (antes: banner gigante a 27%).
     private void DrawBanner()
     {
-        if (Time.unscaledTime < bannerUntil)
-            GUI.Label(new Rect(0f, Screen.height * 0.27f, Screen.width, 64f), bannerText, banner);
+        float now = Time.unscaledTime;
+        if (now >= bannerUntil || string.IsNullOrEmpty(bannerText))
+            return;
+        float age = now - bannerStartedAt;
+        float alpha = Mathf.Clamp01(Mathf.Min(age / 0.15f,
+            (bannerUntil - now) / 0.35f));
+        Rect safe = Screen.safeArea;
+        float top = Screen.height - safe.yMax;
+        float width = Mathf.Min(Screen.width * 0.62f, 560f);
+        Rect rect = new Rect((Screen.width - width) * 0.5f,
+            top + Mathf.Clamp(Screen.height * 0.085f, 52f, 84f), width, 30f);
+        Color old = GUI.color;
+        GUI.color = new Color(0.01f, 0.03f, 0.04f, 0.55f * alpha);
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = new Color(1f, 1f, 1f, alpha);
+        GUI.Label(rect, bannerText, bold);
+        GUI.color = old;
+    }
+
+    // 337 (absorvido da 317): bussola discreta no topo central, sem corte
+    // nas bordas (so marcas dentro da faixa) e dentro da safe area.
+    private void DrawCompass()
+    {
+        FPSPlayerController player = FPSPlayerController.Instance;
+        if (player == null)
+            return;
+        Rect safe = Screen.safeArea;
+        float top = Screen.height - safe.yMax + 6f;
+        float width = Mathf.Min(Screen.width * 0.34f, 340f);
+        float x0 = (Screen.width - width) * 0.5f;
+        float heading = player.transform.eulerAngles.y;
+        Color old = GUI.color;
+        GUI.color = new Color(0.01f, 0.03f, 0.04f, 0.45f);
+        GUI.DrawTexture(new Rect(x0, top, width, 24f), Texture2D.whiteTexture);
+        string[] labels = { "N", "NE", "L", "SE", "S", "SO", "O", "NO" };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            float delta = Mathf.DeltaAngle(heading, i * 45f);
+            if (Mathf.Abs(delta) > 55f)
+                continue;
+            float x = x0 + width * 0.5f + delta / 110f * width;
+            GUI.color = i == 0
+                ? new Color(1f, 0.45f, 0.30f, 0.95f)
+                : new Color(0.90f, 0.94f, 0.96f, 0.9f);
+            GUI.Label(new Rect(x - 9f, top, 36f, 24f), labels[i], small);
+        }
+        GUI.color = new Color(1f, 0.85f, 0.25f, 0.95f);
+        GUI.DrawTexture(new Rect(x0 + width * 0.5f - 1f, top + 18f, 2f, 6f),
+            Texture2D.whiteTexture);
+        GUI.color = old;
     }
 
     private void DrawBuyMenu()

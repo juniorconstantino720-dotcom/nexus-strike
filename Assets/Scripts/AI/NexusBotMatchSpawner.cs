@@ -266,12 +266,57 @@ public class NexusBotMatchSpawner : MonoBehaviour
             team = bot.AddComponent<NexusTeamMember>();
         team.SetTeam(teamId);
 
+        NormalizeSingleCharacter(bot);
         if (bot.GetComponent<NexusWorldBoundsGuard>() == null)
             bot.AddComponent<NexusWorldBoundsGuard>();
         if (bot.GetComponent<NexusBotAI>() == null)
             bot.AddComponent<NexusBotAI>();
         if (bot.GetComponent<NexusAnimatorDriver>() == null)
             bot.AddComponent<NexusAnimatorDriver>();
+    }
+
+    // 337 (absorvido de 284/285/291): um personagem so, em escala humana.
+    // As camadas procedurais estao congeladas e nao recriam boneco; aqui so
+    // garantimos que nenhum residuo procedural do prefab apareca junto do
+    // modelo original e que o modelo original esteja visivel. Nunca
+    // desativa a raiz do bot.
+    private static void NormalizeSingleCharacter(GameObject bot)
+    {
+        Transform[] all = bot.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            string n = all[i].name;
+            if (n.StartsWith("NEXUS_R8_") || n.StartsWith("NEXUS_R282_") ||
+                n.StartsWith("NEXUS_R283_") || n == "NEXUS_R12_Detail" ||
+                n.StartsWith("NEXUS_R12_Part") || n.StartsWith("NEXUS_R12_Plate"))
+                all[i].gameObject.SetActive(false);
+        }
+        Renderer[] renderers = bot.GetComponentsInChildren<Renderer>(true);
+        Bounds bounds = new Bounds(bot.transform.position, Vector3.zero);
+        bool hasBounds = false;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null || !r.gameObject.activeInHierarchy)
+                continue;
+            r.enabled = true;
+            // Sombra so do corpo principal: custo curto no celular.
+            r.shadowCastingMode = r is SkinnedMeshRenderer
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (r is SkinnedMeshRenderer)
+            {
+                if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
+                else bounds.Encapsulate(r.bounds);
+            }
+        }
+        // Escala humana: corrige so fora da faixa, sem encolher quem ja esta certo.
+        if (hasBounds && bounds.size.y > 0.1f &&
+            (bounds.size.y > 2.15f || bounds.size.y < 1.35f))
+        {
+            float factor = Mathf.Clamp(1.80f / bounds.size.y, 0.5f, 2f);
+            bot.transform.localScale = bot.transform.localScale * factor;
+        }
     }
 
     private void ResolveSpawnPoints()

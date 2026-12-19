@@ -27,16 +27,22 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public sealed class NexusRound10 : MonoBehaviour
 {
+    // CONGELADA 337 (base jogavel): nao e mais instanciada; essencial
+    // absorvido nos donos (Visuals/AssetDressing/Competitive/BotSpawner/
+    // LobbyCharacter/WeaponSystem). Nada deletado.
+    public const bool Frozen337 = true;
     private float nextScan;
 
     private void Start()
     {
+        if (Frozen337) { enabled = false; return; } // 337
         Invoke(nameof(CleanScene), 0.8f);
         Invoke(nameof(CleanScene), 2.5f);
     }
 
     private void Update()
     {
+        if (Frozen337) return; // 337
         if (Time.unscaledTime < nextScan) return;
         nextScan = Time.unscaledTime + 1f;
         EnsurePlayerAndCameraActive();

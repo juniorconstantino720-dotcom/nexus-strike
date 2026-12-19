@@ -54,8 +54,9 @@ public sealed class NexusRound304 : MonoBehaviour
     private float lobbyNextScanAt;
     private bool lobbyDressed;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void Boot()
+    // 337: sem RuntimeInitialize proprio. Dono unico da animacao do
+    // viewmodel, instanciado em ordem deterministica pelo NexusBootstrap.
+    internal static void Boot()
     {
         if (FindAnyObjectByType<NexusRound304>() == null)
         {

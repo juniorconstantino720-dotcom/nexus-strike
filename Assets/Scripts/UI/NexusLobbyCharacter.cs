@@ -100,6 +100,23 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
             model.transform.localPosition = Vector3.zero;
             // The pivot already faces the camera; applying another 180 degrees made the operator turn away.
             model.transform.localRotation = Quaternion.identity;
+            // 337 (absorvido de 284/285): um operador so - residuo
+            // procedural do prefab fora, modelo original visivel.
+            Transform[] parts = model.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string n = parts[i].name;
+                if (n.StartsWith("NEXUS_R8_") || n.StartsWith("NEXUS_R282_") ||
+                    n.StartsWith("NEXUS_R283_") || n == "NEXUS_R12_Detail" ||
+                    n.StartsWith("NEXUS_R12_Part") ||
+                    n.StartsWith("NEXUS_R12_Plate"))
+                    parts[i].gameObject.SetActive(false);
+            }
+            Renderer[] modelRenderers =
+                model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < modelRenderers.Length; i++)
+                if (modelRenderers[i].gameObject.activeInHierarchy)
+                    modelRenderers[i].enabled = true;
             SetLayerRecursively(model, LobbyLayer);
 
             // One shadowless cyan directional rim light keeps the operator readable

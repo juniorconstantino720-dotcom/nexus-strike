@@ -53,10 +53,18 @@ public sealed class NexusBootstrap : MonoBehaviour
         GameObject go = new GameObject("NexusBootstrap");
         instance = go.AddComponent<NexusBootstrap>();
         go.AddComponent<NexusCompetitive>();
+        // 337: donos nomeados, ordem deterministica (sem RuntimeInitialize
+        // proprio): animacao do viewmodel + dano/flash/treino.
+        NexusRound304.Boot();
+        if (FindAnyObjectByType<NexusRound7Overlay>() == null)
+        {
+            GameObject feel = new GameObject("NexusGameFeel");
+            feel.AddComponent<NexusRound7Overlay>();
+        }
         NexusSave.Initialize();
         ApplyOwners(Current);
         RefreshRegistry();
-        Debug.Log("NEXUS STRIKE: bootstrap unico ativo (consolidacao 332).");
+        Debug.Log("NEXUS STRIKE: base jogavel 337 (rounds congeladas, donos unicos).");
     }
 
     private void Start()

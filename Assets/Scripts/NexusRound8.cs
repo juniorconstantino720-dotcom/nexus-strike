@@ -16,6 +16,10 @@ using UnityEngine.Rendering;
 /// </summary>
 public sealed class NexusRound8 : MonoBehaviour
 {
+    // CONGELADA 337 (base jogavel): nao e mais instanciada; essencial
+    // absorvido nos donos (Visuals/AssetDressing/Competitive/BotSpawner/
+    // LobbyCharacter/WeaponSystem). Nada deletado.
+    public const bool Frozen337 = true;
     private bool mapDone;
     private float nextBotScan;
     private readonly List<Transform> swingArms = new List<Transform>();
@@ -41,11 +45,13 @@ public sealed class NexusRound8 : MonoBehaviour
 
     private void Start()
     {
+        if (Frozen337) { enabled = false; return; } // 337
         Invoke(nameof(DressMap), 0.6f);
     }
 
     private void Update()
     {
+        if (Frozen337) return; // 337
         if (Time.unscaledTime >= nextBotScan)
         {
             nextBotScan = Time.unscaledTime + 1f;

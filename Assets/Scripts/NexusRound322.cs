@@ -13,6 +13,9 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public sealed class NexusRound322 : MonoBehaviour
 {
+    // CONGELADA 337 (base jogavel): nao sobe sozinha; essencial absorvido
+    // nos donos (Bootstrap/Visuals/Competitive/HUD/Canvas). Nada deletado.
+    public const bool Frozen337 = true;
     private bool optimized;
     private bool dressed;
     private float nextCheckAt;
@@ -21,6 +24,7 @@ public sealed class NexusRound322 : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
+        if (Frozen337) return; // 337
         if (FindAnyObjectByType<NexusRound322>() == null)
         {
             GameObject go = new GameObject("NexusRound322");

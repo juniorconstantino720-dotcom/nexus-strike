@@ -26,26 +26,28 @@ public static class NexusVisuals
                 skybox = new Material(shader) { name = "NEXUS_Procedural_Sky" };
                 skybox.SetFloat("_SunSize", 0.045f);
                 skybox.SetFloat("_SunSizeConvergence", 6f);
-                skybox.SetFloat("_AtmosphereThickness", 0.85f);
-                skybox.SetFloat("_Exposure", 1.5f);
-                skybox.SetColor("_SkyTint", new Color(0.55f, 0.70f, 0.92f));
-                skybox.SetColor("_GroundColor", new Color(0.42f, 0.36f, 0.28f));
+                skybox.SetFloat("_AtmosphereThickness", 0.75f);
+                skybox.SetFloat("_Exposure", 1.05f);
+                skybox.SetColor("_SkyTint", new Color(0.45f, 0.55f, 0.68f));
+                skybox.SetColor("_GroundColor", new Color(0.35f, 0.34f, 0.32f));
             }
             RenderSettings.skybox = skybox;
         }
 
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.78f, 0.85f, 0.95f);
-        RenderSettings.ambientEquatorColor = new Color(0.66f, 0.66f, 0.64f);
-        RenderSettings.ambientGroundColor = new Color(0.48f, 0.45f, 0.40f);
-        RenderSettings.ambientIntensity = 1.45f;
+        RenderSettings.ambientSkyColor = new Color(0.68f, 0.78f, 0.90f);
+        RenderSettings.ambientEquatorColor = new Color(0.66f, 0.62f, 0.55f);
+        RenderSettings.ambientGroundColor = new Color(0.42f, 0.40f, 0.36f);
+        RenderSettings.ambientIntensity = 1.12f;
         RenderSettings.reflectionIntensity = 1f;
 
         RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = new Color(0.72f, 0.80f, 0.88f);
-        RenderSettings.fogDensity = 0.0016f;
-        QualitySettings.shadowDistance = Mathf.Max(QualitySettings.shadowDistance, 45f);
+        // 337: mesmos valores do NexusBootstrap (dono do ambiente);
+        // nenhuma camada regrada por cima. Sombra curta e do Bootstrap.
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogColor = new Color(0.72f, 0.80f, 0.86f);
+        RenderSettings.fogStartDistance = 60f;
+        RenderSettings.fogEndDistance = 180f;
         DynamicGI.UpdateEnvironment();
     }
 
@@ -58,12 +60,25 @@ public static class NexusVisuals
             if (light.type == LightType.Directional)
             {
                 light.color = new Color(1f, 0.93f, 0.82f);
-                light.intensity = 2.3f;
+                light.intensity = 2.0f;
                 light.shadows = LightShadows.Soft;
                 light.shadowStrength = 0.55f;
                 if (light.transform.eulerAngles.y < 1f)
                     light.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
             }
+        }
+        // 337 (absorvido da 300): fill direcional fraco, sem sombra, fora
+        // da layer do lobby (5) - arma/bots legiveis contra o sol.
+        if (GameObject.Find("NEXUS_FillLight") == null)
+        {
+            GameObject fillObject = new GameObject("NEXUS_FillLight");
+            Light fill = fillObject.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = new Color(0.85f, 0.90f, 0.98f);
+            fill.intensity = 0.35f;
+            fill.shadows = LightShadows.None;
+            fill.cullingMask = ~(1 << 5);
+            fillObject.transform.rotation = Quaternion.Euler(35f, 140f, 0f);
         }
     }
 
@@ -73,7 +88,7 @@ public static class NexusVisuals
         foreach (Camera camera in cameras)
         {
             if (camera == null) continue;
-            camera.allowHDR = true;
+            camera.allowHDR = !Application.isMobilePlatform; // 337: sem HDR no celular
             camera.allowMSAA = true;
             // Rodada 11 (anti-tela-preta): camera em SolidColor quase
             // preto fora do lobby apaga o mundo. O lobby usa teal escuro
