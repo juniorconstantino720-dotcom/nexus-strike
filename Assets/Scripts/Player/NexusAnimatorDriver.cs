@@ -9,9 +9,19 @@ public class NexusAnimatorDriver : MonoBehaviour
     [SerializeField] private float smoothing = 10f;
     private float smoothedSpeed;
 
+    public void SetTarget(Animator animator)
+    {
+        if (animator != null) targetAnimator = animator;
+    }
+
     private void Awake()
     {
-        if (targetAnimator == null) targetAnimator = GetComponentInChildren<Animator>();
+        // 338: corpo principal e o Animator da raiz (camo), nao o primeiro
+        // filho (LowPoly verde duplicado).
+        Animator rootAnimator = GetComponent<Animator>();
+        if (rootAnimator != null && rootAnimator.runtimeAnimatorController != null)
+            targetAnimator = rootAnimator;
+        else if (targetAnimator == null) targetAnimator = GetComponentInChildren<Animator>();
         if (characterController == null) characterController = GetComponent<CharacterController>();
     }
 

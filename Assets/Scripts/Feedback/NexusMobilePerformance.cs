@@ -147,6 +147,8 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
     private int goodEvaluations;
     private int badEvaluations;
     private GUIStyle style;
+    private NexusLobbyCharacter cachedLobby;
+    private float nextLobbyCheckAt;
 
     private void Update()
     {
@@ -168,9 +170,13 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 
         // 305: no lobby a escala fica congelada; mudar renderScale
         // no menu le como piscada da tela inteira.
-        NexusLobbyCharacter lobby =
-            FindAnyObjectByType<NexusLobbyCharacter>();
-        if (lobby != null && lobby.IsShown)
+        // 338: sem FindAnyObjectByType a cada avaliacao (travadas).
+        if (cachedLobby == null && Time.unscaledTime >= nextLobbyCheckAt)
+        {
+            nextLobbyCheckAt = Time.unscaledTime + 5f;
+            cachedLobby = FindAnyObjectByType<NexusLobbyCharacter>();
+        }
+        if (cachedLobby != null && cachedLobby.IsShown)
         {
             goodEvaluations = 0;
             return;

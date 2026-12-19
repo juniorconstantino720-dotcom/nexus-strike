@@ -266,6 +266,8 @@ public class NexusBotMatchSpawner : MonoBehaviour
             team = bot.AddComponent<NexusTeamMember>();
         team.SetTeam(teamId);
 
+        if (bot.GetComponent<NexusAnimatorDriver>() == null)
+            bot.AddComponent<NexusAnimatorDriver>();
         NormalizeSingleCharacter(bot);
         if (bot.GetComponent<NexusWorldBoundsGuard>() == null)
             bot.AddComponent<NexusWorldBoundsGuard>();
@@ -280,7 +282,7 @@ public class NexusBotMatchSpawner : MonoBehaviour
     // garantimos que nenhum residuo procedural do prefab apareca junto do
     // modelo original e que o modelo original esteja visivel. Nunca
     // desativa a raiz do bot.
-    private static void NormalizeSingleCharacter(GameObject bot)
+    public static void NormalizeSingleCharacter(GameObject bot)
     {
         Transform[] all = bot.GetComponentsInChildren<Transform>(true);
         for (int i = 0; i < all.Length; i++)
@@ -291,6 +293,13 @@ public class NexusBotMatchSpawner : MonoBehaviour
                 n.StartsWith("NEXUS_R12_Part") || n.StartsWith("NEXUS_R12_Plate"))
                 all[i].gameObject.SetActive(false);
         }
+        // 338: prefab tem DOIS corpos (camo detalhado + LowPoly verde em
+        // T-pose). Reativar todos os renderers ressuscitava o verde sobre o
+        // camo (prints 337). Um corpo so: camo visivel, verde desligado
+        // (so renderers; raiz/bones/animator continuam vivos).
+        Transform lowPoly = null;
+        for (int i = 0; i < all.Length; i++)
+            if (all[i].name == "LowPolySoldier_Visual") lowPoly = all[i];
         Renderer[] renderers = bot.GetComponentsInChildren<Renderer>(true);
         Bounds bounds = new Bounds(bot.transform.position, Vector3.zero);
         bool hasBounds = false;
@@ -299,7 +308,11 @@ public class NexusBotMatchSpawner : MonoBehaviour
             Renderer r = renderers[i];
             if (r == null || !r.gameObject.activeInHierarchy)
                 continue;
-            r.enabled = true;
+            bool duplicate = lowPoly != null &&
+                (r.transform == lowPoly || r.transform.IsChildOf(lowPoly));
+            r.enabled = !duplicate;
+            if (duplicate)
+                continue;
             // Sombra so do corpo principal: custo curto no celular.
             r.shadowCastingMode = r is SkinnedMeshRenderer
                 ? UnityEngine.Rendering.ShadowCastingMode.On
@@ -310,6 +323,13 @@ public class NexusBotMatchSpawner : MonoBehaviour
                 else bounds.Encapsulate(r.bounds);
             }
         }
+        // Animator do corpo camo (raiz) ligado e dirigido; o do verde nao.
+        Animator rootAnimator = bot.GetComponent<Animator>();
+        if (rootAnimator != null && rootAnimator.runtimeAnimatorController != null)
+            rootAnimator.enabled = true;
+        NexusAnimatorDriver driver = bot.GetComponent<NexusAnimatorDriver>();
+        if (driver != null && rootAnimator != null)
+            driver.SetTarget(rootAnimator);
         // Escala humana: corrige so fora da faixa, sem encolher quem ja esta certo.
         if (hasBounds && bounds.size.y > 0.1f &&
             (bounds.size.y > 2.15f || bounds.size.y < 1.35f))

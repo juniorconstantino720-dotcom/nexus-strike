@@ -96,6 +96,7 @@ public sealed class NexusCompetitive : MonoBehaviour
         SiteMarker(b.position, "B", new Color(0.45f, 0.26f, 0.14f));
         RouteLane(mid, a.position, new Color(0.30f, 0.42f, 0.52f), "Rota_Meio_A");
         RouteLane(mid, b.position, new Color(0.55f, 0.38f, 0.24f), "Rota_Meio_B");
+        BuildOwnAssets(mid, a.position, b.position);
     }
 
     private void LateUpdate()
@@ -111,6 +112,137 @@ public sealed class NexusCompetitive : MonoBehaviour
             Vector3 away = marker.position - cam.transform.position;
             if (away.sqrMagnitude > 0.01f)
                 marker.rotation = Quaternion.LookRotation(away);
+        }
+    }
+
+
+    // 338 assets proprios (procedural, sem custo/licenca) + props free ja
+    // integrados via NexusAssetDressing (Resources). Arvore de verdade:
+    // floreira com colisao, tronco e copa em 3 esferas achatadas escuras -
+    // fim da arvore-cone verde neon dos prints. Estatico, material
+    // compartilhado, sem luz nova: custo de draw call minimo.
+    private void BuildOwnAssets(Vector3 mid, Vector3 siteA, Vector3 siteB)
+    {
+        FixConeFoliage();
+        GameObject root = new GameObject("NEXUS_OwnAssets338");
+        Vector3[] trees =
+        {
+            mid + new Vector3(-9f, 0f, 9f), mid + new Vector3(9f, 0f, -9f),
+            mid + new Vector3(-9f, 0f, -9f), mid + new Vector3(9f, 0f, 9f),
+            siteA + new Vector3(6f, 0f, 6f), siteB + new Vector3(-6f, 0f, -6f),
+            siteA + new Vector3(-6f, 0f, -6f), siteB + new Vector3(6f, 0f, 6f)
+        };
+        for (int i = 0; i < trees.Length; i++)
+            OwnTree(root.transform, trees[i], i);
+        Sandbags(root.transform, mid + new Vector3(0f, 0f, 6f), 0f);
+        Sandbags(root.transform, mid + new Vector3(0f, 0f, -6f), 90f);
+        StaticBatchingUtility.Combine(root);
+    }
+
+    private static Vector3 Ground(Vector3 pos)
+    {
+        if (Physics.Raycast(pos + Vector3.up * 4f, Vector3.down,
+                out RaycastHit hit, 10f, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore))
+            pos.y = hit.point.y;
+        return pos;
+    }
+
+    private static GameObject Part(Transform parent, string name,
+        PrimitiveType type, Vector3 pos, Vector3 scale, Color color,
+        bool collider)
+    {
+        GameObject go = GameObject.CreatePrimitive(type);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.position = pos;
+        go.transform.localScale = scale;
+        go.isStatic = true;
+        Renderer r = go.GetComponent<Renderer>();
+        Material m = NexusBootstrap.GetLitMaterial(color);
+        if (r != null && m != null)
+        {
+            r.sharedMaterial = m;
+            r.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        if (!collider)
+        {
+            Collider c = go.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+        }
+        return go;
+    }
+
+    private static void OwnTree(Transform parent, Vector3 pos, int seed)
+    {
+        pos = Ground(pos);
+        Color planter = new Color(0.36f, 0.34f, 0.30f);
+        Color trunk = new Color(0.30f, 0.22f, 0.15f);
+        Color leaf = new Color(0.16f, 0.30f, 0.14f);
+        Color leaf2 = new Color(0.20f, 0.36f, 0.17f);
+        Part(parent, "Arvore338_Floreira", PrimitiveType.Cube,
+            pos + Vector3.up * 0.35f, new Vector3(1.7f, 0.7f, 1.7f),
+            planter, true);
+        Part(parent, "Arvore338_Tronco", PrimitiveType.Cylinder,
+            pos + Vector3.up * 1.55f, new Vector3(0.26f, 1.7f, 0.26f),
+            trunk, false);
+        float sway = (seed % 3 - 1) * 0.35f;
+        Part(parent, "Arvore338_Copa", PrimitiveType.Sphere,
+            pos + new Vector3(sway, 3.35f, 0f),
+            new Vector3(2.5f, 1.9f, 2.5f), leaf, false);
+        Part(parent, "Arvore338_Copa", PrimitiveType.Sphere,
+            pos + new Vector3(0.85f + sway, 2.8f, 0.45f),
+            new Vector3(1.7f, 1.35f, 1.7f), leaf2, false);
+        Part(parent, "Arvore338_Copa", PrimitiveType.Sphere,
+            pos + new Vector3(-0.8f + sway, 2.9f, -0.4f),
+            new Vector3(1.55f, 1.25f, 1.55f), leaf, false);
+    }
+
+    private static void Sandbags(Transform parent, Vector3 pos, float yaw)
+    {
+        pos = Ground(pos);
+        Color bag = new Color(0.45f, 0.42f, 0.32f);
+        Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+        for (int row = 0; row < 3; row++)
+        for (int i = 0; i < 5; i++)
+        {
+            Vector3 local = new Vector3((i - 2) * 0.62f,
+                0.22f + row * 0.34f, (row % 2) * 0.08f);
+            GameObject go = Part(parent, "Sacos338", PrimitiveType.Capsule,
+                pos + rot * local, new Vector3(0.58f, 0.34f, 0.42f),
+                bag, row == 0 && i == 2);
+            go.transform.rotation = rot * Quaternion.Euler(0f, 0f, 90f);
+        }
+    }
+
+    // Cone verde neon da cena: escurece e achata uma vez (scan unico na
+    // entrada da partida, nunca por frame). Nao mexe em bot/viewmodel.
+    private static void FixConeFoliage()
+    {
+        Renderer[] renderers =
+            FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        Material darkLeaf =
+            NexusBootstrap.GetLitMaterial(new Color(0.16f, 0.30f, 0.14f));
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null || r is SkinnedMeshRenderer) continue;
+            if (r.GetComponentInParent<NexusBotAI>() != null) continue;
+            if (r.GetComponentInParent<Camera>() != null) continue;
+            Material mat = r.sharedMaterial;
+            if (mat == null || !mat.HasProperty("_BaseColor")) continue;
+            Color c = mat.GetColor("_BaseColor");
+            bool neonGreen = c.g > 0.55f && c.g > c.r * 1.8f &&
+                             c.g > c.b * 1.8f;
+            Bounds b = r.bounds;
+            bool coneLike = b.size.y > 1.6f &&
+                            b.size.y > Mathf.Max(b.size.x, b.size.z) * 1.7f;
+            if (!neonGreen || !coneLike) continue;
+            if (darkLeaf != null) r.sharedMaterial = darkLeaf;
+            Vector3 scale = r.transform.localScale;
+            r.transform.localScale = new Vector3(scale.x * 1.7f,
+                scale.y * 0.72f, scale.z * 1.7f);
         }
     }
 

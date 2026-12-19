@@ -112,11 +112,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
                     n.StartsWith("NEXUS_R12_Plate"))
                     parts[i].gameObject.SetActive(false);
             }
-            Renderer[] modelRenderers =
-                model.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < modelRenderers.Length; i++)
-                if (modelRenderers[i].gameObject.activeInHierarchy)
-                    modelRenderers[i].enabled = true;
+            NexusBotMatchSpawner.NormalizeSingleCharacter(model); // 338: um operador so
             SetLayerRecursively(model, LobbyLayer);
 
             // One shadowless cyan directional rim light keeps the operator readable

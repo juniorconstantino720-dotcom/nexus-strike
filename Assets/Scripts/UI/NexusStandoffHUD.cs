@@ -683,6 +683,18 @@ public sealed class NexusStandoffHUD : MonoBehaviour
                 rect.width - 12f, rect.height * 0.55f), mobileAmmo ? "" : "ATAQUE CORPO A CORPO", label);
             return;
         }
+        if (mobileAmmo)
+        {
+            // 338: placa pequena e limitada atras da municao (nunca o
+            // retangulo preto gigante dos prints).
+            Rect plate = new Rect(rect.x, rect.y,
+                Mathf.Min(rect.width, Screen.width * 0.17f),
+                Mathf.Min(rect.height, Screen.height * 0.09f));
+            Color oldPlate = GUI.color;
+            GUI.color = new Color(0.01f, 0.03f, 0.04f, 0.45f);
+            GUI.DrawTexture(plate, Texture2D.whiteTexture);
+            GUI.color = oldPlate;
+        }
         string name = weaponSystem != null ? weaponSystem.CurrentName : weapon.displayName;
         GUI.Label(new Rect(rect.x + 8f, rect.y + 1f, rect.width - 16f, rect.height * 0.40f),
             name, themeSmall);
@@ -778,7 +790,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
         Vector2 half = new Vector2(rect.width * 0.5f, rect.height * 0.5f);
         DrawMinimapCover(rect, center, half, radius, player);
 
-        if (Time.unscaledTime - botCacheAt > 1f || cachedBots == null)
+        if (Time.unscaledTime - botCacheAt > 4f || cachedBots == null) // 338: scan raro, sem travada
         {
             cachedBots = FindObjectsByType<NexusBotAI>(FindObjectsSortMode.None);
             botCacheAt = Time.unscaledTime;
@@ -872,7 +884,7 @@ public sealed class NexusStandoffHUD : MonoBehaviour
     private void DrawMinimapCover(Rect rect, Vector2 center, Vector2 half,
         float radius, Transform player)
     {
-        if (coverCache == null || Time.unscaledTime - coverCacheAt > 12f) // Round 9: static map, scan rarely (FPS)
+        if (coverCache == null) // 338: mapa estatico, scan uma vez so
         {
             coverCacheAt = Time.unscaledTime;
             Collider[] cols = FindObjectsByType<Collider>(FindObjectsSortMode.None);

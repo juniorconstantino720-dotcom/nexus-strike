@@ -29,7 +29,7 @@ public static class NexusHUDLayout
         public List<Item> items = new List<Item>();
     }
 
-    private const string SaveKey = "NEXUS_STRIKE_HUD_LAYOUT_V3";
+    private const string SaveKey = "NEXUS_STRIKE_HUD_LAYOUT_V4"; // 338: layout salvo gigante (retangulo preto) resetado
     private static LayoutData data;
     private static string selectedId = "";
     private static bool dragging;
@@ -102,8 +102,9 @@ public static class NexusHUDLayout
             }
 
             Rect rect = source != null ? source.rect : Defaults[i].rect;
-            rect.width = Mathf.Clamp(rect.width, 0.045f, 0.55f);
-            rect.height = Mathf.Clamp(rect.height, 0.045f, 0.35f);
+            // 338: nenhum painel pode virar retangulo gigante sobre a arma.
+            rect.width = Mathf.Clamp(rect.width, 0.045f, 0.26f);
+            rect.height = Mathf.Clamp(rect.height, 0.045f, 0.18f);
             rect.x = Mathf.Clamp(rect.x, 0f, 1f - rect.width);
             rect.y = Mathf.Clamp(rect.y, 0f, 1f - rect.height);
             data.items.Add(new Item(Defaults[i].id, Defaults[i].title, rect));

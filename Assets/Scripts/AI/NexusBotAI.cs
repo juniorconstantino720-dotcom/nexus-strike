@@ -108,6 +108,14 @@ private float wanderUntil;
 
     private void Awake()
     {
+        // 338 jogabilidade: prefab serializado antigo deixava bot lento,
+        // parado a 13m e atirando fraco. Valores de FPS tatico mobile.
+        detectionRange = Mathf.Max(detectionRange, 55f);
+        attackRange = Mathf.Max(attackRange, 26f);
+        fireInterval = Mathf.Min(fireInterval, 0.55f);
+        damagePerShot = Mathf.Max(damagePerShot, 7);
+        moveSpeed = Mathf.Max(moveSpeed, 4.3f);
+        stoppingDistance = Mathf.Min(stoppingDistance, 8.5f);
         EnsureComponents();
 
         // Stagger the first perception tick so a large bot wave does not scan
