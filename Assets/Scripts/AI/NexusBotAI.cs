@@ -29,6 +29,16 @@ public class NexusBotAI : MonoBehaviour
     private float nextShot;
     private float flashUntil;
     public bool IsFlashed => Time.time < flashUntil;
+    // 344: estado publico p/ animacao do corpo (NexusMeshyAssets le):
+    // combate, tiro recente (recoil), dano recente (flinch), vida.
+    public bool IsInCombat => target != null;
+    public float LastShotAt { get; private set; } = -10f;
+    public float LastDamagedAt { get; private set; } = -10f;
+    public float HealthFraction => selfDamageable != null
+        ? Mathf.Clamp01(selfDamageable.health / 100f) : 1f;
+    // 344: agressividade por modo (lobby define): Defuse tatico,
+    // DM/Squad normal, Treino zero (HoldFire ja cobre o tiro).
+    public static float ModeAggression = 1f;
     // Round 7 training range toggles (set by NexusRound7Overlay).
     public static bool HoldFire;
     public static bool FreezeMovement;
@@ -60,6 +70,13 @@ private float wanderUntil;
     private bool hasObjectiveDestination;
     private float nextGrenadeAt;
     private Vector3 cachedSteering;
+    // 344: rajada, flanco, LOS em cache e callout de equipe.
+    private int burstLeft;
+    private float burstPauseUntil;
+    private float flankSide = 1f;
+    private bool losCached;
+    private float nextLosAt;
+    private bool componentsReady;
 
     public int TeamId
     {
@@ -116,6 +133,7 @@ private float wanderUntil;
         damagePerShot = Mathf.Max(damagePerShot, 7);
         moveSpeed = Mathf.Max(moveSpeed, 4.3f);
         stoppingDistance = Mathf.Min(stoppingDistance, 8.5f);
+        flankSide = Random.value < 0.5f ? -1f : 1f;
         EnsureComponents();
 
         // Stagger the first perception tick so a large bot wave does not scan
@@ -126,6 +144,8 @@ private float wanderUntil;
 
     private void EnsureComponents()
     {
+        if (componentsReady)
+            return;
         if (controller == null)
         {
             controller = GetComponent<CharacterController>();
@@ -137,6 +157,7 @@ private float wanderUntil;
             selfDamageable = GetComponent<FPSDamageable>();
             if (selfDamageable != null) selfDamageable.Damaged += OnDamaged;
         }
+        componentsReady = controller != null;
     }
 
     private void OnDestroy()
@@ -148,6 +169,11 @@ private float wanderUntil;
     {
         // Round 7: hit reaction - bot slows briefly when tagged.
         slowUntil = Time.time + 0.6f;
+        LastDamagedAt = Time.time;
+        // 344: levou tiro sem ver o atirador: vira pra direcao do
+        // ultimo conhecido/ruido em vez de seguir andando reto.
+        if (target == null && hasLastKnownTarget)
+            retargetAt = Mathf.Min(retargetAt, Time.time + 0.15f);
         if (target == null) return;
         // Return fire faster when hit.
         nextShot = Mathf.Min(nextShot, Time.time + ReactionDelay() * 0.5f);
@@ -243,7 +269,20 @@ private void Update()
                 Vector3 direction = toTarget.normalized;
                 if (distance > stoppingDistance)
                 {
-                    desired = AvoidObstacles(direction);
+                    // 344 flanco: aproxima em diagonal pelo lado do
+                    // bot (cada um tem o seu), nao em fila reta pro
+                    // jogador. Perto do alcance, fecha pro centro.
+                    Vector3 flank = Vector3.Cross(Vector3.up, direction) *
+                        flankSide * Mathf.Clamp01((distance - stoppingDistance) / 14f) * 0.55f;
+                    desired = AvoidObstacles(direction + flank);
+                }
+                else if (HealthFraction < 0.35f && distance < 7f)
+                {
+                    // 344: vida baixa recua de lado procurando respiro
+                    // (cover), em vez de trocar tiro ate morrer parado.
+                    Vector3 retreat = -direction * 0.7f +
+                        Vector3.Cross(Vector3.up, direction) * flankSide * 0.7f;
+                    desired = AvoidObstacles(retreat) * 0.85f;
                 }
                 else if (distance <= attackRange)
                 {
@@ -366,7 +405,7 @@ private void AcquireTarget()
         int ownTeamId = cachedOwnTeamId;
         float best = detectionRange;
         FPSDamageable chosen = null;
-        Vector3 eye = transform.position + Vector3.up * 2.0f;
+        Vector3 eye = transform.position + Vector3.up * 1.62f; // 344: olho na cabeca, nao acima dela
 
         // Iterate the active-damageable registry instead of allocating a new
         // scene-wide array for every bot's periodic target scan.
@@ -391,12 +430,13 @@ private void AcquireTarget()
             float distance = delta.magnitude;
             if (distance >= best || distance < 0.01f) continue;
             float angle = Vector3.Angle(transform.forward, delta.normalized);
-            if (angle > 65f) continue;
+            if (angle > 58f) continue; // 344: FOV tatico
             if (!HasSightTo(candidate)) continue;
             best = distance;
             chosen = candidate;
         }
 
+        bool freshContact = target == null && chosen != null;
         if (target != chosen)
             targetAcquiredAt = Time.time;
         target = chosen;
@@ -406,6 +446,10 @@ private void AcquireTarget()
             lastKnownTargetAt = Time.time;
             hasLastKnownTarget = true;
             hasHeardNoise = false;
+            // 344 callout: contato novo avisa aliados proximos, que
+            // investigam o ponto (equipe, nao bots isolados).
+            if (freshContact)
+                ShareCallout(chosen.transform.position);
         }
     }
 
@@ -445,7 +489,7 @@ private Vector3 AvoidObstacles(Vector3 direction)
 
 private bool HasSightTo(FPSDamageable candidate)
     {
-        Vector3 origin = transform.position + Vector3.up * 2.0f;
+        Vector3 origin = transform.position + Vector3.up * 1.62f;
         Vector3 point = candidate.transform.position + Vector3.up * 1.0f;
         Vector3 delta = point - origin;
         if (delta.sqrMagnitude < 0.01f) return true;
@@ -456,7 +500,17 @@ private bool HasSightTo(FPSDamageable candidate)
 
     private bool HasLineOfSight()
     {
-        return target != null && HasSightTo(target);
+        if (target == null)
+            return false;
+        // 344: LOS a ~12 Hz por bot (antes raycast todo frame +
+        // outro no TryShoot). 80 ms nao muda a leitura do combate
+        // e corta fisica repetida no iPhone.
+        if (Time.time >= nextLosAt)
+        {
+            nextLosAt = Time.time + 0.08f;
+            losCached = HasSightTo(target);
+        }
+        return losCached;
     }
 
     private void TryShoot()
@@ -466,15 +520,38 @@ private bool HasSightTo(FPSDamageable candidate)
             Time.time < targetAcquiredAt + ReactionDelay())
             return;
 
-        // Every new visual acquisition has a readable reaction window. This
-        // prevents bots from firing on the exact frame they first spot a player.
-        nextShot = Time.time + fireInterval + Random.Range(-0.12f, 0.18f);
+        if (Time.time < burstPauseUntil)
+            return;
+        // 344 rajada de FPS tatico: 3-5 tiros, pausa curta
+        // reposicionando. Antes era tiro metronomico sem parar.
+        if (burstLeft <= 0)
+            burstLeft = Random.Range(3, 6);
+        burstLeft--;
+        float interval = fireInterval / Mathf.Max(0.5f, ModeAggression);
+        nextShot = Time.time + interval + Random.Range(-0.05f, 0.08f);
+        if (burstLeft <= 0)
+            burstPauseUntil = Time.time + Random.Range(0.45f, 0.85f) /
+                Mathf.Max(0.5f, ModeAggression);
+        LastShotAt = Time.time;
         NexusGameAudio.PlayBotShot(transform.position);
         // Fair accuracy: bots are dangerous up close, readable at range.
         float shotDistance = Vector3.Distance(transform.position, target.transform.position);
         float fairAccuracy = Accuracy() * Mathf.Clamp(
             1.15f - (shotDistance / Mathf.Max(1f, attackRange)) * 0.5f, 0.45f, 1f);
-        if (HasLineOfSight() && target != null && Random.value <= fairAccuracy)
+        // Alvo correndo de lado e mais dificil de acertar; bot
+        // correndo tambem perde precisao (padrao FPS mobile).
+        CharacterController targetController =
+            target.GetComponent<CharacterController>();
+        if (targetController != null)
+        {
+            Vector3 tv = targetController.velocity;
+            float lateral = Mathf.Abs(Vector3.Dot(
+                new Vector3(tv.x, 0f, tv.z), transform.right));
+            fairAccuracy *= Mathf.Clamp(1f - lateral * 0.045f, 0.55f, 1f);
+        }
+        if (controller != null && controller.velocity.sqrMagnitude > 9f)
+            fairAccuracy *= 0.8f;
+        if (target != null && Random.value <= fairAccuracy)
             target.TakeDamage(damagePerShot);
     }
 
@@ -492,6 +569,35 @@ private void OnEnable()
         NexusNoiseSystem.NoiseEmitted -= HearNoise;
     }
 
+    public void ReceiveCallout(Vector3 position)
+    {
+        if (target != null || Time.time < flashUntil)
+            return;
+        lastKnownTargetPosition = position;
+        lastKnownTargetAt = Time.time;
+        hasLastKnownTarget = true;
+    }
+
+    private void ShareCallout(Vector3 position)
+    {
+        IReadOnlyList<FPSDamageable> all = FPSDamageable.ActiveInstances;
+        for (int i = 0; i < all.Count; i++)
+        {
+            FPSDamageable ally = all[i];
+            if (ally == null || ally == selfDamageable ||
+                !ally.gameObject.activeInHierarchy || ally.health <= 0)
+                continue;
+            if (NexusTeamMember.ResolveTeam(ally.gameObject) != TeamId)
+                continue;
+            if (Vector3.Distance(ally.transform.position,
+                    transform.position) > 28f)
+                continue;
+            NexusBotAI bot = ally.GetComponent<NexusBotAI>();
+            if (bot != null)
+                bot.ReceiveCallout(position);
+        }
+    }
+
 private void HearNoise(NexusNoiseSystem.NoiseEvent noise)
     {
         if (noise.Source == null || noise.Source == transform || noise.Source.GetComponentInParent<NexusBotAI>() != null)
@@ -501,7 +607,7 @@ private void HearNoise(NexusNoiseSystem.NoiseEvent noise)
         delta.y = 0f;
         float distance = delta.magnitude;
         float effectiveRadius = noise.Radius * hearingSensitivity;
-        Vector3 ear = transform.position + Vector3.up * 2.0f;
+        Vector3 ear = transform.position + Vector3.up * 1.62f;
         Vector3 source = noise.Position + Vector3.up * 0.25f;
         if (Physics.Linecast(ear, source, obstacleMask, QueryTriggerInteraction.Ignore))
             effectiveRadius *= 0.55f;

@@ -859,6 +859,22 @@ public sealed class NexusLobbyUI : MonoBehaviour
 
         // 342: Treino = alvos que nao atiram; resto atira.
         NexusBotAI.HoldFire = mode == MatchMode.Training;
+        NexusBotAI.FreezeMovement = false;
+        // 344 cada modo joga diferente de verdade:
+        // DM rapido respawn/30, Defuse tatico sem respawn +
+        // objetivo A/B, Squad aliados+respawn, Treino alvos.
+        NexusBotAI.ModeAggression =
+            mode == MatchMode.Defuse ? 0.85f :
+            mode == MatchMode.Training ? 0.5f : 1.1f;
+        PlayerPrefs.SetString("NEXUS_MODE",
+            mode == MatchMode.Defuse ? "defuse" :
+            mode == MatchMode.Squad ? "squad" :
+            mode == MatchMode.Training ? "training" : "deathmatch");
+        PlayerPrefs.Save();
+        NexusDefuseObjective objective =
+            FindAnyObjectByType<NexusDefuseObjective>();
+        if (objective != null)
+            objective.ActivateIfSelected();
         if (mode == MatchMode.Deathmatch || mode == MatchMode.Training)
         {
             if (squad != null)
@@ -907,9 +923,9 @@ public sealed class NexusLobbyUI : MonoBehaviour
         Cursor.visible = Application.isMobilePlatform;
         NexusStandoffHUD.ShowBanner(
             mode == MatchMode.Training ? "TREINO - ALVOS NAO ATIRAM" :
-            mode == MatchMode.Defuse ? "DEFUSE - PLANTE OU DEFUSE" :
-            mode == MatchMode.Squad ? "COUNTER SQUAD" :
-            "TEAM DM - PRIMEIRO A 30", 2.5f);
+            mode == MatchMode.Defuse ? "DEFUSE - SEM RESPAWN, PLANTE NO A/B" :
+            mode == MatchMode.Squad ? "COUNTER SQUAD - VOCE + 4 ALIADOS" :
+            "TEAM DM - RESPAWN, PRIMEIRO A 30", 2.5f);
     }
 
     public void ReturnToLobby()

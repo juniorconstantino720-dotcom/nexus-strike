@@ -28,8 +28,10 @@ public static class NexusMobilePerformance
     public static int QualityPreset =>
         Mathf.Clamp(NexusSave.GetInt(QualityPresetKey, 1), 0, 2);
 
+    // 344 FPS baixo no print: preset Performance pode descer
+    // mais; Balanced mantem o piso de 85% da especificacao.
     public static float MinRenderScale =>
-        0.85f;
+        QualityPreset == 0 ? 0.70f : QualityPreset == 2 ? 0.90f : 0.85f;
 
     public static void SetQualityPreset(int preset)
     {
@@ -44,10 +46,10 @@ public static class NexusMobilePerformance
             return;
         // Round 10: prints travados em 30 FPS a 80% (Qualidade+alvo 120:
         // MSAA 4x + sombra High + HDR seguravam o piso de render scale).
-        QualitySettings.antiAliasing = 2;
+        QualitySettings.antiAliasing = QualityPreset == 0 ? 0 : 2;
         // Round 8: ~30 FPS in video. Balanced targets a stable 60:
         // shorter shadow range and no HDR unless Quality preset.
-QualitySettings.shadowDistance = QualityPreset == 2 ? 22f : 18f;
+QualitySettings.shadowDistance = QualityPreset == 2 ? 20f : QualityPreset == 0 ? 10f : 14f;
         QualitySettings.shadowResolution =
             UnityEngine.ShadowResolution.Low;
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
@@ -139,7 +141,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 {
     private const float MaxRenderScale = 1f;
     private const float RenderScaleStep = 0.05f; // 322: reage ao FPS 30
-    private const float EvaluationInterval = 0.8f; // 322
+    private const float EvaluationInterval = 0.5f; // 344 reage antes do FPS afundar
     private const float WarmupSeconds = 2f;
 
     private float smoothedDeltaTime;
@@ -154,7 +156,8 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
     {
         float delta = Time.unscaledDeltaTime;
         if (delta > 0f)
-            smoothedDeltaTime = Mathf.Lerp(smoothedDeltaTime, delta, 0.08f);
+            smoothedDeltaTime = smoothedDeltaTime <= 0f ? delta
+                : Mathf.Lerp(smoothedDeltaTime, delta, 0.12f);
 
         if (Application.isMobilePlatform)
             EvaluateRenderScale();
@@ -188,6 +191,22 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
         float fps = 1f / smoothedDeltaTime;
         float target = NexusMobilePerformance.TargetFrameRate;
 
+        // 344 emergencia: FPS muito baixo corta custo real antes
+        // de borrar a imagem (MSAA/sombra), e devolve quando sobe.
+        if (fps < 38f)
+        {
+            if (QualitySettings.antiAliasing != 0)
+                QualitySettings.antiAliasing = 0;
+            if (QualitySettings.shadowDistance > 10f)
+                QualitySettings.shadowDistance = 10f;
+        }
+        else if (fps > 55f && NexusMobilePerformance.QualityPreset > 0)
+        {
+            if (QualitySettings.antiAliasing != 2)
+                QualitySettings.antiAliasing = 2;
+            if (QualitySettings.shadowDistance < 14f)
+                QualitySettings.shadowDistance = 14f;
+        }
         if (fps < target * 0.88f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
         {
             // 309: exige 2 janelas ruins seguidas antes de baixar a

@@ -317,8 +317,10 @@ public class NexusBotMatchSpawner : MonoBehaviour
                     meshyRenderers[i].transform.IsChildOf(meshy);
                 meshyRenderers[i].enabled = isMeshy;
                 if (isMeshy)
+                    // 344 FPS: sombra de bot desligada tambem no
+                    // respawn (Normalize religava e custava frame).
                     meshyRenderers[i].shadowCastingMode =
-                        UnityEngine.Rendering.ShadowCastingMode.On;
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             Animator[] prefabAnimators =
                 bot.GetComponentsInChildren<Animator>(true);

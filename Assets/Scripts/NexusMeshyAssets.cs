@@ -48,7 +48,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         public GameObject Bot;
         public Transform Holder;
         public CharacterController Controller;
+        public NexusBotAI Ai;
         public Vector3 BaseLocal;
+        public Vector3 BaseScale;
         public float Phase;
         public float PrevYaw;
     }
@@ -253,8 +255,11 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             {
                 if (riggedHands)
                 {
+                    // 344 maos tortas no print: yaw 45 + escala
+                    // 4.6x torcia os bracos na diagonal e estourava
+                    // a tela. Escala menor e yaw de grip tatico.
                     await AttachRiggedHandsAsync(visual, hands,
-                        handsCenter, handsScale * 4.6f, 45f, "guard_idle");
+                        handsCenter, handsScale * 3.35f, 17f, "guard_idle");
                 }
                 else
                 {
@@ -303,10 +308,19 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     {
         GameObject pivot = new GameObject("NEXUS_Meshy_Maos");
         pivot.transform.SetParent(visual.transform, false);
+        // 344: pivot calculado da geometria do pack (maos guard em
+        // y~1.59, z~0.26, camera y=1.743): mao cai um pouco abaixo
+        // do centro da arma, no grip, em qualquer escala. Antes os
+        // offsets fixos (+0.15/-0.20) so batiam numa escala.
         pivot.transform.localPosition = new Vector3(
-            handsCenter.x - 0.02f, handsCenter.y + 0.15f,
-            handsCenter.z - 0.20f);
+            handsCenter.x - 0.025f,
+            handsCenter.y - 0.035f + 0.153f * scale,
+            handsCenter.z + 0.02f - 0.26f * scale *
+                Mathf.Cos(yaw * Mathf.Deg2Rad));
         pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        // Comprime a largura: fists do pack sao guarda de boxe
+        // (x +-0.22); no rifle as maos ficam perto do corpo da arma.
+        pivot.transform.localScale = new Vector3(0.62f, 1f, 1f);
         GameObject holder = await InstantiateAsync(
             hands, pivot.transform, "NEXUS_CC0_Bracos");
         if (holder == null)
@@ -319,6 +333,8 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         holder.transform.localRotation = Quaternion.identity;
         TuneRenderers(holder, false);
         Animation anim = holder.GetComponentInChildren<Animation>(true);
+        if (anim != null)
+            anim.cullingType = AnimationCullingType.BasedOnRenderers;
         if (anim != null && anim[idleClip] != null)
         {
             anim[idleClip].wrapMode = WrapMode.Loop;
@@ -371,7 +387,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // Faca: clips knife_idle/knife_hit do pack CC0,
                     // mao direita no cabo, esquerda de guarda.
                     await AttachRiggedHandsAsync(visual, hands,
-                        new Vector3(0.015f, -0.022f, 0.02f), 0.72f, 32f,
+                        new Vector3(0.015f, -0.022f, 0.02f), 0.54f, 13f,
                         "knife_idle");
                 }
                 else
@@ -513,13 +529,20 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         {
             try
             {
-                NexusBotAI[] bots =
-                    FindObjectsByType<NexusBotAI>(FindObjectsSortMode.None);
-                for (int i = 0; i < bots.Length; i++)
+                // 344 FPS: registro de damageables, sem scan da
+                // cena inteira a cada 0,5s (travada periodica).
+                // Snapshot: a lista viva muda durante o await.
+                System.Collections.Generic.List<FPSDamageable> bots =
+                    new System.Collections.Generic.List<FPSDamageable>(
+                        FPSDamageable.ActiveInstances);
+                for (int i = 0; i < bots.Count; i++)
                 {
                     if (bots[i] == null)
                         continue;
-                    GameObject bot = bots[i].gameObject;
+                    NexusBotAI ai = bots[i].GetComponent<NexusBotAI>();
+                    if (ai == null)
+                        continue;
+                    GameObject bot = ai.gameObject;
                     if (FindChild(bot.transform, "NEXUS_Meshy_BotSoldier") != null)
                         continue;
                     await DressBotAsync(bot);
@@ -606,7 +629,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 Bot = bot,
                 Holder = holder.transform,
                 Controller = bot.GetComponent<CharacterController>(),
+                Ai = bot.GetComponent<NexusBotAI>(),
                 BaseLocal = holder.transform.localPosition,
+                BaseScale = holder.transform.localScale,
                 Phase = UnityEngine.Random.Range(0f, 6.28f)
             });
         }
@@ -643,13 +668,36 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             float yaw = dress.Bot.transform.eulerAngles.y;
             float turn = Mathf.DeltaAngle(dress.PrevYaw, yaw);
             dress.PrevYaw = yaw;
+            // 344 animacao de combate no corpo inteiro (Meshy sem
+            // rig): mira inclinando pra frente, recoil ao atirar,
+            // flinch ao levar tiro, crouch de vida baixa parado.
+            bool combat = dress.Ai != null && dress.Ai.IsInCombat;
+            float shotAgo = dress.Ai != null
+                ? Time.time - dress.Ai.LastShotAt : 10f;
+            float recoilKick = shotAgo < 0.18f
+                ? Mathf.Sin(shotAgo / 0.18f * Mathf.PI) : 0f;
+            float hitAgo = dress.Ai != null
+                ? Time.time - dress.Ai.LastDamagedAt : 10f;
+            float flinch = hitAgo < 0.25f
+                ? Mathf.Sin(hitAgo / 0.25f * Mathf.PI) : 0f;
+            bool crouch = combat && move < 0.25f && dress.Ai != null &&
+                dress.Ai.HealthFraction < 0.45f;
+            float crouchBlend = crouch ? 1f : 0f;
+            dress.Holder.localScale = new Vector3(
+                dress.BaseScale.x,
+                dress.BaseScale.y * (1f - 0.13f * crouchBlend),
+                dress.BaseScale.z);
             dress.Holder.localPosition = dress.BaseLocal
                 + Vector3.up * bob
-                + Vector3.right * (step * 0.03f * move);
+                + Vector3.right * (step * 0.03f * move)
+                - Vector3.forward * (recoilKick * 0.035f);
             dress.Holder.localRotation = Quaternion.Euler(
-                Mathf.Clamp(speed * 1.6f, 0f, 7f) + step * 1.2f * move,
-                step * 4f * move,
-                step * 2.6f * move - Mathf.Clamp(turn * 0.35f, -6f, 6f));
+                Mathf.Clamp(speed * 1.6f, 0f, 7f) + step * 1.2f * move
+                    + (combat ? 6f : 0f) + crouchBlend * 9f
+                    - recoilKick * 4.5f - flinch * 7f,
+                step * 4f * move + flinch * 9f,
+                step * 2.6f * move - Mathf.Clamp(turn * 0.35f, -6f, 6f)
+                    + flinch * 6f);
         }
     }
 
@@ -812,6 +860,14 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             renderers[i].shadowCastingMode =
                 castShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
             renderers[i].receiveShadows = castShadow;
+            // 344 FPS: skinned fora da tela nao atualiza osso/bounds.
+            SkinnedMeshRenderer skinned =
+                renderers[i] as SkinnedMeshRenderer;
+            if (skinned != null)
+            {
+                skinned.updateWhenOffscreen = false;
+                skinned.quality = SkinQuality.Bone2;
+            }
             Collider[] colliders = renderers[i].GetComponentsInChildren<Collider>(true);
             for (int j = 0; j < colliders.Length; j++)
                 colliders[j].enabled = false;
