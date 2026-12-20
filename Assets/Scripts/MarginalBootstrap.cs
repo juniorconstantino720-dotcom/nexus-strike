@@ -75,9 +75,9 @@ public class MarginalBootstrap : MonoBehaviour
     private int checkpointIndex;
     private readonly Vector3[] checkpoints =
     {
-        new Vector3(0f, 0f, 180f), new Vector3(180f, 0f, 180f), new Vector3(180f, 0f, 0f),
-        new Vector3(180f, 0f, -180f), new Vector3(0f, 0f, -180f), new Vector3(-180f, 0f, -180f),
-        new Vector3(-180f, 0f, 0f), new Vector3(-180f, 0f, 180f),
+        new Vector3(0f, 0f, 300f), new Vector3(300f, 0f, 300f), new Vector3(300f, 0f, 0f),
+        new Vector3(300f, 0f, -300f), new Vector3(0f, 0f, -300f), new Vector3(-300f, 0f, -300f),
+        new Vector3(-300f, 0f, 0f), new Vector3(-300f, 0f, 300f),
     };
     private Transform checkpointMarker;
     private GUIStyle titleStyle, hudStyle, smallStyle, buttonStyle;
@@ -141,7 +141,7 @@ public class MarginalBootstrap : MonoBehaviour
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogStartDistance = 120f;
-        RenderSettings.fogEndDistance = 420f;
+        RenderSettings.fogEndDistance = 560f;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
 
         GameObject sunGo = new GameObject("Sol");
@@ -156,15 +156,15 @@ public class MarginalBootstrap : MonoBehaviour
         Material line = Mat(new Color(0.92f, 0.92f, 0.88f), 0f, 0.2f, 0.15f);
         Material sidewalk = Mat(new Color(0.45f, 0.45f, 0.47f));
 
-        Box("Chao", null, new Vector3(0f, -0.55f, 0f), new Vector3(640f, 1f, 640f), ground, true);
+        Box("Chao", null, new Vector3(0f, -0.55f, 0f), new Vector3(1100f, 1f, 1100f), ground, true);
 
         // Grade de ruas da cidade + marginal (anel externo largo).
-        for (int i = -3; i <= 3; i++)
+        for (int i = -6; i <= 6; i++)
         {
             float p = i * 60f;
-            Box("RuaX", null, new Vector3(p, 0.01f, 0f), new Vector3(14f, 0.04f, 500f), asphalt);
-            Box("RuaZ", null, new Vector3(0f, 0.012f, p), new Vector3(500f, 0.04f, 14f), asphalt);
-            for (int d = -8; d <= 8; d++)
+            Box("RuaX", null, new Vector3(p, 0.01f, 0f), new Vector3(14f, 0.04f, 840f), asphalt);
+            Box("RuaZ", null, new Vector3(0f, 0.012f, p), new Vector3(840f, 0.04f, 14f), asphalt);
+            for (int d = -14; d <= 14; d++)
             {
                 if (d % 2 != 0) continue;
                 Box("Faixa", null, new Vector3(p, 0.05f, d * 28f), new Vector3(0.35f, 0.02f, 7f), line);
@@ -172,15 +172,15 @@ public class MarginalBootstrap : MonoBehaviour
             }
         }
         // Marginal: anel de alta velocidade em volta da cidade.
-        Box("MarginalN", null, new Vector3(0f, 0.02f, 240f), new Vector3(520f, 0.05f, 22f), asphalt);
-        Box("MarginalS", null, new Vector3(0f, 0.02f, -240f), new Vector3(520f, 0.05f, 22f), asphalt);
-        Box("MarginalL", null, new Vector3(240f, 0.02f, 0f), new Vector3(22f, 0.05f, 520f), asphalt);
-        Box("MarginalO", null, new Vector3(-240f, 0.02f, 0f), new Vector3(22f, 0.05f, 520f), asphalt);
+        Box("MarginalN", null, new Vector3(0f, 0.02f, 420f), new Vector3(880f, 0.05f, 22f), asphalt);
+        Box("MarginalS", null, new Vector3(0f, 0.02f, -420f), new Vector3(880f, 0.05f, 22f), asphalt);
+        Box("MarginalL", null, new Vector3(420f, 0.02f, 0f), new Vector3(22f, 0.05f, 880f), asphalt);
+        Box("MarginalO", null, new Vector3(-420f, 0.02f, 0f), new Vector3(22f, 0.05f, 880f), asphalt);
         Material barrier = Mat(new Color(0.75f, 0.75f, 0.78f), 0.4f, 0.5f);
-        Box("Mureta", null, new Vector3(0f, 0.5f, 252f), new Vector3(520f, 1f, 0.6f), barrier, true);
-        Box("Mureta", null, new Vector3(0f, 0.5f, -252f), new Vector3(520f, 1f, 0.6f), barrier, true);
-        Box("Mureta", null, new Vector3(252f, 0.5f, 0f), new Vector3(0.6f, 1f, 520f), barrier, true);
-        Box("Mureta", null, new Vector3(-252f, 0.5f, 0f), new Vector3(0.6f, 1f, 520f), barrier, true);
+        Box("Mureta", null, new Vector3(0f, 0.5f, 432f), new Vector3(880f, 1f, 0.6f), barrier, true);
+        Box("Mureta", null, new Vector3(0f, 0.5f, -432f), new Vector3(880f, 1f, 0.6f), barrier, true);
+        Box("Mureta", null, new Vector3(432f, 0.5f, 0f), new Vector3(0.6f, 1f, 880f), barrier, true);
+        Box("Mureta", null, new Vector3(-432f, 0.5f, 0f), new Vector3(0.6f, 1f, 880f), barrier, true);
 
         // Predios nos quarteiroes, com janelas emissivas simples.
         System.Random rng = new System.Random(12345);
@@ -191,8 +191,8 @@ public class MarginalBootstrap : MonoBehaviour
             new Color(0.58f,0.48f,0.42f),
         };
         Material windowMat = Mat(new Color(1f, 0.85f, 0.45f), 0f, 0.4f, 0.9f);
-        for (int bx = -3; bx < 3; bx++)
-        for (int bz = -3; bz < 3; bz++)
+        for (int bx = -6; bx < 6; bx++)
+        for (int bz = -6; bz < 6; bz++)
         {
             float cx = bx * 60f + 30f, cz = bz * 60f + 30f;
             Box("Calcada", null, new Vector3(cx, 0.03f, cz), new Vector3(44f, 0.06f, 44f), sidewalk);
@@ -215,22 +215,22 @@ public class MarginalBootstrap : MonoBehaviour
         Material lamp = Mat(new Color(1f, 0.9f, 0.6f), 0f, 0.4f, 1.6f);
         Material trunk = Mat(new Color(0.32f, 0.22f, 0.14f));
         Material leaves = Mat(new Color(0.16f, 0.38f, 0.18f));
-        for (int i = -4; i <= 4; i++)
+        for (int i = -7; i <= 7; i++)
         {
             float p = i * 55f;
-            Box("Poste", null, new Vector3(8.5f, 3f, p), new Vector3(0.25f, 6f, 0.25f), pole);
+            Box("Poste", null, new Vector3(8.5f, 3f, p), new Vector3(0.25f, 6f, 0.25f), pole, true);
             Box("Luz", null, new Vector3(8.5f, 6.1f, p), new Vector3(0.7f, 0.25f, 0.7f), lamp);
-            Box("Poste", null, new Vector3(p, 3f, -8.5f), new Vector3(0.25f, 6f, 0.25f), pole);
+            Box("Poste", null, new Vector3(p, 3f, -8.5f), new Vector3(0.25f, 6f, 0.25f), pole, true);
             Box("Luz", null, new Vector3(p, 6.1f, -8.5f), new Vector3(0.7f, 0.25f, 0.7f), lamp);
             if (i % 2 == 0)
             {
-                Box("Tronco", null, new Vector3(-9.5f, 1f, p + 12f), new Vector3(0.4f, 2f, 0.4f), trunk);
+                Box("Tronco", null, new Vector3(-9.5f, 1f, p + 12f), new Vector3(0.4f, 2f, 0.4f), trunk, true);
                 GameObject copa = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 copa.name = "Copa";
                 copa.transform.position = new Vector3(-9.5f, 3.4f, p + 12f);
                 copa.transform.localScale = new Vector3(3.2f, 2.6f, 3.2f);
                 copa.GetComponent<Renderer>().sharedMaterial = leaves;
-                Destroy(copa.GetComponent<Collider>());
+                // Copa mantem SphereCollider: colisao em todos os objetos.
             }
         }
 
@@ -246,7 +246,7 @@ public class MarginalBootstrap : MonoBehaviour
         cam = camGo.AddComponent<Camera>();
         cam.fieldOfView = 62f;
         cam.nearClipPlane = 0.1f;
-        cam.farClipPlane = 500f;
+        cam.farClipPlane = 650f;
         cam.backgroundColor = new Color(0.45f, 0.65f, 0.85f);
         camGo.AddComponent<AudioListener>();
     }
