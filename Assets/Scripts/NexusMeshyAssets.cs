@@ -701,6 +701,20 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             return;
         GameObject dressed = FindChild(bot.transform,
             "NEXUS_Meshy_BotSoldier");
+        // 355 video: capsula vermelha = corpo do prefab visivel
+        // antes do Meshy vestir / religado no respawn. Esconde
+        // todo renderer que nao e Meshy ja, sempre (fallback so
+        // se o modelo falhar de vez, via ShowFallbackBots).
+        Renderer[] allRs = bot.GetComponentsInChildren<Renderer>(true);
+        for (int j = 0; j < allRs.Length; j++)
+        {
+            if (allRs[j] == null) continue;
+            bool isMeshy = dressed != null &&
+                (allRs[j].transform == dressed.transform ||
+                 allRs[j].transform.IsChildOf(dressed.transform));
+            if (!isMeshy && allRs[j].enabled)
+                allRs[j].enabled = false;
+        }
         if (dressed != null)
         {
             // 348/350: respawn/culling nunca deixa bot invisivel.
@@ -942,9 +956,11 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 + Vector3.up * bob
                 + Vector3.right * (step * 0.03f * move)
                 - Vector3.forward * (recoilKick * 0.035f);
+            // 355: pitch total chegava a 22 graus = soldado
+            // curvado "dinossauro". Em pe, inclinacao curta.
             dress.Holder.localRotation = Quaternion.Euler(
-                Mathf.Clamp(speed * 1.6f, 0f, 7f) + step * 1.2f * move
-                    + (combat ? 6f : 0f) + crouchBlend * 9f
+                Mathf.Clamp(speed * 0.7f, 0f, 3f) + step * 0.7f * move
+                    + (combat ? 2f : 0f) + crouchBlend * 4f
                     - recoilKick * 4.5f - flinch * 7f,
                 step * 4f * move + flinch * 9f,
                 step * 2.6f * move - Mathf.Clamp(turn * 0.35f, -6f, 6f)
