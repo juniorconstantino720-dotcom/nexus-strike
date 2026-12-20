@@ -49,7 +49,7 @@ public static class NexusMobilePerformance
         QualitySettings.antiAliasing = QualityPreset == 0 ? 0 : 2;
         // Round 8: ~30 FPS in video. Balanced targets a stable 60:
         // shorter shadow range and no HDR unless Quality preset.
-QualitySettings.shadowDistance = QualityPreset == 2 ? 20f : QualityPreset == 0 ? 10f : 14f;
+QualitySettings.shadowDistance = QualityPreset == 2 ? 20f : QualityPreset == 0 ? 10f : 12f; // 357: 37-41 FPS no print
         QualitySettings.shadowResolution =
             UnityEngine.ShadowResolution.Low;
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
@@ -193,19 +193,21 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 
         // 344 emergencia: FPS muito baixo corta custo real antes
         // de borrar a imagem (MSAA/sombra), e devolve quando sobe.
-        if (fps < 38f)
+        // 357: print 356 a 37-41 FPS com MSAA ligado; emergencia
+        // entra antes (45) e so devolve com folga real (57).
+        if (fps < 45f)
         {
             if (QualitySettings.antiAliasing != 0)
                 QualitySettings.antiAliasing = 0;
             if (QualitySettings.shadowDistance > 10f)
                 QualitySettings.shadowDistance = 10f;
         }
-        else if (fps > 55f && NexusMobilePerformance.QualityPreset > 0)
+        else if (fps > 57f && NexusMobilePerformance.QualityPreset > 0)
         {
             if (QualitySettings.antiAliasing != 2)
                 QualitySettings.antiAliasing = 2;
-            if (QualitySettings.shadowDistance < 14f)
-                QualitySettings.shadowDistance = 14f;
+            if (QualitySettings.shadowDistance < 12f)
+                QualitySettings.shadowDistance = 12f;
         }
         if (fps < target * 0.88f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
         {

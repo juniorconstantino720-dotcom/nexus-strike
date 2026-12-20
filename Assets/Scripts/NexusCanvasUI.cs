@@ -111,15 +111,16 @@ public sealed class NexusCanvasUI : MonoBehaviour
         cardRect.anchorMin = new Vector2(0.5f, 1f);
         cardRect.anchorMax = new Vector2(0.5f, 1f);
         cardRect.pivot = new Vector2(0.5f, 1f);
-        cardRect.anchoredPosition = new Vector2(0f, -72f);
-        cardRect.sizeDelta = new Vector2(820f, 66f);
+        // 357 print 356: banner dominava o topo. Menor e curto.
+        cardRect.anchoredPosition = new Vector2(0f, -64f);
+        cardRect.sizeDelta = new Vector2(560f, 44f);
 
         GameObject textGo = new GameObject("ObjectiveText");
         textGo.transform.SetParent(cardGo.transform, false);
         Text text = textGo.AddComponent<Text>();
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.text = "OBJETIVO  -  ELIMINE A EQUIPE INIMIGA  |  SITES A E B";
-        text.fontSize = 30;
+        text.fontSize = 21;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = new Color(0.92f, 0.95f, 0.96f, 0.95f);
         text.raycastTarget = false;
@@ -211,7 +212,7 @@ public sealed class NexusCanvasUI : MonoBehaviour
         if (NexusBootstrap.Current != NexusScreenState.Match)
             return;
         if (objectiveCard != null && objectiveCard.gameObject.activeSelf &&
-            Time.unscaledTime - matchEnteredAt > 6f)
+            Time.unscaledTime - matchEnteredAt > 3.5f)
             objectiveCard.gameObject.SetActive(false);
         if (qaText != null && qaText.gameObject.activeSelf &&
             Time.unscaledTime >= nextQaAt)

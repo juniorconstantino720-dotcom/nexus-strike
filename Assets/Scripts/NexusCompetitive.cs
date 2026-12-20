@@ -221,6 +221,9 @@ public sealed class NexusCompetitive : MonoBehaviour
         }
     }
 
+    private static readonly Dictionary<string, Material> tintMats =
+        new Dictionary<string, Material>();
+
     // Cone verde neon da cena: escurece e achata uma vez (scan unico na
     // entrada da partida, nunca por frame). Nao mexe em bot/viewmodel.
     private static void FixConeFoliage()
@@ -238,8 +241,10 @@ public sealed class NexusCompetitive : MonoBehaviour
             Material mat = r.sharedMaterial;
             if (mat == null || !mat.HasProperty("_BaseColor")) continue;
             Color c = mat.GetColor("_BaseColor");
-            bool neonGreen = c.g > 0.55f && c.g > c.r * 1.8f &&
-                             c.g > c.b * 1.8f;
+            // 357 print 356: cone verde continuava (verde da cena
+            // abaixo do limiar antigo de 0.55).
+            bool neonGreen = c.g > 0.32f && c.g > c.r * 1.55f &&
+                             c.g > c.b * 1.55f;
             Bounds b = r.bounds;
             // 347: predio bege chapado / vermelho saturado da cena
             // ganham tom sobrio variado (material renomeado = 1x so).
@@ -257,17 +262,26 @@ public sealed class NexusCompetitive : MonoBehaviour
                         : h == 0 ? new Color(0.62f, 0.56f, 0.47f)
                         : h == 1 ? new Color(0.52f, 0.55f, 0.56f)
                                  : new Color(0.66f, 0.52f, 0.42f);
-                    // MPB: cada predio com seu tom, material
-                    // compartilhado/textura intactos.
-                    MaterialPropertyBlock block =
-                        new MaterialPropertyBlock();
-                    r.GetPropertyBlock(block);
-                    block.SetColor("_BaseColor", tint);
-                    r.SetPropertyBlock(block);
+                    // 357 FPS: clone cacheado por material+tom, sem
+                    // MPB por renderer (MPB quebra o SRP batcher =
+                    // draw call a mais por predio a 37 FPS) e sem
+                    // perder a textura da fachada.
+                    string key = mat.name + "|" + tint;
+                    Material shared;
+                    if (!tintMats.TryGetValue(key, out shared) ||
+                        shared == null)
+                    {
+                        shared = new Material(mat);
+                        shared.name = mat.name + "_357";
+                        if (shared.HasProperty("_BaseColor"))
+                            shared.SetColor("_BaseColor", tint);
+                        tintMats[key] = shared;
+                    }
+                    r.sharedMaterial = shared;
                 }
             }
-            bool coneLike = b.size.y > 1.6f &&
-                            b.size.y > Mathf.Max(b.size.x, b.size.z) * 1.7f;
+            bool coneLike = b.size.y > 1.4f &&
+                            b.size.y > Mathf.Max(b.size.x, b.size.z) * 1.4f;
             if (!neonGreen || !coneLike) continue;
             if (darkLeaf != null) r.sharedMaterial = darkLeaf;
             Vector3 scale = r.transform.localScale;
@@ -323,9 +337,38 @@ public sealed class NexusCompetitive : MonoBehaviour
         return tex;
     }
 
+    private static Material[] flatMats;
+
     private static void DressFlatSurfaces()
     {
-        Texture2D[] texs = { MakeTex(0), MakeTex(1), MakeTex(2) };
+        // 357 FPS: 3 materiais texturizados COMPARTILHADOS no lugar
+        // de MaterialPropertyBlock por renderer (MPB quebra o SRP
+        // batcher; mapa inteiro virava draw call por caixa).
+        if (flatMats == null || flatMats[0] == null)
+        {
+            Texture2D[] texs = { MakeTex(0), MakeTex(1), MakeTex(2) };
+            Color[] tints =
+            {
+                new Color(0.92f, 0.90f, 0.86f), Color.white,
+                new Color(0.55f, 0.42f, 0.34f)
+            };
+            flatMats = new Material[3];
+            for (int k = 0; k < 3; k++)
+            {
+                Material m = NexusBootstrap.GetLitMaterial(tints[k]);
+                if (m == null) continue;
+                // Clone 1x: nao suja o cache de cor do bootstrap.
+                m = new Material(m);
+                m.name = "NEXUS_Flat357_" + k;
+                if (m.HasProperty("_BaseMap"))
+                {
+                    m.SetTexture("_BaseMap", texs[k]);
+                    m.SetTextureScale("_BaseMap",
+                        new Vector2(2f, 2f));
+                }
+                flatMats[k] = m;
+            }
+        }
         Renderer[] renderers =
             FindObjectsByType<Renderer>(FindObjectsSortMode.None);
         for (int i = 0; i < renderers.Length; i++)
@@ -346,19 +389,18 @@ public sealed class NexusCompetitive : MonoBehaviour
                 Mathf.Max(b.size.y, b.size.z));
             if (biggest < 0.9f || b.size.y < 0.35f) continue;
             Color c = mat.GetColor("_BaseColor");
+            // Arvore/folhagem nao vira concreto.
+            if (c.g > 0.32f && c.g > c.r * 1.55f &&
+                c.g > c.b * 1.55f) continue;
             int kind = c.r > c.g * 1.35f && c.r > c.b * 1.6f ? 2
                 : c.r > c.b * 1.5f && b.size.y < 2.2f ? 1 : 0;
-            Color tint = kind == 2 ? new Color(0.55f, 0.42f, 0.34f)
-                : kind == 1 ? Color.white
-                : new Color(0.92f, 0.90f, 0.86f);
-            float tile = Mathf.Max(1f, biggest / 2.2f);
-            MaterialPropertyBlock block = new MaterialPropertyBlock();
-            r.GetPropertyBlock(block);
-            block.SetTexture("_BaseMap", texs[kind]);
-            block.SetColor("_BaseColor", tint);
-            block.SetVector("_BaseMap_ST",
-                new Vector4(tile, tile, 0f, 0f));
-            r.SetPropertyBlock(block);
+            if (flatMats[kind] != null)
+                r.sharedMaterial = flatMats[kind];
+            // 357 FPS: decor pequeno nao projeta sombra (custo no
+            // passe de sombra sem ganho visual no celular).
+            if (biggest < 2.2f)
+                r.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
         }
     }
 

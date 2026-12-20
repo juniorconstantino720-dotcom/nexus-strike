@@ -90,6 +90,10 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     private bool lobbyAttaching;
     private GltfImport botRifleImport;
     private bool soldierLoadFailed;
+    // 357: alvos de treino da cena (Target_Dummy_*) sao capsulas
+    // vermelhas autoradas; vestem o mesmo soldado Meshy dos bots.
+    private readonly List<GameObject> targetDummies =
+        new List<GameObject>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -410,16 +414,18 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             Material grip = SimpleMat(new Color(0.16f, 0.15f, 0.13f), 0.15f);
             // Lamina afilada (caixa fina + ponta girada), fio, guarda,
             // cabo cilindrico e pomo: nada de "T" blocado dos prints.
+            // 357 print 356: faca longa demais (0.49m). Lamina
+            // tatica proporcional a mao: total ~0.36m.
             Part(holder.transform, PrimitiveType.Cube,
-                new Vector3(0f, 0.012f, 0.20f),
-                new Vector3(0.006f, 0.042f, 0.26f), steel, Vector3.zero);
+                new Vector3(0f, 0.012f, 0.155f),
+                new Vector3(0.006f, 0.040f, 0.19f), steel, Vector3.zero);
             Part(holder.transform, PrimitiveType.Cube,
-                new Vector3(0f, 0.004f, 0.355f),
-                new Vector3(0.006f, 0.030f, 0.07f), steel,
+                new Vector3(0f, 0.004f, 0.270f),
+                new Vector3(0.006f, 0.028f, 0.055f), steel,
                 new Vector3(28f, 0f, 0f));
             Part(holder.transform, PrimitiveType.Cube,
-                new Vector3(0f, -0.010f, 0.20f),
-                new Vector3(0.007f, 0.006f, 0.25f), dark, Vector3.zero);
+                new Vector3(0f, -0.010f, 0.155f),
+                new Vector3(0.007f, 0.006f, 0.18f), dark, Vector3.zero);
             Part(holder.transform, PrimitiveType.Cube,
                 new Vector3(0f, 0f, 0.065f),
                 new Vector3(0.055f, 0.018f, 0.016f), dark, Vector3.zero);
@@ -663,7 +669,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 // 350: rede de seguranca a cada 2s - bot que nao
                 // entrou no registro (inativo/sem damageable ativo)
                 // tambem veste; sem isso ele ficava sem corpo.
-                if (tick % 4 == 0)
+                // 357 FPS: scan de cena inteiro so a cada ~6s
+                // (antes 2s = travada periodica no print 356).
+                if (tick % 8 == 0)
                 {
                     NexusBotAI[] all = FindObjectsByType<NexusBotAI>(
                         FindObjectsInactive.Include,
@@ -672,12 +680,28 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                         if (all[i] != null)
                             await EnsureBotDressedAsync(all[i].gameObject);
                 }
+                // 357: capsula vermelha do print = Target_Dummy da
+                // cena (sem NexusBotAI, nunca vestia). Mesmo soldado
+                // Meshy + rifle; collider/dano do alvo intactos.
+                if (targetDummies.Count == 0)
+                {
+                    for (int i = 1; i <= 3; i++)
+                    {
+                        GameObject dummy = GameObject.Find(
+                            "Target_Dummy_0" + i);
+                        if (dummy != null)
+                            targetDummies.Add(dummy);
+                    }
+                }
+                for (int i = 0; i < targetDummies.Count; i++)
+                    if (targetDummies[i] != null)
+                        await EnsureBotDressedAsync(targetDummies[i]);
             }
             catch (Exception e)
             {
                 Debug.LogWarning("NEXUS Meshy: vestir bots falhou. " + e.Message);
             }
-            await Task.Delay(500);
+            await Task.Delay(750);
         }
     }
 
@@ -771,8 +795,14 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 UnityEngine.Object.Destroy(holder);
                 return;
             }
-            holder.transform.localScale =
-                Vector3.one * (1.80f / bounds.size.y);
+            // 357: compensa escala do pai (alvo 0.8,1,0.8 nao
+            // achata o soldado; bot com pai escala 1 nao muda).
+            Vector3 parentScale = bot.transform.lossyScale;
+            float fit = 1.80f / bounds.size.y;
+            holder.transform.localScale = new Vector3(
+                fit / Mathf.Max(0.01f, parentScale.x),
+                fit / Mathf.Max(0.01f, parentScale.y),
+                fit / Mathf.Max(0.01f, parentScale.z));
             bounds = WorldBounds(holder);
             holder.transform.position += new Vector3(
                 bot.transform.position.x - bounds.center.x,
@@ -871,7 +901,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         rifle.transform.rotation = Quaternion.LookRotation(
             holder.transform.forward, Vector3.up) *
             Quaternion.Euler(0f, 90f, 0f);
-        FitToLength(rifle, 0.72f);
+        FitToLength(rifle, 0.78f);
         Bounds rb = WorldBounds(rifle);
         // Meshy posado (351): maos dobradas em (0.08,0.28,0.30) e
         // (-0.06,0.30,0.55) locais; rifle centrado entre elas.
@@ -879,7 +909,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             ? hand.position + holder.transform.forward * 0.20f
                 + Vector3.down * 0.04f
             : holder.transform.TransformPoint(
-                new Vector3(0.01f, 0.29f, 0.42f));
+                new Vector3(0.01f, 0.29f, 0.34f));
         rifle.transform.position += grip - rb.center;
         TuneRenderers(rifle, false);
     }
@@ -987,7 +1017,8 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             Mesh src = filters[i].sharedMesh;
             if (src == null || src.vertexCount < 1000)
                 continue;
-            string key = src.name + "|" + src.vertexCount + "|" + stride;
+            string key = src.name + "|" + src.vertexCount + "|" + stride
+                + "|357";
             Mesh posed;
             if (!PosedMeshes.TryGetValue(key, out posed) || posed == null)
             {
@@ -1016,25 +1047,38 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             Vector3 hand0 = new Vector3(side * 0.58f, -0.02f, 0f);
             Vector3 elbow0 = shoulder + (hand0 - shoulder) * 0.5f;
             Vector3 elbow = side > 0
-                ? new Vector3(0.27f, -0.02f, 0.08f)
-                : new Vector3(-0.28f, 0.00f, 0.14f);
+                ? new Vector3(0.29f, 0.02f, 0.02f)
+                : new Vector3(-0.30f, 0.04f, 0.10f);
+            // 357 print 356: bracos caidos/rifle vertical no peito.
+            // Causa: rotacao preserva comprimento e o alvo ficava
+            // mais longe que o antebraco (mao caia a ~0.35 do grip).
+            // Agora o segmento estica ate o alvo: mao direita no
+            // grip (z 0.20), esquerda no guarda-mao (z 0.52).
             Vector3 hand = side > 0
-                ? new Vector3(0.08f, 0.28f, 0.30f)
-                : new Vector3(-0.06f, 0.30f, 0.55f);
+                ? new Vector3(0.08f, 0.27f, 0.20f)
+                : new Vector3(-0.05f, 0.29f, 0.52f);
             Quaternion r1 = Quaternion.FromToRotation(
                 elbow0 - shoulder, elbow - shoulder);
             Quaternion r2 = Quaternion.FromToRotation(
                 r1 * (hand0 - elbow0), hand - elbow);
+            float upperStretch = Vector3.Distance(elbow, shoulder) /
+                Mathf.Max(0.01f, Vector3.Distance(elbow0, shoulder));
+            float foreStretch = Vector3.Distance(hand, elbow) /
+                Mathf.Max(0.01f, Vector3.Distance(hand0, elbow0));
             for (int i = 0; i < verts.Length; i++)
             {
                 Vector3 p = verts[i];
                 if (side * p.x <= 0.25f || p.y <= -0.12f || p.y >= 0.52f)
                     continue;
                 float w = Smooth01(0.25f, 0.34f, side * p.x);
-                Vector3 q = shoulder + r1 * (p - shoulder);
+                Vector3 q = shoulder +
+                    r1 * (p - shoulder) * upperStretch;
                 float t = Mathf.Clamp01((side * p.x - 0.24f) / 0.34f);
                 float w2 = Smooth01(0.45f, 0.65f, t);
-                Vector3 q2 = elbow + r2 * (q - elbow);
+                // Antebraco mapeado do cotovelo original (sem o
+                // stretch do braco por cima, senao passa do grip).
+                Vector3 q2 = elbow +
+                    r2 * (r1 * (p - elbow0)) * foreStretch;
                 q = Vector3.Lerp(q, q2, w2);
                 verts[i] = Vector3.Lerp(p, q, w);
                 if (hasNormals)
@@ -1075,6 +1119,17 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     // Sem o modelo Meshy: mostra o corpo camo do prefab (nunca o verde).
     private static void ShowFallbackBots()
     {
+        // 357: alvo sem modelo volta a mostrar a capsula (fallback
+        // visivel e melhor que alvo invisivel).
+        for (int i = 1; i <= 3; i++)
+        {
+            GameObject dummy = GameObject.Find("Target_Dummy_0" + i);
+            if (dummy == null) continue;
+            Renderer[] drs =
+                dummy.GetComponentsInChildren<Renderer>(true);
+            for (int j = 0; j < drs.Length; j++)
+                if (drs[j] != null) drs[j].enabled = true;
+        }
         NexusBotAI[] bots = FindObjectsByType<NexusBotAI>(FindObjectsSortMode.None);
         for (int i = 0; i < bots.Length; i++)
         {
