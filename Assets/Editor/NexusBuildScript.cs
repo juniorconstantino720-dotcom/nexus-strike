@@ -71,6 +71,15 @@ public static class NexusBuildScript
                     content.Contains("warning UAC0005:") ||
                     content.Contains("warning CS0618:") ||
                     content.Contains("warning CS0414:") ||
+                    // 352: cache frio recompila as camadas congeladas
+                    // (return no topo = CS0162) e o check de tipo
+                    // morto (CS0184); nao afetam o player. Sem isto
+                    // a build so passava com cache quente.
+                    content.Contains("warning CS0162:") ||
+                    content.Contains("warning CS0184:") ||
+                    content.StartsWith(
+                        "Access token is empty. Native symbols will not be uploaded for this build.",
+                        StringComparison.Ordinal) ||
                     content.StartsWith(
                         "Exception occurred attempting to connect to Unity services. Native symbols will not be uploaded for this build.",
                         StringComparison.Ordinal);
