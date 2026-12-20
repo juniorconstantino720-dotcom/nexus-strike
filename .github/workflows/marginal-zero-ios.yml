@@ -150,13 +150,13 @@ jobs:
           xcodebuild -quiet -exportArchive -archivePath build/MarginalZero.xcarchive             -exportPath build/export -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
           IPA_PATH="$(find build/export -maxdepth 1 -name '*.ipa' | head -n 1)"
           test -n "$IPA_PATH"
-          cp "$IPA_PATH" build/MARGINAL-ZERO.ipa
+          cp "$IPA_PATH" build/com.junior9yz.marginalzero.ipa
           rm -rf "$RUNNER_TEMP/ipa-check" && mkdir -p "$RUNNER_TEMP/ipa-check"
-          ditto -x -k build/MARGINAL-ZERO.ipa "$RUNNER_TEMP/ipa-check"
+          ditto -x -k build/com.junior9yz.marginalzero.ipa "$RUNNER_TEMP/ipa-check"
           APP_CHECK="$(find "$RUNNER_TEMP/ipa-check/Payload" -maxdepth 1 -name '*.app' | head -n 1)"
           codesign --verify --deep --strict --verbose=2 "$APP_CHECK"
           test -s "$APP_CHECK/embedded.mobileprovision"
-          ls -lh build/MARGINAL-ZERO.ipa
+          ls -lh build/com.junior9yz.marginalzero.ipa
 
       - name: Limpar material de assinatura
         if: always()
@@ -168,6 +168,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MARGINAL-ZERO-IPA-${{ github.run_number }}
-          path: build/MARGINAL-ZERO.ipa
+          path: build/com.junior9yz.marginalzero.ipa
           if-no-files-found: error
           retention-days: 7

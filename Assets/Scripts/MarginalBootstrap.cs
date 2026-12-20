@@ -37,6 +37,12 @@ public class MarginalBootstrap : MonoBehaviour
         new CarSpec("Kubo Kei Van",     6000,  38f, 12f, 7.6f, new Color(0.55f,0.95f,0.85f), 3.40f, 1.48f, 1.85f,  900f, 0.58f, 0.70f, "Cars/kubo-kei"),
         new CarSpec("Rampa Drift GT",   30000, 64f, 23f, 7.4f, new Color(0.95f,0.45f,0.08f), 4.55f, 1.95f, 1.22f, 1280f, 0.48f, 1.45f, "Cars/rampa-drift-gt"),
         new CarSpec("Zero Coupe 70",    12000, 50f, 17f, 7.9f, new Color(0.92f,0.92f,0.94f), 4.30f, 1.72f, 1.32f, 1120f, 0.52f, 1.05f, "Cars/zero-coupe-70"),
+        // Realistas CC0 novos (Mint): pintura PBR, sem marca licenciada.
+        new CarSpec("Azul GT Realista", 22000, 62f, 22f, 8.7f, new Color(0.08f,0.30f,0.95f), 4.62f, 1.92f, 1.28f, 1450f, 0.50f, 1.25f, "Cars/azul-gt"),
+        new CarSpec("Preto GT Realista",26000, 63f, 22f, 8.7f, new Color(0.05f,0.05f,0.07f), 4.62f, 1.92f, 1.28f, 1460f, 0.50f, 1.25f, "Cars/preto-gt"),
+        new CarSpec("Gran Turismo MZ",  34000, 66f, 24f, 8.9f, new Color(0.55f,0.58f,0.62f), 4.78f, 1.94f, 1.32f, 1580f, 0.52f, 1.15f, "Cars/gran-turismo"),
+        new CarSpec("Super 90 Realista",42000, 70f, 26f, 8.4f, new Color(0.85f,0.10f,0.10f), 4.55f, 1.98f, 1.18f, 1320f, 0.44f, 1.35f, "Cars/super-90"),
+        new CarSpec("Hiper Eletrico MZ",60000, 76f, 30f, 9.2f, new Color(0.75f,0.78f,0.82f), 4.70f, 2.00f, 1.15f, 1650f, 0.50f, 1.05f, "Cars/hiper-eletrico"),
     };
 
     private Rigidbody rb;
@@ -80,6 +86,19 @@ public class MarginalBootstrap : MonoBehaviour
         new Vector3(-300f, 0f, 0f), new Vector3(-300f, 0f, 300f),
     };
     private Transform checkpointMarker;
+    private Transform driverRoot, driverArmL, driverArmR, driverHead;
+    private Light headlight;
+    private GameObject underglow;
+    private ParticleSystem driftSmoke;
+    private int paintIndex;
+    private bool neonOn = true;
+    private readonly List<Transform> pedestrians = new List<Transform>();
+    private readonly Color[] paintColors =
+    {
+        Color.white, new Color(0.15f,0.45f,1f), new Color(0.9f,0.12f,0.12f),
+        new Color(0.1f,0.8f,0.35f), new Color(1f,0.55f,0.05f),
+        new Color(0.65f,0.2f,0.95f), new Color(0.08f,0.08f,0.1f),
+    };
     private GUIStyle titleStyle, hudStyle, smallStyle, buttonStyle;
     private float fpsTimer, fpsAccum; private int fpsFrames; private float renderScale = 1f;
     private int nativeW, nativeH;
@@ -103,8 +122,11 @@ public class MarginalBootstrap : MonoBehaviour
         tuneEngine = PlayerPrefs.GetInt("MZ_TUNE_ENGINE", 0);
         tuneTires = PlayerPrefs.GetInt("MZ_TUNE_TIRES", 0);
         tuneSuspension = PlayerPrefs.GetInt("MZ_TUNE_SUSP", 0);
+        paintIndex = PlayerPrefs.GetInt("MZ_PAINT", 0);
+        neonOn = PlayerPrefs.GetInt("MZ_NEON", 1) == 1;
         BuildWorld();
         BuildCar();
+        BuildDriver();
         BuildTraffic();
         ApplyCarSpec();
     }
@@ -114,6 +136,15 @@ public class MarginalBootstrap : MonoBehaviour
         Shader sh = Shader.Find("Standard");
         Material m = new Material(sh);
         m.color = c;
+        if (c.a < 0.99f)
+        {
+            m.SetFloat("_Mode", 3f);
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_ALPHABLEND_ON");
+            m.renderQueue = 3000;
+        }
         if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
         if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smooth);
         if (emission > 0f && m.HasProperty("_EmissionColor"))
@@ -234,6 +265,31 @@ public class MarginalBootstrap : MonoBehaviour
             }
         }
 
+        // Posto/garagem de rua, outdoors e cones: cidade viva estilo CarX.
+        Material shopWall = Mat(new Color(0.16f,0.18f,0.24f), 0.2f, 0.5f);
+        Material shopGlow = Mat(new Color(1f,0.45f,0.05f), 0f, 0.4f, 1.8f);
+        Box("GaragemMZ", null, new Vector3(24f, 3f, -38f), new Vector3(22f, 6f, 14f), shopWall, true);
+        Box("LetreiroGaragem", null, new Vector3(24f, 6.6f, -38f), new Vector3(20f, 1.2f, 0.4f), shopGlow);
+        Box("PostoCobertura", null, new Vector3(-28f, 5.2f, 42f), new Vector3(20f, 0.5f, 14f), shopGlow, true);
+        for (int i = 0; i < 4; i++)
+            Box("BombaPosto", null, new Vector3(-34f + i * 4f, 0.8f, 42f), new Vector3(0.8f, 1.6f, 0.6f), shopWall, true);
+        Material coneMat = Mat(new Color(1f,0.35f,0.05f), 0f, 0.4f, 0.3f);
+        for (int i = 0; i < 18; i++)
+        {
+            GameObject cone = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            cone.name = "Cone";
+            cone.transform.position = new Vector3(-45f + i * 5f, 0.45f, 95f + (i % 2) * 3f);
+            cone.transform.localScale = new Vector3(0.55f, 0.9f, 0.55f);
+            cone.GetComponent<Renderer>().sharedMaterial = coneMat;
+        }
+        // Pedestres procedurais nas calcadas.
+        for (int i = 0; i < 14; i++)
+        {
+            Transform ped = BuildPerson(new Vector3(-52f + i * 8f, 0f, 10.5f + (i % 3) * 22f),
+                new Color(0.2f + (i % 5) * 0.15f, 0.25f, 0.7f - (i % 4) * 0.12f), 0.92f);
+            pedestrians.Add(ped);
+        }
+
         // Marcador do proximo checkpoint da corrida de rua.
         checkpointMarker = new GameObject("Checkpoint").transform;
         Material ring = Mat(new Color(0.1f, 0.9f, 1f), 0f, 0.4f, 1.8f);
@@ -328,6 +384,92 @@ public class MarginalBootstrap : MonoBehaviour
         }
     }
 
+    // Personagem procedural detalhado: piloto de rua com bone, jaqueta,
+    // calca, tenis e animacao idle (respiracao + bracos). Sem copiar
+    // personagem de outro jogo.
+    private Transform BuildPerson(Vector3 pos, Color shirt, float scale)
+    {
+        Transform root = new GameObject("Pessoa").transform;
+        root.position = pos;
+        root.localScale = Vector3.one * scale;
+        Material skin = Mat(new Color(0.72f,0.50f,0.36f), 0f, 0.45f);
+        Material cloth = Mat(shirt, 0.05f, 0.55f);
+        Material pants = Mat(new Color(0.08f,0.09f,0.14f), 0f, 0.6f);
+        Material shoe = Mat(new Color(0.92f,0.92f,0.94f), 0f, 0.5f);
+        Material dark = Mat(new Color(0.05f,0.05f,0.07f), 0f, 0.5f);
+        Box("PernaL", root, new Vector3(-0.16f,0.45f,0f), new Vector3(0.22f,0.9f,0.26f), pants);
+        Box("PernaR", root, new Vector3(0.16f,0.45f,0f), new Vector3(0.22f,0.9f,0.26f), pants);
+        Box("TenisL", root, new Vector3(-0.16f,0.06f,0.08f), new Vector3(0.24f,0.12f,0.42f), shoe);
+        Box("TenisR", root, new Vector3(0.16f,0.06f,0.08f), new Vector3(0.24f,0.12f,0.42f), shoe);
+        Box("Jaqueta", root, new Vector3(0f,1.22f,0f), new Vector3(0.62f,0.72f,0.36f), cloth);
+        Box("FaixaJaqueta", root, new Vector3(0f,1.05f,0.19f), new Vector3(0.64f,0.12f,0.03f),
+            Mat(new Color(1f,0.45f,0.05f),0f,0.4f,0.5f));
+        Transform armL = new GameObject("BracoL").transform; armL.SetParent(root,false);
+        armL.localPosition = new Vector3(-0.40f,1.50f,0f);
+        Box("BracoLMesh", armL, new Vector3(0f,-0.34f,0f), new Vector3(0.18f,0.68f,0.22f), cloth);
+        Box("MaoL", armL, new Vector3(0f,-0.74f,0f), new Vector3(0.16f,0.16f,0.18f), skin);
+        Transform armR = new GameObject("BracoR").transform; armR.SetParent(root,false);
+        armR.localPosition = new Vector3(0.40f,1.50f,0f);
+        Box("BracoRMesh", armR, new Vector3(0f,-0.34f,0f), new Vector3(0.18f,0.68f,0.22f), cloth);
+        Box("MaoR", armR, new Vector3(0f,-0.74f,0f), new Vector3(0.16f,0.16f,0.18f), skin);
+        Transform head = new GameObject("Cabeca").transform; head.SetParent(root,false);
+        head.localPosition = new Vector3(0f,1.78f,0f);
+        GameObject skull = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        skull.name = "Rosto"; skull.transform.SetParent(head,false);
+        skull.transform.localScale = new Vector3(0.42f,0.50f,0.44f);
+        skull.GetComponent<Renderer>().sharedMaterial = skin;
+        Destroy(skull.GetComponent<Collider>());
+        Box("Barba", head, new Vector3(0f,-0.16f,0.17f), new Vector3(0.34f,0.20f,0.12f), dark);
+        Box("Bone", head, new Vector3(0f,0.22f,-0.02f), new Vector3(0.46f,0.16f,0.48f), dark);
+        Box("AbaBone", head, new Vector3(0f,0.16f,0.34f), new Vector3(0.44f,0.05f,0.34f),
+            Mat(new Color(1f,0.45f,0.05f),0f,0.45f));
+        root.gameObject.AddComponent<CapsuleCollider>().height = 1.8f;
+        root.GetComponent<CapsuleCollider>().center = new Vector3(0f,0.9f,0f);
+        root.GetComponent<CapsuleCollider>().radius = 0.34f;
+        return root;
+    }
+
+    private void BuildDriver()
+    {
+        driverRoot = BuildPerson(new Vector3(6.2f, 0f, -20f), new Color(0.07f,0.08f,0.12f), 1f);
+        driverRoot.name = "PilotoMZ";
+        driverRoot.rotation = Quaternion.Euler(0f, -55f, 0f);
+        driverArmL = driverRoot.Find("BracoL");
+        driverArmR = driverRoot.Find("BracoR");
+        driverHead = driverRoot.Find("Cabeca");
+        // Farol + neon sob o carro + fumaca de drift.
+        GameObject hl = new GameObject("Farol");
+        hl.transform.SetParent(carRoot, false);
+        hl.transform.localPosition = new Vector3(0f, 0.55f, 2.2f);
+        headlight = hl.AddComponent<Light>();
+        headlight.type = LightType.Spot;
+        headlight.spotAngle = 52f;
+        headlight.range = 55f;
+        headlight.intensity = 0f;
+        headlight.color = new Color(1f, 0.94f, 0.78f);
+        underglow = Box("Neon", carRoot, new Vector3(0f, -0.24f, 0f),
+            new Vector3(2.1f, 0.04f, 4.7f),
+            Mat(new Color(0.1f,0.75f,1f), 0f, 0.3f, 2.2f));
+        underglow.SetActive(neonOn);
+        GameObject smokeGo = new GameObject("FumacaDrift");
+        smokeGo.transform.SetParent(carRoot, false);
+        smokeGo.transform.localPosition = new Vector3(0f, -0.15f, -1.6f);
+        driftSmoke = smokeGo.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = driftSmoke.main;
+        main.startLifetime = 0.9f; main.startSpeed = 1.6f;
+        main.startSize = 0.85f; main.maxParticles = 90;
+        main.startColor = new Color(0.85f,0.85f,0.88f,0.42f);
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        ParticleSystem.EmissionModule em = driftSmoke.emission;
+        em.rateOverTime = 0f;
+        ParticleSystem.ShapeModule shape = driftSmoke.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(1.5f, 0.2f, 0.5f);
+        ParticleSystemRenderer psr = smokeGo.GetComponent<ParticleSystemRenderer>();
+        psr.material = Mat(new Color(0.85f,0.85f,0.88f,0.42f));
+        psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
     private void BuildTraffic()
     {
         Color[] colors =
@@ -414,6 +556,7 @@ public class MarginalBootstrap : MonoBehaviour
         holder.transform.localPosition = new Vector3(
             -localCenter.x, -0.31f - (localCenter.y - b.size.y * 0.5f), -localCenter.z);
         modelVisual = holder;
+        ApplyPaint();
         if (proceduralVisual != null) proceduralVisual.SetActive(false);
         if (index == 0) AddSilverStripes(spec);
     }
@@ -439,6 +582,25 @@ public class MarginalBootstrap : MonoBehaviour
             Box("FaixaLateral", stripesVisual.transform, new Vector3(side * (spec.Width * 0.5f + 0.006f), 0.02f, 0f),
                 new Vector3(0.015f, 0.16f, spec.Length * 0.72f), blue);
         }
+    }
+
+    private void ApplyPaint()
+    {
+        if (modelVisual == null) return;
+        Color tint = paintColors[Mathf.Clamp(paintIndex, 0, paintColors.Length - 1)];
+        foreach (Renderer r in modelVisual.GetComponentsInChildren<Renderer>(true))
+        {
+            foreach (Material m in r.materials)
+            {
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
+                else if (m.HasProperty("_Color")) m.SetColor("_Color", tint);
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.35f);
+                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.82f);
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.82f);
+            }
+        }
+        PlayerPrefs.SetInt("MZ_PAINT", paintIndex);
+        PlayerPrefs.Save();
     }
 
     public void RegisterImpact(float impact)
@@ -485,6 +647,7 @@ public class MarginalBootstrap : MonoBehaviour
         RenderSettings.fogColor = cam.backgroundColor;
 
         UpdateTraffic();
+        UpdatePeople(daylight);
         UpdateCamera();
         AdaptResolution();
 
@@ -613,6 +776,53 @@ public class MarginalBootstrap : MonoBehaviour
         }
     }
 
+    private void UpdatePeople(float daylight)
+    {
+        float t = Time.unscaledTime;
+        if (driverRoot != null)
+        {
+            // Piloto acompanha o carro na garagem e fica no posto na rua.
+            Vector3 target = garageOpen
+                ? carRoot.position + carRoot.right * 2.6f + carRoot.forward * 0.6f
+                : new Vector3(6.2f, 0f, -20f);
+            target.y = 0f;
+            driverRoot.position = Vector3.Lerp(driverRoot.position, target,
+                1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));
+            Vector3 look = carRoot.position - driverRoot.position; look.y = 0f;
+            if (look.sqrMagnitude > 0.01f)
+                driverRoot.rotation = Quaternion.Slerp(driverRoot.rotation,
+                    Quaternion.LookRotation(look, Vector3.up),
+                    1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));
+            driverRoot.localScale = Vector3.one * (1f + Mathf.Sin(t * 2.1f) * 0.008f);
+            if (driverArmL != null) driverArmL.localRotation =
+                Quaternion.Euler(Mathf.Sin(t * 1.7f) * 7f, 0f, 6f);
+            if (driverArmR != null) driverArmR.localRotation =
+                Quaternion.Euler(garageOpen ? -125f + Mathf.Sin(t * 5f) * 18f
+                    : Mathf.Cos(t * 1.7f) * 7f, 0f, -6f);
+            if (driverHead != null) driverHead.localRotation =
+                Quaternion.Euler(0f, Mathf.Sin(t * 0.7f) * 14f, 0f);
+        }
+        for (int i = 0; i < pedestrians.Count; i++)
+        {
+            Transform ped = pedestrians[i];
+            float dir = i % 2 == 0 ? 1f : -1f;
+            ped.position += Vector3.right * dir * Time.deltaTime * 1.25f;
+            if (ped.position.x > 70f) ped.position = new Vector3(-70f, 0f, ped.position.z);
+            if (ped.position.x < -70f) ped.position = new Vector3(70f, 0f, ped.position.z);
+            ped.rotation = Quaternion.Euler(0f, dir > 0f ? 90f : -90f, 0f);
+            ped.position = new Vector3(ped.position.x,
+                Mathf.Abs(Mathf.Sin(t * 5f + i)) * 0.05f, ped.position.z);
+        }
+        if (headlight != null) headlight.intensity = daylight < 0.45f ? 260f : 0f;
+        if (underglow != null) underglow.SetActive(neonOn && daylight < 0.75f);
+        if (driftSmoke != null)
+        {
+            float rSpeed = Mathf.Abs(Vector3.Dot(rb.linearVelocity, carRoot.right));
+            ParticleSystem.EmissionModule em = driftSmoke.emission;
+            em.rateOverTime = (!garageOpen && rSpeed > 4f) ? 55f : 0f;
+        }
+    }
+
     private void UpdateTraffic()
     {
         // Loop retangular pelas ruas principais (x/z = +/-120).
@@ -636,7 +846,15 @@ public class MarginalBootstrap : MonoBehaviour
 
     private void UpdateCamera()
     {
-        if (cameraMode == 1)
+        if (garageOpen)
+        {
+            float a = Time.unscaledTime * 0.35f;
+            Vector3 center = carRoot.position + Vector3.up * 0.8f;
+            cam.transform.position = center + new Vector3(Mathf.Sin(a) * 8.5f, 2.6f, Mathf.Cos(a) * 8.5f);
+            cam.transform.rotation = Quaternion.LookRotation(center - cam.transform.position, Vector3.up);
+            cam.fieldOfView = 55f;
+        }
+        else if (cameraMode == 1)
         {
             Vector3 pos = carRoot.TransformPoint(new Vector3(-0.42f, 0.78f, -0.15f));
             cam.transform.position = pos;
@@ -762,19 +980,21 @@ public class MarginalBootstrap : MonoBehaviour
 
     private void DrawGarage(float w, float h)
     {
-        Rect panel = new Rect(w * 0.5f - 330f, h * 0.5f - 310f, 660f, 620f);
+        Rect panel = new Rect(w * 0.5f - 350f, 18f, 700f, h - 36f);
         GUI.Box(panel, "");
         GUI.Label(new Rect(panel.x + 24f, panel.y + 14f, 600f, 42f), "GARAGEM - tudo gratis jogando", titleStyle);
         GUI.Label(new Rect(panel.x + 24f, panel.y + 60f, 600f, 28f),
             "Creditos: " + credits + " (drift, checkpoints e distancia)", smallStyle);
         for (int i = 0; i < cars.Length; i++)
         {
-            float y = panel.y + 96f + i * 50f;
-            string label = cars[i].Name + "  " + Mathf.RoundToInt(cars[i].TopSpeed * 3.6f) + " km/h";
-            GUI.Label(new Rect(panel.x + 24f, y + 8f, 360f, 32f), label, smallStyle);
+            int col = i % 2, row = i / 2;
+            float x = panel.x + 24f + col * 338f;
+            float y = panel.y + 92f + row * 44f;
+            GUI.Label(new Rect(x, y + 6f, 196f, 32f),
+                cars[i].Name + " " + Mathf.RoundToInt(cars[i].TopSpeed * 3.6f) + "km/h", smallStyle);
             string action = i == selectedCar ? "USANDO" :
-                (Owned(i) ? "USAR" : "LIBERAR " + cars[i].Cost);
-            if (GUI.Button(new Rect(panel.x + 420f, y, 210f, 42f), action, buttonStyle))
+                (Owned(i) ? "USAR" : "" + cars[i].Cost);
+            if (GUI.Button(new Rect(x + 202f, y, 112f, 38f), action, buttonStyle))
             {
                 if (Owned(i)) { selectedCar = i; ApplyCarSpec(); }
                 else if (credits >= cars[i].Cost)
@@ -787,7 +1007,7 @@ public class MarginalBootstrap : MonoBehaviour
                 }
             }
         }
-        float ty = panel.y + 96f + cars.Length * 50f + 8f;
+        float ty = panel.y + 92f + ((cars.Length + 1) / 2) * 44f + 6f;
         GUI.Label(new Rect(panel.x + 24f, ty, 600f, 28f),
             "Tuning (creditos do jogo): Motor " + tuneEngine + "/5  Pneus " + tuneTires +
             "/5  Suspensao " + tuneSuspension + "/5", smallStyle);
@@ -797,6 +1017,20 @@ public class MarginalBootstrap : MonoBehaviour
             BuyTune(ref tuneTires);
         if (GUI.Button(new Rect(panel.x + 436f, ty + 36f, 190f, 46f), "SUSPENSAO +", buttonStyle))
             BuyTune(ref tuneSuspension);
+        if (GUI.Button(new Rect(panel.x + 24f, ty + 92f, 200f, 46f), "PINTURA", buttonStyle))
+        {
+            paintIndex = (paintIndex + 1) % paintColors.Length;
+            ApplyPaint();
+        }
+        if (GUI.Button(new Rect(panel.x + 240f, ty + 92f, 200f, 46f),
+            neonOn ? "NEON ON" : "NEON OFF", buttonStyle))
+        {
+            neonOn = !neonOn;
+            PlayerPrefs.SetInt("MZ_NEON", neonOn ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+        GUI.Label(new Rect(panel.x + 456f, ty + 100f, 220f, 32f),
+            "Piloto MZ ao lado do carro", smallStyle);
         int repairCost = Mathf.RoundToInt(damage * 3000f);
         string repairLabel = damage > 0.02f ? "REPARAR " + repairCost : "SEM DANO";
         if (GUI.Button(new Rect(panel.x + 24f, panel.yMax - 62f, 200f, 48f), repairLabel, buttonStyle))
