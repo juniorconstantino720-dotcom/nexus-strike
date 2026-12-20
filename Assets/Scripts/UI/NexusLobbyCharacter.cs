@@ -38,6 +38,7 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     private bool presentationActive = true;
     private float phase;
     private float operatorBaseScale = 1.45f;
+    private float baseYaw; // 352: yaw mundial do operador (em pe)
     private float userYaw;
     private bool touchDragging;
     private Vector2 lastTouchPosition;
@@ -527,19 +528,58 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
     }
     private void PositionInFrontOf(Camera camera)
     {
-        if(pivot==null||camera==null||model==null)return;
-        pivot.position=camera.transform.position+camera.transform.forward*3.05f+Vector3.down*.60f;
-        pivot.rotation=Quaternion.Euler(0f,camera.transform.eulerAngles.y+160f,0f); // 306: frente 3/4 de verdade (332 era costas)
-        Renderer[] renderers=model.GetComponentsInChildren<Renderer>();
-        if(renderers.Length==0){pivot.localScale=Vector3.one*1.45f;return;}
-        Bounds bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
-        float visibleHeight=2f*Mathf.Tan(camera.fieldOfView*.5f*Mathf.Deg2Rad)*3.05f;
-        float scale=Mathf.Clamp(visibleHeight*.88f/Mathf.Max(.1f,bounds.size.y),.8f,2.2f);
-        operatorBaseScale=scale;
-        pivot.localScale=Vector3.one*scale;
-        bounds=renderers[0].bounds;for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
-        float pedestalTop=camera.transform.TransformPoint(new Vector3(0f,-1.20f,3.15f)).y;
-        pivot.position+=Vector3.up*(pedestalTop-bounds.min.y);
+        if (pivot == null || camera == null || model == null) return;
+        pivot.position = camera.transform.position
+            + camera.transform.forward * 3.05f + Vector3.down * .60f;
+        // 352: rotacao MUNDIAL so em yaw. Antes o Update escrevia
+        // localRotation e o operador herdava pitch/roll do pai/
+        // camera pos-partida (cabeca baixa / fora do quadro).
+        baseYaw = camera.transform.eulerAngles.y + 160f;
+        pivot.rotation = Quaternion.Euler(0f, baseYaw, 0f);
+        // Bounds so do que esta visivel: renderer desligado do
+        // prefab nao pode empurrar o operador pra fora da tela.
+        Bounds bounds = new Bounds(pivot.position, Vector3.zero);
+        bool hasBounds = false;
+        Renderer[] renderers =
+            model.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null || !r.enabled ||
+                !r.gameObject.activeInHierarchy)
+                continue;
+            if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
+            else bounds.Encapsulate(r.bounds);
+        }
+        if (!hasBounds || bounds.size.y < .1f)
+        {
+            operatorBaseScale = 1.45f;
+            pivot.localScale = Vector3.one * operatorBaseScale;
+            return;
+        }
+        float visibleHeight = 2f * Mathf.Tan(
+            camera.fieldOfView * .5f * Mathf.Deg2Rad) * 3.05f;
+        float scale = Mathf.Clamp(
+            visibleHeight * .88f / Mathf.Max(.1f, bounds.size.y),
+            .8f, 2.2f);
+        operatorBaseScale = scale;
+        pivot.localScale = Vector3.one * scale;
+        bounds = new Bounds(pivot.position, Vector3.zero);
+        hasBounds = false;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null || !r.enabled ||
+                !r.gameObject.activeInHierarchy)
+                continue;
+            if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
+            else bounds.Encapsulate(r.bounds);
+        }
+        if (!hasBounds) return;
+        float pedestalTop =
+            camera.transform.TransformPoint(
+                new Vector3(0f, -1.20f, 3.15f)).y;
+        pivot.position += Vector3.up * (pedestalTop - bounds.min.y);
     }
 
 
@@ -596,7 +636,8 @@ public sealed class NexusLobbyCharacter : MonoBehaviour
         // 306: operador firme de frente, so gira com o arraste do
         // jogador. Sem respiracao/escala oscilando (piscada).
         pivot.localScale = Vector3.one * operatorBaseScale;
-        pivot.localRotation = Quaternion.Euler(0f, 160f + userYaw, 0f);
+        // 352: mundial, so yaw - sempre em pe, de frente.
+        pivot.rotation = Quaternion.Euler(0f, baseYaw + userYaw, 0f);
     }
 
     private static bool IsOperatorTouch(Vector2 position)

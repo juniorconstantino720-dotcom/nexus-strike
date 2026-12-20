@@ -50,6 +50,13 @@ using UnityEngine.Rendering;
 /// Meshy (sem rig) tem os bracos dobrados na malha (deformacao
 /// por vertice em volta do ombro/cotovelo, cache compartilhado)
 /// mirando com rifle CC0 no peito; pernas em passada nos bots.
+/// 352: lobby vazio/cabeca baixa no video da 351 - o loop de
+/// vestir bots tambem vestia o operador do lobby como bot
+/// (layer 0, fora da camera do lobby que so ve a layer 5) e o
+/// soldado do lobby so era anexado 1x no boot; Hide() destroi
+/// o pivot e, ao voltar da partida, ninguem revestia. Agora o
+/// operador e excluido do loop de bots e um loop proprio
+/// reveste/forca layer 5 e rotacao em pe a cada segundo.
 /// Qualquer falha de
 /// carga mantem o visual anterior intacto (fallback). Nao toca
 /// assinatura/login/gameplay, sem vibracao.
@@ -79,6 +86,8 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     private readonly HashSet<GameObject> dressingBots =
         new HashSet<GameObject>();
     private GltfImport soldierImport;
+    private GltfImport lobbyImport;
+    private bool lobbyAttaching;
     private GltfImport botRifleImport;
     private bool soldierLoadFailed;
 
@@ -173,7 +182,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         if (knife != null)
             await AttachKnifeAsync(knife, hands, riggedHands);
 
-        await AttachLobbySoldierAsync();
+        _ = LobbySoldierLoopAsync(); // 352: reveste a cada Show()
         await PlaceFree3DPropsAsync();
         Debug.Log("NEXUS: armas CC0 + maos rigadas CC0 + lobby/bots Meshy integrados.");
     }
@@ -672,9 +681,23 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         }
     }
 
+    // 352: o operador do lobby e instancia do prefab de bot (tem
+    // NexusBotAI/damageable), mas NAO e bot de partida: vesti-lo
+    // aqui punha o corpo na layer 0 e a camera do lobby (so
+    // layer 5) nao via ninguem no centro (video 351).
+    private static bool IsLobbyOperator(GameObject go)
+    {
+        for (Transform t = go != null ? go.transform : null;
+             t != null; t = t.parent)
+            if (t.name == "NEXUS_Lobby_Operator_Model" ||
+                t.name == "NEXUS_Lobby_Operator")
+                return true;
+        return false;
+    }
+
     private async Task EnsureBotDressedAsync(GameObject bot)
     {
-        if (bot == null)
+        if (bot == null || IsLobbyOperator(bot))
             return;
         GameObject dressed = FindChild(bot.transform,
             "NEXUS_Meshy_BotSoldier");
@@ -1052,80 +1075,153 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         }
     }
 
-    private async Task AttachLobbySoldierAsync()
+    // 352: loop do operador do lobby. Hide() destroi o pivot;
+    // cada Show() cria um modelo novo sem o soldado Meshy, e o
+    // anexo unico do boot nunca voltava (lobby vazio ao retornar
+    // da partida). Aqui: modelo sem soldado reveste; com
+    // soldado, forca ativo/layer 5/em pe (sem pitch/roll herdado
+    // de camera/pivot = cabeca baixa).
+    private async Task LobbySoldierLoopAsync()
     {
-        GameObject model = null;
-        for (int i = 0; i < 40 && model == null; i++)
+        while (this != null)
         {
-            model = GameObject.Find("NEXUS_Lobby_Operator_Model");
-            if (model == null)
-                await Task.Delay(250);
+            try
+            {
+                GameObject model =
+                    GameObject.Find("NEXUS_Lobby_Operator_Model");
+                if (model != null)
+                {
+                    // Residuo de vestido-como-bot sai fora.
+                    GameObject asBot = FindChild(model.transform,
+                        "NEXUS_Meshy_BotSoldier");
+                    if (asBot != null)
+                        UnityEngine.Object.Destroy(asBot);
+                    GameObject holder = FindChild(model.transform,
+                        "NEXUS_Meshy_Soldado");
+                    if (holder == null)
+                    {
+                        if (!lobbyAttaching)
+                            await AttachLobbySoldierAsync(model);
+                    }
+                    else
+                    {
+                        if (!holder.activeSelf) holder.SetActive(true);
+                        holder.transform.localRotation =
+                            Quaternion.identity;
+                        Transform[] parts = holder
+                            .GetComponentsInChildren<Transform>(true);
+                        for (int i = 0; i < parts.Length; i++)
+                        {
+                            parts[i].gameObject.layer = 5;
+                            if (!parts[i].gameObject.activeSelf)
+                                parts[i].gameObject.SetActive(true);
+                        }
+                        Renderer[] rs = holder
+                            .GetComponentsInChildren<Renderer>(true);
+                        for (int i = 0; i < rs.Length; i++)
+                            if (rs[i] != null && !rs[i].enabled)
+                                rs[i].enabled = true;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("NEXUS Meshy: lobby falhou. " +
+                    e.Message);
+            }
+            await Task.Delay(1000);
         }
-        if (model == null)
-            return;
+    }
 
-        GltfImport gltf = await LoadAsync("soldado-fps");
-        if (gltf == null)
-            gltf = await LoadAsync("Free3D/soldado-rigado");
-        if (gltf == null)
+    private async Task AttachLobbySoldierAsync(GameObject model)
+    {
+        if (model == null || lobbyAttaching)
             return;
-
-        bool wasActive = model.activeSelf;
-        model.SetActive(true);
+        lobbyAttaching = true;
         try
         {
-            Bounds original = WorldBounds(model);
-            GameObject holder = await InstantiateAsync(
-                gltf, model.transform, "NEXUS_Meshy_Soldado");
-            if (holder == null)
-                return;
-
-            // 306: quem vira de frente e o pivot do lobby (160 graus);
-            // o GLB fica na orientacao natural dele.
-            holder.transform.localRotation = Quaternion.identity;
-
-            Bounds bounds = WorldBounds(holder);
-            if (bounds.size.y < 0.01f)
+            if (lobbyImport == null)
             {
-                UnityEngine.Object.Destroy(holder);
+                lobbyImport = await LoadAsync("soldado-fps");
+                if (lobbyImport == null)
+                    lobbyImport = await LoadAsync(
+                        "Free3D/soldado-rigado");
+            }
+            if (lobbyImport == null || model == null)
                 return;
-            }
-            float targetHeight = original.size.y > 0.5f
-                ? Mathf.Clamp(original.size.y, 1.55f, 1.95f)
-                : 1.80f;
-            float scale = targetHeight / bounds.size.y;
-            holder.transform.localScale = Vector3.one * scale;
+            GltfImport gltf = lobbyImport;
 
-            bounds = WorldBounds(holder);
-            Vector3 anchor = original.size.y > 0.5f
-                ? new Vector3(original.center.x, original.min.y, original.center.z)
-                : model.transform.position;
-            holder.transform.position += new Vector3(
-                anchor.x - bounds.center.x,
-                anchor.y - bounds.min.y,
-                anchor.z - bounds.center.z);
-            PoseMeshySoldier(holder, false);
-            TuneRenderers(holder, true);
-            Animation lobbyAnim =
-                holder.GetComponentInChildren<Animation>(true);
-            if (lobbyAnim != null)
-                PlayClip(lobbyAnim, "Idle", 1f);
-            await AttachBotRifleAsync(holder);
-
-            // Um personagem so no lobby: original sai, Meshy fica.
-            for (int i = model.transform.childCount - 1; i >= 0; i--)
+            bool wasActive = model.activeSelf;
+            model.SetActive(true);
+            try
             {
-                Transform child = model.transform.GetChild(i);
-                if (!child.name.StartsWith("NEXUS_Meshy_"))
-                    child.gameObject.SetActive(false);
+                Bounds original = WorldBounds(model);
+                GameObject holder = await InstantiateAsync(
+                    gltf, model.transform, "NEXUS_Meshy_Soldado");
+                if (holder == null || model == null)
+                    return;
+
+                // 306: quem vira de frente e o pivot do lobby
+                // (160 graus); o GLB fica na orientacao natural.
+                holder.transform.localRotation = Quaternion.identity;
+                holder.transform.localPosition = Vector3.zero;
+
+                Bounds bounds = WorldBounds(holder);
+                if (bounds.size.y < 0.01f)
+                {
+                    UnityEngine.Object.Destroy(holder);
+                    return;
+                }
+                float targetHeight = original.size.y > 0.5f
+                    ? Mathf.Clamp(original.size.y, 1.55f, 1.95f)
+                    : 1.80f;
+                float scale = targetHeight / bounds.size.y;
+                holder.transform.localScale = Vector3.one * scale;
+
+                bounds = WorldBounds(holder);
+                Vector3 anchor = original.size.y > 0.5f
+                    ? new Vector3(original.center.x,
+                        original.min.y, original.center.z)
+                    : model.transform.position;
+                holder.transform.position += new Vector3(
+                    anchor.x - bounds.center.x,
+                    anchor.y - bounds.min.y,
+                    anchor.z - bounds.center.z);
+                PoseMeshySoldier(holder, false);
+                TuneRenderers(holder, true);
+                Animation lobbyAnim =
+                    holder.GetComponentInChildren<Animation>(true);
+                if (lobbyAnim != null)
+                {
+                    lobbyAnim.cullingType =
+                        AnimationCullingType.AlwaysAnimate;
+                    PlayClip(lobbyAnim, "Idle", 1f);
+                }
+                await AttachBotRifleAsync(holder);
+                if (model == null)
+                    return;
+
+                // Um personagem so no lobby: original sai, Meshy fica.
+                for (int i = model.transform.childCount - 1; i >= 0; i--)
+                {
+                    Transform child = model.transform.GetChild(i);
+                    if (!child.name.StartsWith("NEXUS_Meshy_"))
+                        child.gameObject.SetActive(false);
+                }
+                Transform[] all =
+                    holder.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < all.Length; i++)
+                    all[i].gameObject.layer = 5; // camada do lobby
             }
-            Transform[] all = holder.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < all.Length; i++)
-                all[i].gameObject.layer = 5; // camada do lobby (R285)
+            finally
+            {
+                if (model != null)
+                    model.SetActive(wasActive);
+            }
         }
         finally
         {
-            model.SetActive(wasActive);
+            lobbyAttaching = false;
         }
     }
 
