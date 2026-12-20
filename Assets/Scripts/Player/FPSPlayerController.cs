@@ -61,6 +61,9 @@ public class FPSPlayerController : MonoBehaviour
     private Vector3 slideDirection;
     private readonly Collider[] standCheckResults = new Collider[12];
     private float trauma;
+    private float strafeLean;
+    private float landDip;
+    private float lookRoll;
     private float cameraBobPhase;
     private bool wasGrounded = true;
     private float nextAimAssistScanAt;
@@ -232,8 +235,20 @@ public class FPSPlayerController : MonoBehaviour
             float shakeYaw = Mathf.Sin(shakeTime * 1.7f) * maxShakeYaw * shake;
             float shakeRoll = Mathf.Sin(shakeTime * 1.1f) * maxShakeRoll * shake;
 
+            // 354 realista (padroes de FPS, codigo proprio): lean ao
+            // strafar, roll de inercia do olhar e dip de pouso.
+            float strafeLocal = transform.InverseTransformDirection(
+                planarVelocity).x;
+            strafeLean = Mathf.Lerp(strafeLean,
+                Mathf.Clamp(-strafeLocal * 0.38f, -2.4f, 2.4f),
+                7f * Time.deltaTime);
+            lookRoll = Mathf.Lerp(lookRoll,
+                Mathf.Clamp(-look.x * 0.55f, -1.6f, 1.6f),
+                6f * Time.deltaTime);
+            landDip = Mathf.MoveTowards(landDip, 0f, 0.55f * Time.deltaTime);
             playerCamera.localRotation = Quaternion.Euler(
-                pitch - recoilPitch + shakePitch, shakeYaw, shakeRoll);
+                pitch - recoilPitch + shakePitch + landDip * 22f, shakeYaw,
+                shakeRoll + strafeLean + lookRoll);
             Vector3 cameraPosition = cameraStartLocalPosition;
             if (crouching || sliding)
                 cameraPosition.y -= crouchCameraDrop;
@@ -250,6 +265,14 @@ public class FPSPlayerController : MonoBehaviour
                 if (aiming) amplitude *= 0.30f;
                 cameraPosition.y += Mathf.Sin(cameraBobPhase * 2f) * amplitude;
                 cameraPosition.x += Mathf.Cos(cameraBobPhase) * amplitude * 0.24f;
+            }
+            cameraPosition.y -= landDip;
+            if (aiming && controller.isGrounded && horizontalSpeed < 1.2f)
+            {
+                // Respiracao no ADS: micro movimento, some ao andar.
+                float breath = IsScoped ? 1.6f : 1f;
+                cameraPosition.y += Mathf.Sin(Time.time * 1.7f) * 0.0038f * breath;
+                cameraPosition.x += Mathf.Cos(Time.time * 1.13f) * 0.0028f * breath;
             }
             cameraPosition += new Vector3(shakeYaw * 0.0018f, shakePitch * 0.0018f, 0f);
             playerCamera.localPosition = Vector3.Lerp(
@@ -329,8 +352,12 @@ public class FPSPlayerController : MonoBehaviour
         if (controller.isGrounded)
             lastGroundedAt = Time.time;
 
-        if (controller.isGrounded && verticalVelocity < -9f && !wasGrounded)
-            AddTrauma(Mathf.Clamp01((-verticalVelocity - 9f) / 14f) * 0.35f);
+        if (controller.isGrounded && verticalVelocity < -4f && !wasGrounded)
+        {
+            landDip = Mathf.Clamp((-verticalVelocity - 4f) * 0.008f, 0f, 0.085f);
+            if (verticalVelocity < -9f)
+                AddTrauma(Mathf.Clamp01((-verticalVelocity - 9f) / 14f) * 0.35f);
+        }
         wasGrounded = controller.isGrounded;
         if (controller.isGrounded && verticalVelocity < 0f)
             verticalVelocity = -2f;

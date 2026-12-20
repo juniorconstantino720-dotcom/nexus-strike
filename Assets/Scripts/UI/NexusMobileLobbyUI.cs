@@ -1359,7 +1359,7 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
     private void DrawSettingsContent(float x, float contentTop, float contentW,
         float contentHeight, float z)
     {
-        float unit = Mathf.Clamp(contentHeight / 8.4f, 30f * z, 56f * z);
+        float unit = Mathf.Clamp(contentHeight / 8.95f, 30f * z, 56f * z);
         bool twoColumns = contentW >= 620f;
         float colW = twoColumns ? (contentW - 42f * z) * 0.5f : contentW - 28f * z;
         float leftX = x + 14f * z;
@@ -1506,6 +1506,17 @@ public sealed class NexusMobileLobbyUI : MonoBehaviour
                 new Color(1f, 0.55f, 0.50f, 1f), TextAnchor.MiddleCenter));
         if (GUI.Button(signBtn, GUIContent.none, GUIStyle.none))
             SignOut();
+
+        // 354 creditos dos assets livres usados no jogo.
+        string creditsLine =
+            "CRÉDITOS: Meshy CC BY 4.0  •  Polyy.AI armas CC0  •  " +
+            "Drillimpact mãos CC0  •  vinish.dev soldado CC BY 4.0  •  @junior9yz";
+        GUI.Label(new Rect(x + 14f * z, bottomY + rowH + 5f * z,
+                contentW - 28f * z, 18f * z), creditsLine,
+            FitLabel(creditsLine, contentW - 28f * z,
+                Mathf.RoundToInt(10f * z), Mathf.RoundToInt(7f * z),
+                new Color(0.62f, 0.72f, 0.76f, 0.95f),
+                TextAnchor.MiddleCenter));
     }
 
     private float DrawSettingsSlider(float x, float y, float w, float unit,
