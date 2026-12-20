@@ -3,7 +3,7 @@ name: MARGINAL ZERO - IPA iOS (Unity / GameCI)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [marginal-zero]
 
 concurrency:
   group: marginal-zero-ios-${{ github.ref }}
@@ -34,7 +34,7 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
           if [ -z "$UNITY_LICENSE" ] && { [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; }; then
-            echo "::error::Faltam secrets neste repo: adicione UNITY_EMAIL e UNITY_PASSWORD (mesma conta Unity do Nexus) em Settings > Secrets and variables > Actions do marginal-zero. Valores do nexus-strike nao sao copiaveis."
+            echo "::error::Faltam secrets Unity no nexus-strike."
             exit 1
           fi
           echo "Secrets do Unity presentes."
@@ -61,9 +61,9 @@ jobs:
 
       - name: Preparar assinatura (profile do Marginal Zero)
         env:
-          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
-          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_P12_BASE64: ${{ secrets.MARGINAL_IOS_P12_BASE64 }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.MARGINAL_IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.MARGINAL_IOS_P12_PASSWORD }}
         run: |
           set -euo pipefail
           : "${IOS_P12_BASE64:?Secret IOS_P12_BASE64 nao encontrado}"
@@ -164,55 +164,10 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/marginal-signing.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/marginal.p12" "$RUNNER_TEMP/marginal.mobileprovision"
 
-      - name: Publicar release e atualizar source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          RUN="${{ github.run_number }}"
-          TAG="ios-build-$RUN"
-          SIZE="$(stat -f%z build/MARGINAL-ZERO.ipa)"
-          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/MARGINAL-ZERO.ipa"
-          gh release create "$TAG" build/MARGINAL-ZERO.ipa \
-            --title "Marginal Zero 0.1.$RUN" \
-            --notes "IPA assinada (profile Marginal Zero, expira em 7 dias da emissao). Bundle fixo: $BUNDLE_ID" \
-            || gh release upload "$TAG" build/MARGINAL-ZERO.ipa --clobber
-          python3 - "$RUN" "$SIZE" "$URL" <<'PY'
-          import json, sys, datetime
-          run, size, url = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
-          path = "docs/source.json"
-          with open(path, encoding="utf-8") as f:
-              src = json.load(f)
-          app = src["apps"][0]
-          versions = app.get("versions", [])
-          # Anti-downgrade: nunca publicar build menor que a atual.
-          current = max([int(v.get("buildVersion", 0)) for v in versions] or [0])
-          if run >= current:
-              entry = {
-                  "version": f"0.1.{run}",
-                  "buildVersion": str(run),
-                  "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                  "downloadURL": url,
-                  "size": size,
-                  "minOSVersion": "15.0",
-              }
-              versions = [v for v in versions if int(v.get("buildVersion", 0)) != run]
-              versions.insert(0, entry)
-              app["versions"] = versions[:5]
-              with open(path, "w", encoding="utf-8") as f:
-                  json.dump(src, f, indent=2, ensure_ascii=False)
-                  f.write("\n")
-              print("source atualizada:", entry)
-          else:
-              print("anti-downgrade: mantida build", current)
-          PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/source.json
-          if git diff --cached --quiet; then
-            echo "Source sem mudanca."
-          else
-            git commit -m "source: Marginal Zero 0.1.$RUN [skip ci]"
-            git push
-          fi
-          echo "IPA: $URL ($SIZE bytes)"
+      - name: Publicar IPA como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MARGINAL-ZERO-IPA-${{ github.run_number }}
+          path: build/MARGINAL-ZERO.ipa
+          if-no-files-found: error
+          retention-days: 7
