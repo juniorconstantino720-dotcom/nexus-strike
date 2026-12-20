@@ -47,16 +47,18 @@ public sealed class NexusCompetitive : MonoBehaviour
             if (FpsAverage < FpsMinimum) FpsMinimum = FpsAverage;
             fpsWindow = 0f; fpsFrames = 0;
         }
-        if (!mapBuilt) { mapBuilt = true; BuildRouteCover(); FirstSession(); }
+        if (!mapBuilt) { mapBuilt = true; FixExactSceneObjects(); BuildRouteCover(); FirstSession(); }
         // 358: props 3D prontos chegam async depois do primeiro
         // frame da partida; revestir superficies/cones algumas
         // vezes (idempotente) pega bloco laranja/container que
         // nasceu depois do scan unico (prints 357).
-        if (dressPasses < 3 && Time.unscaledTime >= nextDressAt)
+        // 359: uma passada extra so (props async); scan da cena
+        // inteira a cada 5s era travada periodica no print 358.
+        if (dressPasses < 1 && Time.unscaledTime >= nextDressAt)
         {
             nextDressAt = Time.unscaledTime + 5f;
             dressPasses++;
-            FixConeFoliage();
+            FixExactSceneObjects();
             DressFlatSurfaces();
         }
         // Quick comms (keyboard; mobile uses HUD banners already).
@@ -75,6 +77,136 @@ public sealed class NexusCompetitive : MonoBehaviour
             PlayerPrefs.Save();
             NexusAccountProgression.AddXP(100);
             NexusStandoffHUD.ShowBanner("BEM-VINDO! +100 XP - JOGUE O TREINO", 3f);
+        }
+    }
+
+    // 359 prints 358: objetos EXATOS da cena (nome/caminho
+    // conferidos no SampleScene.unity), sem scan por cor.
+    // Causa raiz de "continua igual": BuildRouteCover retornava
+    // cedo sem Site_A/Site_B na cena e o dress nunca rodava.
+    private static bool exactObjectsFixed;
+    private static void FixExactSceneObjects()
+    {
+        // Duplicado solto na raiz em (0,0.875,4): corpo verde
+        // deitado atras do container. Fora de bot/alvo/lobby.
+        GameObject loose = GameObject.Find("Nexus_Soldier_Visual_Check");
+        if (loose != null)
+        {
+            Animator[] anims = loose.GetComponentsInChildren<Animator>(true);
+            for (int i = 0; i < anims.Length; i++)
+                if (anims[i] != null) anims[i].enabled = false;
+            Renderer[] rs = loose.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rs.Length; i++)
+                if (rs[i] != null) rs[i].enabled = false;
+            loose.SetActive(false);
+        }
+        // Container vermelho gigante = Kenney shipping-container-a
+        // (Industrial_Container_A/B, escala 7,3) + containers do
+        // perimetro e Container_Main/ribs do bloco de treino.
+        Material rust = NexusBootstrap.GetLitMaterial(
+            new Color(0.36f, 0.30f, 0.26f));
+        Material olive = NexusBootstrap.GetLitMaterial(
+            new Color(0.30f, 0.33f, 0.25f));
+        string[] containers =
+        {
+            "Industrial_Container_A", "Industrial_Container_B",
+            "NEXUS_Container_East_01", "NEXUS_Container_East_02",
+            "NEXUS_Container_East_03", "NEXUS_Container_West_01",
+            "NEXUS_Container_West_02", "NEXUS_Container_West_03"
+        };
+        for (int i = 0; i < containers.Length; i++)
+        {
+            GameObject go = GameObject.Find(containers[i]);
+            if (go == null) continue;
+            Renderer[] rs = go.GetComponentsInChildren<Renderer>(true);
+            for (int j = 0; j < rs.Length; j++)
+            {
+                if (rs[j] == null) continue;
+                if (rust != null) rs[j].sharedMaterial = rust;
+                rs[j].shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            if (go.GetComponentInChildren<Collider>(true) == null &&
+                rs.Length > 0)
+            {
+                Bounds b = rs[0].bounds;
+                for (int j = 1; j < rs.Length; j++) b.Encapsulate(rs[j].bounds);
+                BoxCollider col = go.AddComponent<BoxCollider>();
+                Vector3 s = go.transform.lossyScale;
+                col.center = go.transform.InverseTransformPoint(b.center);
+                col.size = new Vector3(
+                    b.size.x / Mathf.Max(0.001f, Mathf.Abs(s.x)),
+                    b.size.y / Mathf.Max(0.001f, Mathf.Abs(s.y)),
+                    b.size.z / Mathf.Max(0.001f, Mathf.Abs(s.z)));
+            }
+        }
+        GameObject main = GameObject.Find("Container_Main");
+        if (main != null && olive != null)
+        {
+            Renderer r = main.GetComponent<Renderer>();
+            if (r != null) r.sharedMaterial = olive;
+        }
+        // Arvore cone = Kenney_Street_Tree_00..05 (escala 6,5):
+        // copa escura achatada, sem cone verde neon.
+        Material leaf = NexusBootstrap.GetLitMaterial(
+            new Color(0.16f, 0.22f, 0.13f));
+        Material trunk = NexusBootstrap.GetLitMaterial(
+            new Color(0.30f, 0.23f, 0.16f));
+        for (int i = 0; i < 6; i++)
+        {
+            GameObject tree = GameObject.Find(
+                "Kenney_Street_Tree_0" + i);
+            if (tree == null) continue;
+            Renderer[] rs = tree.GetComponentsInChildren<Renderer>(true);
+            for (int j = 0; j < rs.Length; j++)
+            {
+                if (rs[j] == null) continue;
+                bool tall = rs[j].bounds.size.y >
+                    Mathf.Max(rs[j].bounds.size.x, rs[j].bounds.size.z);
+                Material m = tall ? trunk : leaf;
+                if (m != null) rs[j].sharedMaterial = m;
+                rs[j].shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            if (!exactObjectsFixed)
+            {
+                Vector3 sc = tree.transform.localScale;
+                tree.transform.localScale =
+                    new Vector3(sc.x * 1.5f, sc.y * 0.72f, sc.z * 1.5f);
+            }
+        }
+        // 359 FPS estrutural: 681 renderers, todos projetando
+        // sombra, nenhum static. Decor pequeno nao projeta;
+        // bloco/distrito staticos combinam (draw calls caem
+        // para ~n. de materiais). Uma vez so.
+        if (!exactObjectsFixed)
+        {
+            exactObjectsFixed = true;
+            Renderer[] all =
+                FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            for (int i = 0; i < all.Length; i++)
+            {
+                Renderer r = all[i];
+                if (r == null || r is SkinnedMeshRenderer) continue;
+                if (r.GetComponentInParent<NexusBotAI>() != null) continue;
+                if (r.GetComponentInParent<Camera>() != null) continue;
+                Bounds b = r.bounds;
+                float biggest = Mathf.Max(b.size.x,
+                    Mathf.Max(b.size.y, b.size.z));
+                if (biggest < 3f || b.size.y < 0.5f)
+                    r.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            string[] roots =
+            {
+                "Urban_Training_Block", "NEXUS_Urban_District_Expansion"
+            };
+            for (int i = 0; i < roots.Length; i++)
+            {
+                GameObject root = GameObject.Find(roots[i]);
+                if (root != null)
+                    StaticBatchingUtility.Combine(root);
+            }
         }
     }
 

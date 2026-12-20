@@ -65,7 +65,20 @@ public static class NexusMobilePerformance
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
         for (int i = 0; i < cameras.Length; i++)
             if (cameras[i] != null)
+            {
                 cameras[i].allowHDR = false; // Round 285: 30 FPS a 68% no print
+                // 359: far 1000 desenhava distrito/perimetro
+                // inteiro; 240 cobre o perimetro de 200 m.
+                if (cameras[i].farClipPlane > 240f)
+                    cameras[i].farClipPlane = 240f;
+            }
+        // 359: 2 point lights (intensidade 35) cobravam por
+        // objeto em tudo; lampada emissiva fica, luz extra sai.
+        Light[] lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+        for (int i = 0; i < lights.Length; i++)
+            if (lights[i] != null &&
+                lights[i].type != LightType.Directional)
+                lights[i].enabled = false;
     }
 
     /// <summary>Apply a new FPS target immediately (Settings preset).</summary>
@@ -150,7 +163,7 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
 {
     private const float MaxRenderScale = 1f;
     private const float RenderScaleStep = 0.05f; // 322: reage ao FPS 30
-    private const float EvaluationInterval = 0.5f; // 344 reage antes do FPS afundar
+    private const float EvaluationInterval = 0.35f; // 359 reage antes do FPS afundar
     private const float WarmupSeconds = 2f;
 
     private float smoothedDeltaTime;
@@ -222,9 +235,13 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
             // 309: exige 2 janelas ruins seguidas antes de baixar a
             // escala; dip de troca de arma/facada nao muda a imagem.
             badEvaluations++;
-            if (badEvaluations >= (fps < 45f ? 1 : 2))
+            if (badEvaluations >= (fps < 50f ? 1 : 2))
             {
-                urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - (fps < 35f ? 0.10f : RenderScaleStep));
+                // 359 print 358: 35-40 FPS ainda a 90%. Deficit
+                // grande desce direto pro piso (85% Balanced).
+                float step = fps < 45f ? 0.15f
+                    : fps < 35f ? 0.10f : RenderScaleStep;
+                urp.renderScale = Mathf.Max(NexusMobilePerformance.MinRenderScale, urp.renderScale - step);
                 badEvaluations = 0;
             }
             goodEvaluations = 0;

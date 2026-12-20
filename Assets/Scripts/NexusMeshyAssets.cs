@@ -158,9 +158,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         if (pistol != null)
             // 358 print 357: antebraco grande/laranja cobrindo a
             // mira. Mao menor e grips levemente separados.
-            await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.28f,
+            await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.26f,
                 new Vector3(0f, -0.02f, 0.16f), hands,
-                new Vector3(0f, -0.012f, 0.075f), 0.125f,
+                new Vector3(0f, -0.020f, 0.075f), 0.105f,
                 new Vector3(-8f, 180f, 0f), riggedHands);
         if (smg != null)
             await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.47f,
@@ -193,7 +193,22 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         Debug.Log("NEXUS: armas CC0 + maos rigadas CC0 + lobby/bots Meshy integrados.");
     }
 
-    private static async Task<GltfImport> LoadAsync(string resourceName)
+    // 359 FPS/memoria: import compartilhado por recurso; prop
+    // repetido (container/sacos) nao reimporta malha/material.
+    private static readonly Dictionary<string, Task<GltfImport>>
+        ImportCache = new Dictionary<string, Task<GltfImport>>();
+
+    private static Task<GltfImport> LoadAsync(string resourceName)
+    {
+        Task<GltfImport> cached;
+        if (ImportCache.TryGetValue(resourceName, out cached))
+            return cached;
+        Task<GltfImport> task = LoadAsyncUncached(resourceName);
+        ImportCache[resourceName] = task;
+        return task;
+    }
+
+    private static async Task<GltfImport> LoadAsyncUncached(string resourceName)
     {
         TextAsset asset = Resources.Load<TextAsset>(
             resourceName.Contains("/") ? resourceName : "Meshy/" + resourceName);
@@ -416,14 +431,15 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             for (int j = 0; j < mats.Length; j++)
             {
                 Material m = mats[j];
-                if (m == null || m.name.Contains("358")) continue;
+                if (m == null || m.name.Contains("359")) continue;
                 string prop = m.HasProperty("_BaseColor") ? "_BaseColor"
                     : m.HasProperty("_Color") ? "_Color" : null;
                 if (prop == null) continue;
                 Color c = m.GetColor(prop);
-                m.name = m.name + "358";
+                m.name = m.name + "359";
+                // 359: pele ainda laranja no print 358.
                 m.SetColor(prop, new Color(
-                    c.r * 0.80f, c.g * 0.70f, c.b * 0.64f, c.a));
+                    c.r * 0.72f, c.g * 0.66f, c.b * 0.62f, c.a));
             }
         }
     }
@@ -436,7 +452,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         {
             GameObject holder = new GameObject("NEXUS_Meshy_Faca");
             holder.transform.SetParent(visual.transform, false);
-            holder.transform.localPosition = new Vector3(0.02f, -0.06f, 0.10f);
+            holder.transform.localPosition = new Vector3(0.02f, -0.06f, 0.06f);
             holder.transform.localRotation = Quaternion.Euler(-6f, -8f, 4f);
             Material steel = SimpleMat(new Color(0.72f, 0.76f, 0.80f), 0.75f);
             Material dark = SimpleMat(new Color(0.10f, 0.10f, 0.11f), 0.35f);
@@ -446,15 +462,15 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             // 357 print 356: faca longa demais (0.49m). Lamina
             // tatica proporcional a mao: total ~0.36m.
             Part(holder.transform, PrimitiveType.Cube,
-                new Vector3(0f, 0.012f, 0.155f),
-                new Vector3(0.006f, 0.040f, 0.19f), steel, Vector3.zero);
+                new Vector3(0f, 0.012f, 0.125f),
+                new Vector3(0.006f, 0.040f, 0.14f), steel, Vector3.zero);
             Part(holder.transform, PrimitiveType.Cube,
-                new Vector3(0f, 0.004f, 0.270f),
-                new Vector3(0.006f, 0.028f, 0.055f), steel,
+                new Vector3(0f, 0.004f, 0.205f),
+                new Vector3(0.006f, 0.028f, 0.045f), steel,
                 new Vector3(28f, 0f, 0f));
             Part(holder.transform, PrimitiveType.Cube,
-                new Vector3(0f, -0.010f, 0.155f),
-                new Vector3(0.007f, 0.006f, 0.18f), dark, Vector3.zero);
+                new Vector3(0f, -0.010f, 0.125f),
+                new Vector3(0.007f, 0.006f, 0.13f), dark, Vector3.zero);
             Part(holder.transform, PrimitiveType.Cube,
                 new Vector3(0f, 0f, 0.065f),
                 new Vector3(0.055f, 0.018f, 0.016f), dark, Vector3.zero);
@@ -1023,7 +1039,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             ? hand.position + holder.transform.forward * 0.20f
                 + Vector3.down * 0.04f
             : holder.transform.TransformPoint(
-                new Vector3(0f, 0.39f, 0.32f));
+                new Vector3(0.08f, 0.46f, 0.28f));
         rifle.transform.position += grip - rb.center;
         TuneRenderers(rifle, false);
     }
@@ -1132,7 +1148,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             if (src == null || src.vertexCount < 1000)
                 continue;
             string key = src.name + "|" + src.vertexCount + "|" + stride
-                + "|358";
+                + "|359";
             Mesh posed;
             if (!PosedMeshes.TryGetValue(key, out posed) || posed == null)
             {
@@ -1204,13 +1220,18 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         for (int side = -1; side <= 1; side += 2)
         {
             // Juntas medidas na malha (local, altura 1,896).
-            Vector3 shoulder0 = new Vector3(side * 0.26f, 0.42f, 0f);
-            Vector3 wrist0 = new Vector3(side * 0.50f, 0.05f, 0.16f);
-            Vector3 elbow0 = (shoulder0 + wrist0) * 0.5f;
+            // 359 preview renderizado (frente/lado/costas):
+            // juntas anatomicas medidas (ombro 0.21/0.50,
+            // cotovelo 0.38/0.30, mao 0.50/0.08) e rifle no
+            // ombro deslocado; alvo da 358 era baixo/centrado
+            // (maos na cintura, rifle "gravata" de frente).
+            Vector3 shoulder0 = new Vector3(side * 0.21f, 0.50f, 0f);
+            Vector3 wrist0 = new Vector3(side * 0.50f, 0.08f, 0.15f);
+            Vector3 elbow0 = new Vector3(side * 0.38f, 0.30f, 0.08f);
             Vector3 shoulder = shoulder0;
             Vector3 wrist = side > 0
-                ? new Vector3(0.074f, 0.40f, 0.21f)   // grip/gatilho
-                : new Vector3(-0.053f, 0.44f, 0.40f); // guarda-mao
+                ? new Vector3(0.12f, 0.40f, 0.22f)  // grip/gatilho
+                : new Vector3(0.03f, 0.42f, 0.40f); // guarda-mao
             float upperLen = Vector3.Distance(shoulder0, elbow0);
             float foreLen = Vector3.Distance(elbow0, wrist0);
             float reach = Vector3.Distance(shoulder, wrist);
@@ -1219,7 +1240,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             float height = Mathf.Sqrt(Mathf.Max(
                 upperLen * upperLen - proj * proj, 0f));
             Vector3 dirSW = (wrist - shoulder).normalized;
-            Vector3 pole = new Vector3(side * 0.85f, -0.45f, -0.35f);
+            Vector3 pole = new Vector3(side * 0.8f, -0.7f, -0.25f);
             pole = (pole - dirSW * Vector3.Dot(pole, dirSW)).normalized;
             Vector3 elbow = shoulder + dirSW * proj + pole * height;
             Vector3 axis = wrist0 - shoulder0;
@@ -1227,9 +1248,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             for (int i = 0; i < verts.Length; i++)
             {
                 Vector3 p = verts[i];
-                if (side * p.x <= 0.24f || p.y <= -0.15f || p.y >= 0.55f)
+                if (side * p.x <= 0.17f || p.y <= -0.15f || p.y >= 0.62f)
                     continue;
-                float w = Smooth01(0.24f, 0.33f, side * p.x);
+                float w = Smooth01(0.17f, 0.27f, side * p.x);
                 float t = Mathf.Clamp01(
                     Vector3.Dot(p - shoulder0, axis) / axisLen2);
                 float w2 = Smooth01(0.42f, 0.58f, t);
@@ -1269,7 +1290,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             }
         }
         Mesh mesh = UnityEngine.Object.Instantiate(src);
-        mesh.name = src.name + "_posed358";
+        mesh.name = src.name + "_posed359";
         mesh.vertices = verts;
         if (hasNormals)
             mesh.normals = normals;
