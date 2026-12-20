@@ -10,7 +10,7 @@ public static class NexusVisualTheme
     public static readonly Color Yellow = new Color(1.00f, 0.62f, 0.12f, 1f); // Round 298: ambar de verdade (era verde-oliva, PASSE/MOEDAS ilegiveis)
     public static readonly Color DeepYellow = new Color(0.92f, 0.50f, 0.10f, 1f);
     public static readonly Color Red = new Color(1f, 0.302f, 0.302f, 1f);
-    public static readonly Color Ink = new Color(0.055f, 0.085f, 0.105f, 0.58f) // 355: painel translucido, nao retangulo preto opaco;
+    public static readonly Color Ink = new Color(0.055f, 0.085f, 0.105f, 0.58f); // 355: painel translucido, nao retangulo preto opaco
     public static readonly Color Panel = new Color(0.10f, 0.16f, 0.19f, 0.72f);
     public static readonly Color PanelLight = new Color(0.16f, 0.24f, 0.27f, 0.96f);
     public static readonly Color Text = new Color(0.94f, 0.97f, 0.98f, 1f);
