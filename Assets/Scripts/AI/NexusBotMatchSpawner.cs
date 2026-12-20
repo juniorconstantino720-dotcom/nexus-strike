@@ -357,10 +357,12 @@ public class NexusBotMatchSpawner : MonoBehaviour
                 continue;
             bool duplicate = lowPoly != null &&
                 (r.transform == lowPoly || r.transform.IsChildOf(lowPoly));
-            // 342: prefab (verde/camo) NUNCA aparece: bot nasce
-            // invisivel e so o soldado Meshy veste (loop 0,5s). Verde
-            // aparecia entre spawn/respawn e o vestir (prints 341).
-            r.enabled = false;
+            // 350: NUNCA invisivel. O verde duplicado fica
+            // desligado, mas o corpo camo do prefab aparece ate o
+            // soldado Meshy vestir (loop 0,5s) - na 349 o rigado
+            // nao renderizou e, com tudo escondido, o bot sumiu
+            // da partida atirando invisivel.
+            r.enabled = !duplicate;
             if (duplicate || !r.gameObject.activeInHierarchy)
                 continue;
             // Sombra so do corpo principal: custo curto no celular.
@@ -386,7 +388,7 @@ public class NexusBotMatchSpawner : MonoBehaviour
         }
         if (rootAnimator != null && rootAnimator.runtimeAnimatorController != null)
         {
-            rootAnimator.enabled = false; // 342: Meshy sem rig; prefab nao anima
+            rootAnimator.enabled = true; // 350: camo anima ate o Meshy vestir
             rootAnimator.applyRootMotion = false;
         }
         NexusAnimatorDriver driver = bot.GetComponent<NexusAnimatorDriver>();

@@ -37,6 +37,12 @@ using UnityEngine.Rendering;
 /// CC BY 4.0, 17 ossos, clips Idle/Walk/Run em
 /// Resources/Free3D/soldado-rigado.txt. Troca de clip por velocidade
 /// do bot; Meshy sem rig vira fallback. Rifle CC0 na mao direita.
+/// 350: bots invisiveis na 349 - o rigado (skinned) nao aparecia
+/// no aparelho e o prefab estava escondido, entao nao sobrava
+/// corpo nenhum. Meshy (provado visivel nos prints) volta a ser
+/// o corpo dos bots/lobby, rigado vira fallback; o camo do
+/// prefab fica visivel ate o Meshy vestir (nunca invisivel).
+/// Maos maiores no grip e armas um pouco menores (proporcao).
 /// Qualquer falha de
 /// carga mantem o visual anterior intacto (fallback). Nao toca
 /// assinatura/login/gameplay, sem vibracao.
@@ -130,17 +136,17 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             hands = await LoadAsync("maos-fps");
 
         if (pistol != null)
-            await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.30f,
+            await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.28f,
                 new Vector3(0f, -0.02f, 0.16f), hands,
                 new Vector3(0f, -0.012f, 0.075f), 0.15f,
                 new Vector3(-8f, 180f, 0f), riggedHands);
         if (smg != null)
-            await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.52f,
+            await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.47f,
                 new Vector3(0f, -0.01f, 0.20f), hands,
                 new Vector3(0f, -0.016f, 0.14f), 0.17f,
                 new Vector3(-8f, 180f, 0f), riggedHands);
         if (sniper != null)
-            await AttachWeaponAsync(sniper, "CC0/sniper-cc0", 0.86f,
+            await AttachWeaponAsync(sniper, "CC0/sniper-cc0", 0.79f,
                 new Vector3(0f, 0f, 0.30f), hands,
                 new Vector3(0f, -0.016f, 0.19f), 0.17f,
                 new Vector3(-8f, 180f, 0f), riggedHands);
@@ -148,12 +154,12 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         // Faca mantem lamina procedural detalhada + maos (pack PSX
         // CC0 tinha faca de 36 tris, pior que a atual).
         if (rifle != null)
-            await AttachWeaponAsync(rifle, "CC0/rifle-cc0", 0.78f,
+            await AttachWeaponAsync(rifle, "CC0/rifle-cc0", 0.69f,
                 new Vector3(0f, -0.01f, 0.26f), hands,
                 new Vector3(0f, -0.014f, 0.17f), 0.175f,
                 new Vector3(-8f, 180f, 0f), riggedHands);
         if (shotgun != null)
-            await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.64f,
+            await AttachWeaponAsync(shotgun, "CC0/shotgun-cc0", 0.58f,
                 new Vector3(0.02f, -0.03f, 0.36f), hands,
                 new Vector3(0f, -0.018f, 0.21f), 0.17f,
                 new Vector3(-8f, 180f, 0f), riggedHands);
@@ -268,7 +274,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // das maos pro lado; yaw curto + compensacao no
                     // pivot (AttachRiggedHandsAsync) + escala menor.
                     await AttachRiggedHandsAsync(visual, hands,
-                        handsCenter, handsScale * 3.65f, 9f, "guard_idle");
+                        handsCenter, handsScale * 4.6f, 9f, "guard_idle");
                 }
                 else
                 {
@@ -333,7 +339,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
         // Comprime a largura: fists do pack sao guarda de boxe
         // (x +-0.22); no rifle as maos ficam perto do corpo da arma.
-        pivot.transform.localScale = new Vector3(0.58f, 1f, 1f);
+        pivot.transform.localScale = new Vector3(0.50f, 1f, 1f);
         GameObject holder = await InstantiateAsync(
             hands, pivot.transform, "NEXUS_CC0_Bracos");
         if (holder == null)
@@ -347,7 +353,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         TuneRenderers(holder, false);
         Animation anim = holder.GetComponentInChildren<Animation>(true);
         if (anim != null)
-            anim.cullingType = AnimationCullingType.BasedOnRenderers;
+            anim.cullingType = AnimationCullingType.AlwaysAnimate; // 350: clip nao congela/some por bounds
         if (anim != null && anim[idleClip] != null)
         {
             anim[idleClip].wrapMode = WrapMode.Loop;
@@ -400,7 +406,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // Faca: clips knife_idle/knife_hit do pack CC0,
                     // mao direita no cabo, esquerda de guarda.
                     await AttachRiggedHandsAsync(visual, hands,
-                        new Vector3(0.015f, -0.022f, 0.02f), 0.50f, 8f,
+                        new Vector3(0.015f, -0.022f, 0.02f), 0.62f, 8f,
                         "knife_idle");
                 }
                 else
@@ -599,8 +605,10 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     // orientacao do operador do lobby), que e a frente do bot.
     private async Task DressBotsLoopAsync()
     {
+        int tick = 0;
         while (this != null && !soldierLoadFailed)
         {
+            tick++;
             try
             {
                 // 344 FPS: registro de damageables, sem scan da
@@ -616,21 +624,19 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     NexusBotAI ai = bots[i].GetComponent<NexusBotAI>();
                     if (ai == null)
                         continue;
-                    GameObject bot = ai.gameObject;
-                    GameObject dressed = FindChild(bot.transform,
-                        "NEXUS_Meshy_BotSoldier");
-                    if (dressed != null)
-                    {
-                        // 348: respawn/culling nunca deixa bot invisivel.
-                        if (!dressed.activeSelf) dressed.SetActive(true);
-                        Renderer[] dr =
-                            dressed.GetComponentsInChildren<Renderer>(true);
-                        for (int j = 0; j < dr.Length; j++)
-                            if (dr[j] != null && !dr[j].enabled)
-                                dr[j].enabled = true;
-                        continue;
-                    }
-                    await DressBotAsync(bot);
+                    await EnsureBotDressedAsync(ai.gameObject);
+                }
+                // 350: rede de seguranca a cada 2s - bot que nao
+                // entrou no registro (inativo/sem damageable ativo)
+                // tambem veste; sem isso ele ficava sem corpo.
+                if (tick % 4 == 0)
+                {
+                    NexusBotAI[] all = FindObjectsByType<NexusBotAI>(
+                        FindObjectsInactive.Include,
+                        FindObjectsSortMode.None);
+                    for (int i = 0; i < all.Length; i++)
+                        if (all[i] != null)
+                            await EnsureBotDressedAsync(all[i].gameObject);
                 }
             }
             catch (Exception e)
@@ -639,6 +645,26 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             }
             await Task.Delay(500);
         }
+    }
+
+    private async Task EnsureBotDressedAsync(GameObject bot)
+    {
+        if (bot == null)
+            return;
+        GameObject dressed = FindChild(bot.transform,
+            "NEXUS_Meshy_BotSoldier");
+        if (dressed != null)
+        {
+            // 348/350: respawn/culling nunca deixa bot invisivel.
+            if (!dressed.activeSelf) dressed.SetActive(true);
+            Renderer[] dr =
+                dressed.GetComponentsInChildren<Renderer>(true);
+            for (int j = 0; j < dr.Length; j++)
+                if (dr[j] != null && !dr[j].enabled)
+                    dr[j].enabled = true;
+            return;
+        }
+        await DressBotAsync(bot);
     }
 
     private async Task DressBotAsync(GameObject bot)
@@ -650,9 +676,11 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         {
             if (soldierImport == null)
             {
-                soldierImport = await LoadAsync("Free3D/soldado-rigado");
+                // 350: Meshy primeiro (visivel no aparelho); o
+                // rigado skinned sumia na partida (349).
+                soldierImport = await LoadAsync("soldado-fps");
                 if (soldierImport == null)
-                    soldierImport = await LoadAsync("soldado-fps");
+                    soldierImport = await LoadAsync("Free3D/soldado-rigado");
                 if (soldierImport == null)
                 {
                     // Sem o modelo, mantem o visual atual (fallback) e
@@ -689,10 +717,15 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 bot.transform.position.y - bounds.min.y,
                 bot.transform.position.z - bounds.center.z);
             TuneRenderers(holder, false); // 342: sombra de bot custa FPS
+            holder.SetActive(true);
             Transform[] holderParts =
                 holder.GetComponentsInChildren<Transform>(true);
             for (int i = 0; i < holderParts.Length; i++)
+            {
                 holderParts[i].gameObject.layer = 0;
+                if (!holderParts[i].gameObject.activeSelf)
+                    holderParts[i].gameObject.SetActive(true);
+            }
             Animation rigAnim = holder.GetComponentInChildren<Animation>(true);
             if (rigAnim != null)
             {
@@ -892,9 +925,9 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         if (model == null)
             return;
 
-        GltfImport gltf = await LoadAsync("Free3D/soldado-rigado");
+        GltfImport gltf = await LoadAsync("soldado-fps");
         if (gltf == null)
-            gltf = await LoadAsync("soldado-fps");
+            gltf = await LoadAsync("Free3D/soldado-rigado");
         if (gltf == null)
             return;
 
