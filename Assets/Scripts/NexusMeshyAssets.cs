@@ -156,9 +156,11 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             hands = await LoadAsync("maos-fps");
 
         if (pistol != null)
+            // 358 print 357: antebraco grande/laranja cobrindo a
+            // mira. Mao menor e grips levemente separados.
             await AttachWeaponAsync(pistol, "CC0/pistola-cc0", 0.28f,
                 new Vector3(0f, -0.02f, 0.16f), hands,
-                new Vector3(0f, -0.012f, 0.075f), 0.15f,
+                new Vector3(0f, -0.012f, 0.075f), 0.125f,
                 new Vector3(-8f, 180f, 0f), riggedHands);
         if (smg != null)
             await AttachWeaponAsync(smg, "CC0/smg-cc0", 0.47f,
@@ -296,7 +298,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     bool pistolGrip = resourceName.Contains("pistola");
                     await AttachRiggedHandsAsync(visual, hands,
                         handsCenter, handsScale * 4.6f, 22f, "guard_idle",
-                        pistolGrip ? 0.015f : 0.135f, false);
+                        pistolGrip ? 0.03f : 0.135f, false);
                 }
                 else
                 {
@@ -375,6 +377,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         holder.transform.localPosition = new Vector3(0f, -1.743f * scale, 0f);
         holder.transform.localRotation = Quaternion.identity;
         TuneRenderers(holder, false);
+        TintRiggedHands(holder); // 358: pele laranja saturada do print
         Animation anim = holder.GetComponentInChildren<Animation>(true);
         if (anim != null)
             anim.cullingType = AnimationCullingType.AlwaysAnimate; // 350: clip nao congela/some por bounds
@@ -397,6 +400,32 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             -0.012f, knife ? -0.070f : -0.018f,
             knife ? 0.045f : gripHalf);
         pose.Bind(holder.transform);
+    }
+
+    // 358: multiplica a cor base das maos PSX uma vez (material
+    // compartilhado do import; nome marca para nao escurecer de
+    // novo a cada arma). Luva preta quase nao muda; pele perde
+    // o laranja saturado do print 357.
+    private static void TintRiggedHands(GameObject root)
+    {
+        Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] == null) continue;
+            Material[] mats = renderers[i].sharedMaterials;
+            for (int j = 0; j < mats.Length; j++)
+            {
+                Material m = mats[j];
+                if (m == null || m.name.Contains("358")) continue;
+                string prop = m.HasProperty("_BaseColor") ? "_BaseColor"
+                    : m.HasProperty("_Color") ? "_Color" : null;
+                if (prop == null) continue;
+                Color c = m.GetColor(prop);
+                m.name = m.name + "358";
+                m.SetColor(prop, new Color(
+                    c.r * 0.80f, c.g * 0.70f, c.b * 0.64f, c.a));
+            }
+        }
     }
 
     private async Task AttachKnifeAsync(GameObject visual, GltfImport hands, bool riggedHands)
@@ -626,16 +655,21 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             for (int j = 0; j < mats.Length; j++)
             {
                 Material m = mats[j];
-                if (m == null || m.name.Contains("347")) continue;
+                if (m == null || m.name.Contains("358")) continue;
                 string prop = m.HasProperty("_BaseColor") ? "_BaseColor"
                     : m.HasProperty("_Color") ? "_Color" : null;
                 if (prop == null) continue;
                 Color c = m.GetColor(prop);
                 float gray = (c.r + c.g + c.b) / 3f;
+                // 358 print 357: container vermelho gigante com
+                // cruz branca. Dessatura forte + tom ferrugem/
+                // cinza em tudo (branco vira cinza quente).
                 Color mixed = Color.Lerp(c,
-                    new Color(gray, gray, gray, c.a), 0.45f);
-                m.name = m.name + "347";
-                m.SetColor(prop, mixed * 0.92f);
+                    new Color(gray, gray, gray, c.a), 0.78f);
+                m.name = m.name + "358";
+                m.SetColor(prop, new Color(
+                    mixed.r * 0.74f, mixed.g * 0.64f,
+                    mixed.b * 0.56f, c.a));
             }
         }
     }
@@ -664,7 +698,19 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     NexusBotAI ai = bots[i].GetComponent<NexusBotAI>();
                     if (ai == null)
                         continue;
-                    await EnsureBotDressedAsync(ai.gameObject);
+                    // 358: excecao num bot nao pode travar o loop
+                    // e deixar os seguintes de corpo verde visivel
+                    // (print 357: verde deitado ao lado do Meshy).
+                    try
+                    {
+                        await EnsureBotDressedAsync(ai.gameObject,
+                            tick % 2 == 0);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning("NEXUS Meshy: vestir bot " +
+                            ai.name + " falhou. " + e.Message);
+                    }
                 }
                 // 350: rede de seguranca a cada 2s - bot que nao
                 // entrou no registro (inativo/sem damageable ativo)
@@ -678,7 +724,35 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                         FindObjectsSortMode.None);
                     for (int i = 0; i < all.Length; i++)
                         if (all[i] != null)
-                            await EnsureBotDressedAsync(all[i].gameObject);
+                        {
+                            try
+                            {
+                                await EnsureBotDressedAsync(
+                                    all[i].gameObject, true);
+                            }
+                            catch (Exception e)
+                            {
+                                Debug.LogWarning(
+                                    "NEXUS Meshy: scan vestir " +
+                                    all[i].name + " falhou. " +
+                                    e.Message);
+                            }
+                        }
+                    // 358: varredura do duplicado verde onde quer
+                    // que ele esteja (filho de bot, alvo ou solto
+                    // na cena): GameObject inteiro desligado.
+                    Animator[] animators = FindObjectsByType<Animator>(
+                        FindObjectsInactive.Include,
+                        FindObjectsSortMode.None);
+                    for (int i = 0; i < animators.Length; i++)
+                    {
+                        if (animators[i] == null)
+                            continue;
+                        if (animators[i].gameObject.name ==
+                                "LowPolySoldier_Visual" &&
+                            animators[i].gameObject.activeSelf)
+                            animators[i].gameObject.SetActive(false);
+                    }
                 }
                 // 357: capsula vermelha do print = Target_Dummy da
                 // cena (sem NexusBotAI, nunca vestia). Mesmo soldado
@@ -695,7 +769,19 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 }
                 for (int i = 0; i < targetDummies.Count; i++)
                     if (targetDummies[i] != null)
-                        await EnsureBotDressedAsync(targetDummies[i]);
+                    {
+                        try
+                        {
+                            await EnsureBotDressedAsync(
+                                targetDummies[i], tick % 2 == 0);
+                        }
+                        catch (Exception e)
+                        {
+                            Debug.LogWarning(
+                                "NEXUS Meshy: vestir alvo falhou. " +
+                                e.Message);
+                        }
+                    }
             }
             catch (Exception e)
             {
@@ -719,35 +805,60 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         return false;
     }
 
-    private async Task EnsureBotDressedAsync(GameObject bot)
+    private async Task EnsureBotDressedAsync(GameObject bot,
+        bool fullSweep = true)
     {
         if (bot == null || IsLobbyOperator(bot))
             return;
         GameObject dressed = FindChild(bot.transform,
             "NEXUS_Meshy_BotSoldier");
-        // 355 video: capsula vermelha = corpo do prefab visivel
-        // antes do Meshy vestir / religado no respawn. Esconde
-        // todo renderer que nao e Meshy ja, sempre (fallback so
-        // se o modelo falhar de vez, via ShowFallbackBots).
-        Renderer[] allRs = bot.GetComponentsInChildren<Renderer>(true);
-        for (int j = 0; j < allRs.Length; j++)
+        // 358 print 357: corpo verde duplicado deitado/de cabeca
+        // para baixo ao lado do Meshy. So desligar renderer nao
+        // basta se algo religa o GameObject: duplicado verde
+        // desligado por inteiro (GameObject + Animator) e todo
+        // renderer nao-Meshy escondido. Varredura completa a
+        // cada ~3 s (fullSweep) em vez de alocar arrays de
+        // renderers por bot a cada 750 ms (custo/travada).
+        if (fullSweep || dressed == null)
         {
-            if (allRs[j] == null) continue;
-            bool isMeshy = dressed != null &&
-                (allRs[j].transform == dressed.transform ||
-                 allRs[j].transform.IsChildOf(dressed.transform));
-            if (!isMeshy && allRs[j].enabled)
-                allRs[j].enabled = false;
+            Transform[] parts =
+                bot.GetComponentsInChildren<Transform>(true);
+            for (int j = 0; j < parts.Length; j++)
+                if (parts[j].name == "LowPolySoldier_Visual" &&
+                    parts[j].gameObject.activeSelf)
+                    parts[j].gameObject.SetActive(false);
+            Renderer[] allRs =
+                bot.GetComponentsInChildren<Renderer>(true);
+            for (int j = 0; j < allRs.Length; j++)
+            {
+                if (allRs[j] == null) continue;
+                bool isMeshy = dressed != null &&
+                    (allRs[j].transform == dressed.transform ||
+                     allRs[j].transform.IsChildOf(dressed.transform));
+                if (!isMeshy && allRs[j].enabled)
+                    allRs[j].enabled = false;
+            }
+            if (dressed != null)
+            {
+                Animator[] animators =
+                    bot.GetComponentsInChildren<Animator>(true);
+                for (int j = 0; j < animators.Length; j++)
+                    if (animators[j] != null && animators[j].enabled)
+                        animators[j].enabled = false;
+            }
         }
         if (dressed != null)
         {
             // 348/350: respawn/culling nunca deixa bot invisivel.
             if (!dressed.activeSelf) dressed.SetActive(true);
-            Renderer[] dr =
-                dressed.GetComponentsInChildren<Renderer>(true);
-            for (int j = 0; j < dr.Length; j++)
-                if (dr[j] != null && !dr[j].enabled)
-                    dr[j].enabled = true;
+            if (fullSweep)
+            {
+                Renderer[] dr =
+                    dressed.GetComponentsInChildren<Renderer>(true);
+                for (int j = 0; j < dr.Length; j++)
+                    if (dr[j] != null && !dr[j].enabled)
+                        dr[j].enabled = true;
+            }
             return;
         }
         await DressBotAsync(bot);
@@ -903,13 +1014,16 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             Quaternion.Euler(0f, 90f, 0f);
         FitToLength(rifle, 0.78f);
         Bounds rb = WorldBounds(rifle);
-        // Meshy posado (351): maos dobradas em (0.08,0.28,0.30) e
-        // (-0.06,0.30,0.55) locais; rifle centrado entre elas.
+        // 358: centroides das maos medidos na malha deformada
+        // (simulacao fora do jogo): direita (0.03,0.38,0.22),
+        // esquerda (-0.03,0.40,0.41) locais. Rifle centrado
+        // entre elas, apontado pra frente, grip atras e
+        // guarda-mao a frente dentro do comprimento da arma.
         Vector3 grip = handGo != null
             ? hand.position + holder.transform.forward * 0.20f
                 + Vector3.down * 0.04f
             : holder.transform.TransformPoint(
-                new Vector3(0.01f, 0.29f, 0.34f));
+                new Vector3(0f, 0.39f, 0.32f));
         rifle.transform.position += grip - rb.center;
         TuneRenderers(rifle, false);
     }
@@ -1018,7 +1132,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             if (src == null || src.vertexCount < 1000)
                 continue;
             string key = src.name + "|" + src.vertexCount + "|" + stride
-                + "|357";
+                + "|358";
             Mesh posed;
             if (!PosedMeshes.TryGetValue(key, out posed) || posed == null)
             {
@@ -1036,6 +1150,52 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         return t * t * (3f - 2f * t);
     }
 
+    // 358: deformacao refeita com a geometria real do GLB
+    // (medida fora do jogo): malha 1,896 m centrada, maos em
+    // (+-0.55, 0.06, 0.17) - a versao anterior assumia mao em
+    // z=0 e alvo longe demais pro braco (0,47 m), entao a mao
+    // caia a x+-0,32 com braco caido e rifle vertical no peito
+    // (prints 356/357). Agora: IK de dois ossos por lado com
+    // polo pra fora/baixo/tras, mapeamento por frame de
+    // segmento (ao longo escala, perpendicular preserva, sem
+    // esticar o personagem) e alvos dentro do alcance:
+    // direita no grip, esquerda no guarda-mao. Simulado nos
+    // vertices reais: centroides das maos caem nos grips.
+    private static void SegmentFrame(Vector3 a, Vector3 b,
+        out Vector3 dir, out Vector3 u, out Vector3 v)
+    {
+        dir = (b - a).normalized;
+        u = Vector3.Cross(Vector3.forward, dir).normalized;
+        if (u.sqrMagnitude < 0.001f)
+            u = Vector3.right;
+        v = Vector3.Cross(dir, u);
+    }
+
+    private static Vector3 MapSegment(Vector3 p,
+        Vector3 a0, Vector3 b0, Vector3 a, Vector3 b)
+    {
+        Vector3 d0, u0, v0, d, u, v;
+        SegmentFrame(a0, b0, out d0, out u0, out v0);
+        SegmentFrame(a, b, out d, out u, out v);
+        Vector3 rel = p - a0;
+        float ratio = Vector3.Distance(a, b) /
+            Mathf.Max(0.001f, Vector3.Distance(a0, b0));
+        return a + d * (Vector3.Dot(rel, d0) * ratio)
+            + u * Vector3.Dot(rel, u0)
+            + v * Vector3.Dot(rel, v0);
+    }
+
+    private static Vector3 MapSegmentNormal(Vector3 n,
+        Vector3 a0, Vector3 b0, Vector3 a, Vector3 b)
+    {
+        Vector3 d0, u0, v0, d, u, v;
+        SegmentFrame(a0, b0, out d0, out u0, out v0);
+        SegmentFrame(a, b, out d, out u, out v);
+        return (d * Vector3.Dot(n, d0)
+            + u * Vector3.Dot(n, u0)
+            + v * Vector3.Dot(n, v0)).normalized;
+    }
+
     private static Mesh DeformSoldierMesh(Mesh src, bool stride)
     {
         Vector3[] verts = src.vertices;
@@ -1043,50 +1203,51 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         bool hasNormals = normals != null && normals.Length == verts.Length;
         for (int side = -1; side <= 1; side += 2)
         {
-            Vector3 shoulder = new Vector3(side * 0.24f, 0.42f, 0f);
-            Vector3 hand0 = new Vector3(side * 0.58f, -0.02f, 0f);
-            Vector3 elbow0 = shoulder + (hand0 - shoulder) * 0.5f;
-            Vector3 elbow = side > 0
-                ? new Vector3(0.29f, 0.02f, 0.02f)
-                : new Vector3(-0.30f, 0.04f, 0.10f);
-            // 357 print 356: bracos caidos/rifle vertical no peito.
-            // Causa: rotacao preserva comprimento e o alvo ficava
-            // mais longe que o antebraco (mao caia a ~0.35 do grip).
-            // Agora o segmento estica ate o alvo: mao direita no
-            // grip (z 0.20), esquerda no guarda-mao (z 0.52).
-            Vector3 hand = side > 0
-                ? new Vector3(0.08f, 0.27f, 0.20f)
-                : new Vector3(-0.05f, 0.29f, 0.52f);
-            Quaternion r1 = Quaternion.FromToRotation(
-                elbow0 - shoulder, elbow - shoulder);
-            Quaternion r2 = Quaternion.FromToRotation(
-                r1 * (hand0 - elbow0), hand - elbow);
-            float upperStretch = Vector3.Distance(elbow, shoulder) /
-                Mathf.Max(0.01f, Vector3.Distance(elbow0, shoulder));
-            float foreStretch = Vector3.Distance(hand, elbow) /
-                Mathf.Max(0.01f, Vector3.Distance(hand0, elbow0));
+            // Juntas medidas na malha (local, altura 1,896).
+            Vector3 shoulder0 = new Vector3(side * 0.26f, 0.42f, 0f);
+            Vector3 wrist0 = new Vector3(side * 0.50f, 0.05f, 0.16f);
+            Vector3 elbow0 = (shoulder0 + wrist0) * 0.5f;
+            Vector3 shoulder = shoulder0;
+            Vector3 wrist = side > 0
+                ? new Vector3(0.074f, 0.40f, 0.21f)   // grip/gatilho
+                : new Vector3(-0.053f, 0.44f, 0.40f); // guarda-mao
+            float upperLen = Vector3.Distance(shoulder0, elbow0);
+            float foreLen = Vector3.Distance(elbow0, wrist0);
+            float reach = Vector3.Distance(shoulder, wrist);
+            float proj = (upperLen * upperLen + reach * reach
+                - foreLen * foreLen) / (2f * reach);
+            float height = Mathf.Sqrt(Mathf.Max(
+                upperLen * upperLen - proj * proj, 0f));
+            Vector3 dirSW = (wrist - shoulder).normalized;
+            Vector3 pole = new Vector3(side * 0.85f, -0.45f, -0.35f);
+            pole = (pole - dirSW * Vector3.Dot(pole, dirSW)).normalized;
+            Vector3 elbow = shoulder + dirSW * proj + pole * height;
+            Vector3 axis = wrist0 - shoulder0;
+            float axisLen2 = axis.sqrMagnitude;
             for (int i = 0; i < verts.Length; i++)
             {
                 Vector3 p = verts[i];
-                if (side * p.x <= 0.25f || p.y <= -0.12f || p.y >= 0.52f)
+                if (side * p.x <= 0.24f || p.y <= -0.15f || p.y >= 0.55f)
                     continue;
-                float w = Smooth01(0.25f, 0.34f, side * p.x);
-                Vector3 q = shoulder +
-                    r1 * (p - shoulder) * upperStretch;
-                float t = Mathf.Clamp01((side * p.x - 0.24f) / 0.34f);
-                float w2 = Smooth01(0.45f, 0.65f, t);
-                // Antebraco mapeado do cotovelo original (sem o
-                // stretch do braco por cima, senao passa do grip).
-                Vector3 q2 = elbow +
-                    r2 * (r1 * (p - elbow0)) * foreStretch;
-                q = Vector3.Lerp(q, q2, w2);
+                float w = Smooth01(0.24f, 0.33f, side * p.x);
+                float t = Mathf.Clamp01(
+                    Vector3.Dot(p - shoulder0, axis) / axisLen2);
+                float w2 = Smooth01(0.42f, 0.58f, t);
+                Vector3 q1 = MapSegment(p, shoulder0, elbow0,
+                    shoulder, elbow);
+                Vector3 q2 = MapSegment(p, elbow0, wrist0,
+                    elbow, wrist);
+                Vector3 q = Vector3.Lerp(q1, q2, w2);
                 verts[i] = Vector3.Lerp(p, q, w);
                 if (hasNormals)
                 {
-                    Vector3 n = r1 * normals[i];
-                    n = Vector3.Lerp(n, r2 * n, w2);
+                    Vector3 n1 = MapSegmentNormal(normals[i],
+                        shoulder0, elbow0, shoulder, elbow);
+                    Vector3 n2 = MapSegmentNormal(normals[i],
+                        elbow0, wrist0, elbow, wrist);
+                    Vector3 n = Vector3.Lerp(n1, n2, w2).normalized;
                     normals[i] = Vector3.Lerp(
-                        normals[i], n.normalized, w).normalized;
+                        normals[i], n, w).normalized;
                 }
             }
             if (!stride)
@@ -1108,7 +1269,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             }
         }
         Mesh mesh = UnityEngine.Object.Instantiate(src);
-        mesh.name = src.name + "_posed351";
+        mesh.name = src.name + "_posed358";
         mesh.vertices = verts;
         if (hasNormals)
             mesh.normals = normals;

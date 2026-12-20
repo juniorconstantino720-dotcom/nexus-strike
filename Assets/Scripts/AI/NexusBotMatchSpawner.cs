@@ -343,7 +343,22 @@ public class NexusBotMatchSpawner : MonoBehaviour
         // animator do verde vivo e qualquer religada trazia o boneco de
         // volta (print 338: verde de cabeca para baixo, sem o camo).
         if (lowPoly != null)
+        {
+            // 358 print 357: duplicado verde deitado visivel.
+            // GameObject + Animator + renderers desligados, nao
+            // so o GameObject (religada de renderer nao traz).
+            Animator[] lowAnimators =
+                lowPoly.GetComponentsInChildren<Animator>(true);
+            for (int i = 0; i < lowAnimators.Length; i++)
+                if (lowAnimators[i] != null)
+                    lowAnimators[i].enabled = false;
+            Renderer[] lowRenderers =
+                lowPoly.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < lowRenderers.Length; i++)
+                if (lowRenderers[i] != null)
+                    lowRenderers[i].enabled = false;
             lowPoly.gameObject.SetActive(false);
+        }
         // Bot sempre em pe: spawn/respawn nunca herda pitch/roll.
         Vector3 euler = bot.transform.eulerAngles;
         bot.transform.rotation = Quaternion.Euler(0f, euler.y, 0f);

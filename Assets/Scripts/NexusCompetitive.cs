@@ -22,6 +22,8 @@ public sealed class NexusCompetitive : MonoBehaviour
     private float fpsWindow;
     private int fpsFrames;
     private bool mapBuilt;
+    private int dressPasses;
+    private float nextDressAt;
     private bool rewardedFirstSession;
 
     public static void RegisterShot(bool hit)
@@ -46,6 +48,17 @@ public sealed class NexusCompetitive : MonoBehaviour
             fpsWindow = 0f; fpsFrames = 0;
         }
         if (!mapBuilt) { mapBuilt = true; BuildRouteCover(); FirstSession(); }
+        // 358: props 3D prontos chegam async depois do primeiro
+        // frame da partida; revestir superficies/cones algumas
+        // vezes (idempotente) pega bloco laranja/container que
+        // nasceu depois do scan unico (prints 357).
+        if (dressPasses < 3 && Time.unscaledTime >= nextDressAt)
+        {
+            nextDressAt = Time.unscaledTime + 5f;
+            dressPasses++;
+            FixConeFoliage();
+            DressFlatSurfaces();
+        }
         // Quick comms (keyboard; mobile uses HUD banners already).
         if (Keyboard.current != null && Keyboard.current.zKey.wasPressedThisFrame) NexusStandoffHUD.ShowBanner("PING: INIMIGO AQUI", 1.5f);
         if (Keyboard.current != null && Keyboard.current.xKey.wasPressedThisFrame) NexusStandoffHUD.ShowBanner("PING: VEM COMIGO", 1.5f);
@@ -239,8 +252,15 @@ public sealed class NexusCompetitive : MonoBehaviour
             if (r.GetComponentInParent<NexusBotAI>() != null) continue;
             if (r.GetComponentInParent<Camera>() != null) continue;
             Material mat = r.sharedMaterial;
-            if (mat == null || !mat.HasProperty("_BaseColor")) continue;
-            Color c = mat.GetColor("_BaseColor");
+            if (mat == null) continue;
+            // 358: material da cena pode ser Standard (_Color),
+            // nao URP Lit (_BaseColor); sem isso cone/bloco
+            // escapava do scan (print 357).
+            string colorProp = mat.HasProperty("_BaseColor")
+                ? "_BaseColor"
+                : mat.HasProperty("_Color") ? "_Color" : null;
+            if (colorProp == null) continue;
+            Color c = mat.GetColor(colorProp);
             // 357 print 356: cone verde continuava (verde da cena
             // abaixo do limiar antigo de 0.55).
             bool neonGreen = c.g > 0.32f && c.g > c.r * 1.55f &&
@@ -272,17 +292,18 @@ public sealed class NexusCompetitive : MonoBehaviour
                         shared == null)
                     {
                         shared = new Material(mat);
-                        shared.name = mat.name + "_357";
-                        if (shared.HasProperty("_BaseColor"))
-                            shared.SetColor("_BaseColor", tint);
+                        shared.name = mat.name + "_358";
+                        if (shared.HasProperty(colorProp))
+                            shared.SetColor(colorProp, tint);
                         tintMats[key] = shared;
                     }
                     r.sharedMaterial = shared;
                 }
             }
-            bool coneLike = b.size.y > 1.4f &&
-                            b.size.y > Mathf.Max(b.size.x, b.size.z) * 1.4f;
+            bool coneLike = b.size.y > 0.9f &&
+                            b.size.y > Mathf.Max(b.size.x, b.size.z) * 1.15f;
             if (!neonGreen || !coneLike) continue;
+            if (darkLeaf != null && mat == darkLeaf) continue;
             if (darkLeaf != null) r.sharedMaterial = darkLeaf;
             Vector3 scale = r.transform.localScale;
             r.transform.localScale = new Vector3(scale.x * 1.7f,
@@ -377,18 +398,30 @@ public sealed class NexusCompetitive : MonoBehaviour
             if (r == null || r is SkinnedMeshRenderer) continue;
             if (r.GetComponentInParent<NexusBotAI>() != null) continue;
             if (r.GetComponentInParent<Camera>() != null) continue;
-            if (r.name.StartsWith("NEXUS_") ||
+            if (r.name.StartsWith("NEXUS_Free3D") ||
+                r.name.StartsWith("NEXUS_Meshy") ||
                 r.name.StartsWith("Rota") ||
                 r.name.StartsWith("SiteMarker")) continue;
             Material mat = r.sharedMaterial;
-            if (mat == null || !mat.HasProperty("_BaseColor")) continue;
+            if (mat == null) continue;
+            string colorProp = mat.HasProperty("_BaseColor")
+                ? "_BaseColor"
+                : mat.HasProperty("_Color") ? "_Color" : null;
+            if (colorProp == null) continue;
+            Color c = mat.GetColor(colorProp);
+            // 358 print 357: bloco laranja/vermelho chapado
+            // escapava por ter textura ou nome NEXUS_. Textura
+            // com cor saturada quente tambem veste o material
+            // texturizado sobrio; textura neutra fica.
+            bool hotFlat = c.r > 0.55f && c.r > c.g * 1.45f &&
+                           c.r > c.b * 1.8f;
             if (mat.HasProperty("_BaseMap") &&
-                mat.GetTexture("_BaseMap") != null) continue;
+                mat.GetTexture("_BaseMap") != null && !hotFlat)
+                continue;
             Bounds b = r.bounds;
             float biggest = Mathf.Max(b.size.x,
                 Mathf.Max(b.size.y, b.size.z));
-            if (biggest < 0.9f || b.size.y < 0.35f) continue;
-            Color c = mat.GetColor("_BaseColor");
+            if (biggest < 0.7f || b.size.y < 0.3f) continue;
             // Arvore/folhagem nao vira concreto.
             if (c.g > 0.32f && c.g > c.r * 1.55f &&
                 c.g > c.b * 1.55f) continue;

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// Consolidacao 332 (auditoria build 331, P0): ponto unico de inicializacao
@@ -142,14 +143,28 @@ public sealed class NexusBootstrap : MonoBehaviour
             return;
         QualitySettings.vSyncCount = 0;
         QualitySettings.pixelLightCount = 1;
-        QualitySettings.shadowDistance = 12f; // 357: 37-41 FPS no print 356
+        QualitySettings.shadowDistance = 18f;
         QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
         QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Low;
         QualitySettings.shadowCascades = 1;
         QualitySettings.lodBias = 0.6f;
         QualitySettings.skinWeights = SkinWeights.TwoBones;
         QualitySettings.particleRaycastBudget = 64;
-QualitySettings.antiAliasing = 2;
+        QualitySettings.antiAliasing = 2;
+        // 358 prints 357 (30 FPS travado): o URP ignora
+        // QualitySettings.antiAliasing/shadowDistance; o asset
+        // Mobile vinha MSAA 4x + sombra 50 m. Base do dono aqui:
+        // MSAA 2x, sombra 18 m, 1 cascata, 2 luzes adicionais.
+        // A emergencia do governor corta abaixo disso em partida.
+        if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp)
+        {
+            if (urp.msaaSampleCount > 2)
+                urp.msaaSampleCount = 2;
+            if (urp.shadowDistance > 18f)
+                urp.shadowDistance = 18f;
+            urp.shadowCascadeCount = 1;
+            urp.maxAdditionalLightsCount = 2;
+        }
     }
 
     // Dono unico: ambiente. Valores sobrios da 329 (sem neon, sem lavado).

@@ -44,14 +44,24 @@ public static class NexusMobilePerformance
     {
         if (!Application.isMobilePlatform)
             return;
-        // Round 10: prints travados em 30 FPS a 80% (Qualidade+alvo 120:
-        // MSAA 4x + sombra High + HDR seguravam o piso de render scale).
+        // 358 prints 357: FPS travado em 30. Causa real: o URP
+        // IGNORA QualitySettings.antiAliasing/shadowDistance (sao
+        // do pipeline built-in); o asset Mobile estava com MSAA 4x
+        // e sombra a 50 m, e toda emergencia anterior mexia no
+        // lugar errado. Quem manda e o UniversalRenderPipelineAsset.
         QualitySettings.antiAliasing = QualityPreset == 0 ? 0 : 2;
-        // Round 8: ~30 FPS in video. Balanced targets a stable 60:
-        // shorter shadow range and no HDR unless Quality preset.
-QualitySettings.shadowDistance = QualityPreset == 2 ? 20f : QualityPreset == 0 ? 10f : 12f; // 357: 37-41 FPS no print
+        QualitySettings.shadowDistance =
+            QualityPreset == 2 ? 24f : QualityPreset == 0 ? 12f : 18f;
         QualitySettings.shadowResolution =
             UnityEngine.ShadowResolution.Low;
+        if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp)
+        {
+            urp.msaaSampleCount = QualityPreset == 0 ? 1 : 2;
+            urp.shadowDistance =
+                QualityPreset == 2 ? 24f : QualityPreset == 0 ? 12f : 18f;
+            urp.shadowCascadeCount = 1;
+            urp.maxAdditionalLightsCount = 2;
+        }
         Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
         for (int i = 0; i < cameras.Length; i++)
             if (cameras[i] != null)
@@ -109,31 +119,30 @@ urp.renderScale = 1f;
 
     private static int ResolveTargetFrameRate()
     {
-        // Round 285: alvo salvo de 30 FPS (print 30 FPS a 68%) sobe pra
-        // 60 uma vez; quem quiser 30 de novo escolhe nas configuracoes.
-        if (NexusSave.GetInt("NEXUS_FPS_MIGRATED_285", 0) != 1)
+        // 358 prints 357: FPS exatamente 30 a 90%. Alem do MSAA 4x
+        // do asset URP, alvo salvo de 30 fazia o governor mirar 30
+        // e nunca baixar a escala. Piso do jogo e 60 (lobby e
+        // partida); a opcao 30 das configuracoes vira 60.
+        if (NexusSave.GetInt("NEXUS_FPS_MIGRATED_358", 0) != 1)
         {
-            NexusSave.SetInt("NEXUS_FPS_MIGRATED_285", 1);
+            NexusSave.SetInt("NEXUS_FPS_MIGRATED_358", 1);
             if (NexusSave.GetInt(TargetFpsKey, DefaultTargetFrameRate) < 60)
                 NexusSave.SetInt(TargetFpsKey, 60);
             NexusSave.Save();
         }
         int requested = NexusSave.GetInt(TargetFpsKey, DefaultTargetFrameRate);
-        // Snap to the tiers players expect from mobile FPS settings menus.
         if (requested >= 120)
             requested = 120;
         else if (requested >= 90)
             requested = 90;
-        else if (requested >= 60)
-            requested = 60;
         else
-            requested = 30;
+            requested = 60;
 
         double refreshRate = Screen.currentResolution.refreshRateRatio.value;
-        if (refreshRate > 0d)
+        if (refreshRate > 0d && refreshRate >= 60d)
             requested = Mathf.Min(requested, Mathf.RoundToInt((float)refreshRate));
 
-        return Mathf.Max(30, requested);
+        return Mathf.Max(60, requested);
     }
 }
 
@@ -189,25 +198,24 @@ public sealed class NexusMobilePerformanceOverlay : MonoBehaviour
             return;
 
         float fps = 1f / smoothedDeltaTime;
-        float target = NexusMobilePerformance.TargetFrameRate;
+        float target = Mathf.Max(60, NexusMobilePerformance.TargetFrameRate);
 
-        // 344 emergencia: FPS muito baixo corta custo real antes
-        // de borrar a imagem (MSAA/sombra), e devolve quando sobe.
-        // 357: print 356 a 37-41 FPS com MSAA ligado; emergencia
-        // entra antes (45) e so devolve com folga real (57).
+        // 358: emergencia corta no asset URP (MSAA/sombra de
+        // verdade), nao em QualitySettings, que o URP ignora.
+        // Entra abaixo de 45 e so devolve com folga real (57).
         if (fps < 45f)
         {
-            if (QualitySettings.antiAliasing != 0)
-                QualitySettings.antiAliasing = 0;
-            if (QualitySettings.shadowDistance > 10f)
-                QualitySettings.shadowDistance = 10f;
+            if (urp.msaaSampleCount != 1)
+                urp.msaaSampleCount = 1;
+            if (urp.shadowDistance > 12f)
+                urp.shadowDistance = 12f;
         }
         else if (fps > 57f && NexusMobilePerformance.QualityPreset > 0)
         {
-            if (QualitySettings.antiAliasing != 2)
-                QualitySettings.antiAliasing = 2;
-            if (QualitySettings.shadowDistance < 12f)
-                QualitySettings.shadowDistance = 12f;
+            if (urp.msaaSampleCount != 2)
+                urp.msaaSampleCount = 2;
+            if (urp.shadowDistance < 18f)
+                urp.shadowDistance = 18f;
         }
         if (fps < target * 0.88f && urp.renderScale > NexusMobilePerformance.MinRenderScale + 0.001f)
         {

@@ -145,6 +145,10 @@ public sealed class NexusRound7Overlay : MonoBehaviour
             reviveAt.Remove(bot);
             Vector3 spot = TrainingSpawnSpot(i);
             bot.transform.position = spot;
+            // 358: revive sempre em pe (yaw apenas), sem herdar
+            // pitch/roll de morte/animacao (verde deitado 357).
+            bot.transform.rotation = Quaternion.Euler(
+                0f, bot.transform.eulerAngles.y, 0f);
             if (damageable != null) damageable.health = 100;
             bot.gameObject.SetActive(true);
         }
