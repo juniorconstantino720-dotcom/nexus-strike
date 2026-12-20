@@ -43,6 +43,13 @@ using UnityEngine.Rendering;
 /// o corpo dos bots/lobby, rigado vira fallback; o camo do
 /// prefab fica visivel ate o Meshy vestir (nunca invisivel).
 /// Maos maiores no grip e armas um pouco menores (proporcao).
+/// 351: mao PSX era soco de boxe ao lado da arma (guard_idle =
+/// guarda, maos simetricas +-0.22) e inimigo Meshy de bracos
+/// abertos sem arma. Maos ganham IK de dois ossos pos-clip:
+/// direita no grip/gatilho, esquerda no guarda-mao. Soldado
+/// Meshy (sem rig) tem os bracos dobrados na malha (deformacao
+/// por vertice em volta do ombro/cotovelo, cache compartilhado)
+/// mirando com rifle CC0 no peito; pernas em passada nos bots.
 /// Qualquer falha de
 /// carga mantem o visual anterior intacto (fallback). Nao toca
 /// assinatura/login/gameplay, sem vibracao.
@@ -273,8 +280,10 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // o rig inteiro em volta do pivot e joga o meio
                     // das maos pro lado; yaw curto + compensacao no
                     // pivot (AttachRiggedHandsAsync) + escala menor.
+                    bool pistolGrip = resourceName.Contains("pistola");
                     await AttachRiggedHandsAsync(visual, hands,
-                        handsCenter, handsScale * 4.6f, 9f, "guard_idle");
+                        handsCenter, handsScale * 4.6f, 22f, "guard_idle",
+                        pistolGrip ? 0.015f : 0.135f, false);
                 }
                 else
                 {
@@ -319,7 +328,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     // (sacar/recarregar/faca) pelo Animation legacy do glTFast.
     private async Task AttachRiggedHandsAsync(GameObject visual,
         GltfImport hands, Vector3 handsCenter, float scale, float yaw,
-        string idleClip)
+        string idleClip, float gripHalf, bool knife)
     {
         GameObject pivot = new GameObject("NEXUS_Meshy_Maos");
         pivot.transform.SetParent(visual.transform, false);
@@ -331,15 +340,17 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         // maos (0, z=0.25*scale no pack) girado cai em
         // x=sin(yaw)*0.25*scale; sem compensar, uma mao voa pra
         // lateral solta e a outra some atras da arma (video 344).
+        // 351: ombros atras/abaixo da arma (como corpo de verdade);
+        // sem isso o IK dobra o braco em cima do grip.
         pivot.transform.localPosition = new Vector3(
             handsCenter.x - Mathf.Sin(yaw * Mathf.Deg2Rad) * 0.25f * scale,
-            handsCenter.y - 0.015f + 0.153f * scale,
-            handsCenter.z + 0.02f - 0.25f * scale *
+            handsCenter.y - 0.065f + 0.153f * scale,
+            handsCenter.z - 0.10f - 0.25f * scale *
                 Mathf.Cos(yaw * Mathf.Deg2Rad));
         pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
         // Comprime a largura: fists do pack sao guarda de boxe
         // (x +-0.22); no rifle as maos ficam perto do corpo da arma.
-        pivot.transform.localScale = new Vector3(0.50f, 1f, 1f);
+        pivot.transform.localScale = new Vector3(0.72f, 1f, 1f);
         GameObject holder = await InstantiateAsync(
             hands, pivot.transform, "NEXUS_CC0_Bracos");
         if (holder == null)
@@ -359,6 +370,20 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             anim[idleClip].wrapMode = WrapMode.Loop;
             anim.Play(idleClip);
         }
+        // 351: IK pos-clip poe cada mao no seu grip (direita atras
+        // no gatilho, esquerda a frente no guarda-mao; pistola as
+        // duas juntas; faca direita no cabo). Sem isso o clip de
+        // guarda deixa os dois socos ao lado da arma flutuando.
+        NexusGripPose pose = pivot.AddComponent<NexusGripPose>();
+        pose.Visual = visual.transform;
+        pose.Anim = anim;
+        pose.Knife = knife;
+        pose.GripRight = handsCenter + new Vector3(
+            0.012f, -0.030f, -gripHalf);
+        pose.GripLeft = handsCenter + new Vector3(
+            -0.012f, knife ? -0.070f : -0.018f,
+            knife ? 0.045f : gripHalf);
+        pose.Bind(holder.transform);
     }
 
     private async Task AttachKnifeAsync(GameObject visual, GltfImport hands, bool riggedHands)
@@ -407,7 +432,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                     // mao direita no cabo, esquerda de guarda.
                     await AttachRiggedHandsAsync(visual, hands,
                         new Vector3(0.015f, -0.022f, 0.02f), 0.62f, 8f,
-                        "knife_idle");
+                        "knife_idle", 0.03f, true);
                 }
                 else
                 {
@@ -716,6 +741,7 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 bot.transform.position.x - bounds.center.x,
                 bot.transform.position.y - bounds.min.y,
                 bot.transform.position.z - bounds.center.z);
+            PoseMeshySoldier(holder, true);
             TuneRenderers(holder, false); // 342: sombra de bot custa FPS
             holder.SetActive(true);
             Transform[] holderParts =
@@ -731,12 +757,14 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             {
                 rigAnim.cullingType = AnimationCullingType.AlwaysAnimate; // 348: BasedOnRenderers + bounds do rig = bot invisivel
                 PlayClip(rigAnim, "Idle", 1f);
-                await AttachBotRifleAsync(holder);
-                if (bot == null)
-                {
-                    UnityEngine.Object.Destroy(holder);
-                    return;
-                }
+            }
+            // 351: rifle tambem no Meshy (antes so no rigado, entao
+            // inimigo aparecia de bracos abertos e sem arma).
+            await AttachBotRifleAsync(holder);
+            if (bot == null)
+            {
+                UnityEngine.Object.Destroy(holder);
+                return;
             }
 
             // Um boneco so: corpos do prefab (verde LowPoly e o
@@ -792,9 +820,11 @@ public sealed class NexusMeshyAssets : MonoBehaviour
     // 346: rifle CC0 na mao direita do rig (modelo nao traz arma).
     private async Task AttachBotRifleAsync(GameObject holder)
     {
+        if (FindChild(holder.transform, "NEXUS_Bot_Rifle") != null)
+            return;
         GameObject handGo = FindChild(holder.transform, "Hand_R");
-        if (handGo == null) return;
-        Transform hand = handGo.transform;
+        Transform hand = handGo != null ? handGo.transform
+            : holder.transform;
         if (botRifleImport == null)
             botRifleImport = await LoadAsync("CC0/rifle-cc0");
         if (botRifleImport == null || holder == null) return;
@@ -806,9 +836,14 @@ public sealed class NexusMeshyAssets : MonoBehaviour
             Quaternion.Euler(0f, 90f, 0f);
         FitToLength(rifle, 0.72f);
         Bounds rb = WorldBounds(rifle);
-        rifle.transform.position += hand.position
-            + holder.transform.forward * 0.20f
-            + Vector3.down * 0.04f - rb.center;
+        // Meshy posado (351): maos dobradas em (0.08,0.28,0.30) e
+        // (-0.06,0.30,0.55) locais; rifle centrado entre elas.
+        Vector3 grip = handGo != null
+            ? hand.position + holder.transform.forward * 0.20f
+                + Vector3.down * 0.04f
+            : holder.transform.TransformPoint(
+                new Vector3(0.01f, 0.29f, 0.42f));
+        rifle.transform.position += grip - rb.center;
         TuneRenderers(rifle, false);
     }
 
@@ -894,6 +929,110 @@ public sealed class NexusMeshyAssets : MonoBehaviour
         }
     }
 
+
+    // 351: soldado Meshy nao tem rig e nasce de bracos abertos
+    // (A-pose, maos em +-0.58). Dobra os bracos na malha: vertices
+    // do braco giram em volta do ombro e depois do cotovelo ate as
+    // maos cairem no grip (tras) e no guarda-mao (frente) do rifle
+    // no peito. Pernas em passada (bots) girando em volta do quadril.
+    // Malha deformada em cache compartilhado: 1x por modelo, nao por bot.
+    private static readonly Dictionary<string, Mesh> PosedMeshes =
+        new Dictionary<string, Mesh>();
+
+    private static void PoseMeshySoldier(GameObject holder, bool stride)
+    {
+        MeshFilter[] filters =
+            holder.GetComponentsInChildren<MeshFilter>(true);
+        for (int i = 0; i < filters.Length; i++)
+        {
+            Mesh src = filters[i].sharedMesh;
+            if (src == null || src.vertexCount < 1000)
+                continue;
+            string key = src.name + "|" + src.vertexCount + "|" + stride;
+            Mesh posed;
+            if (!PosedMeshes.TryGetValue(key, out posed) || posed == null)
+            {
+                posed = DeformSoldierMesh(src, stride);
+                PosedMeshes[key] = posed;
+            }
+            if (posed != null)
+                filters[i].sharedMesh = posed;
+        }
+    }
+
+    private static float Smooth01(float a, float b, float x)
+    {
+        float t = Mathf.Clamp01((x - a) / (b - a));
+        return t * t * (3f - 2f * t);
+    }
+
+    private static Mesh DeformSoldierMesh(Mesh src, bool stride)
+    {
+        Vector3[] verts = src.vertices;
+        Vector3[] normals = src.normals;
+        bool hasNormals = normals != null && normals.Length == verts.Length;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector3 shoulder = new Vector3(side * 0.24f, 0.42f, 0f);
+            Vector3 hand0 = new Vector3(side * 0.58f, -0.02f, 0f);
+            Vector3 elbow0 = shoulder + (hand0 - shoulder) * 0.5f;
+            Vector3 elbow = side > 0
+                ? new Vector3(0.27f, -0.02f, 0.08f)
+                : new Vector3(-0.28f, 0.00f, 0.14f);
+            Vector3 hand = side > 0
+                ? new Vector3(0.08f, 0.28f, 0.30f)
+                : new Vector3(-0.06f, 0.30f, 0.55f);
+            Quaternion r1 = Quaternion.FromToRotation(
+                elbow0 - shoulder, elbow - shoulder);
+            Quaternion r2 = Quaternion.FromToRotation(
+                r1 * (hand0 - elbow0), hand - elbow);
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 p = verts[i];
+                if (side * p.x <= 0.25f || p.y <= -0.12f || p.y >= 0.52f)
+                    continue;
+                float w = Smooth01(0.25f, 0.34f, side * p.x);
+                Vector3 q = shoulder + r1 * (p - shoulder);
+                float t = Mathf.Clamp01((side * p.x - 0.24f) / 0.34f);
+                float w2 = Smooth01(0.45f, 0.65f, t);
+                Vector3 q2 = elbow + r2 * (q - elbow);
+                q = Vector3.Lerp(q, q2, w2);
+                verts[i] = Vector3.Lerp(p, q, w);
+                if (hasNormals)
+                {
+                    Vector3 n = r1 * normals[i];
+                    n = Vector3.Lerp(n, r2 * n, w2);
+                    normals[i] = Vector3.Lerp(
+                        normals[i], n.normalized, w).normalized;
+                }
+            }
+            if (!stride)
+                continue;
+            Vector3 hip = new Vector3(side * 0.11f, -0.12f, 0f);
+            Quaternion legRot = Quaternion.Euler(
+                side > 0 ? 16f : -16f, 0f, 0f);
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 p = verts[i];
+                if (side * p.x <= 0f || p.y >= -0.10f)
+                    continue;
+                float w = Mathf.Clamp01((-0.10f - p.y) / 0.20f);
+                verts[i] = Vector3.Lerp(
+                    p, hip + legRot * (p - hip), w);
+                if (hasNormals)
+                    normals[i] = Vector3.Lerp(
+                        normals[i], legRot * normals[i], w).normalized;
+            }
+        }
+        Mesh mesh = UnityEngine.Object.Instantiate(src);
+        mesh.name = src.name + "_posed351";
+        mesh.vertices = verts;
+        if (hasNormals)
+            mesh.normals = normals;
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
     // Sem o modelo Meshy: mostra o corpo camo do prefab (nunca o verde).
     private static void ShowFallbackBots()
     {
@@ -965,14 +1104,13 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 anchor.x - bounds.center.x,
                 anchor.y - bounds.min.y,
                 anchor.z - bounds.center.z);
+            PoseMeshySoldier(holder, false);
             TuneRenderers(holder, true);
             Animation lobbyAnim =
                 holder.GetComponentInChildren<Animation>(true);
             if (lobbyAnim != null)
-            {
                 PlayClip(lobbyAnim, "Idle", 1f);
-                await AttachBotRifleAsync(holder);
-            }
+            await AttachBotRifleAsync(holder);
 
             // Um personagem so no lobby: original sai, Meshy fica.
             for (int i = model.transform.childCount - 1; i >= 0; i--)
@@ -1095,5 +1233,103 @@ public sealed class NexusMeshyAssets : MonoBehaviour
                 return nested;
         }
         return null;
+    }
+}
+
+/// <summary>
+/// 351: IK de dois ossos pos-clip das maos PSX. O clip guard_idle
+/// e guarda de boxe (socos simetricos ao lado da arma); aqui cada
+/// mao e levada ao seu grip no LateUpdate (depois do Animation):
+/// direita atras no grip/gatilho, esquerda a frente no guarda-mao.
+/// Cotovelo com polo para fora/baixo/tras, como FPS de verdade.
+/// Faca: durante golpe/saque o clip manda, IK so no idle.
+/// </summary>
+public sealed class NexusGripPose : MonoBehaviour
+{
+    public Transform Visual;
+    public Animation Anim;
+    public bool Knife;
+    public Vector3 GripRight;
+    public Vector3 GripLeft;
+
+    private Transform upperR, foreR, handR;
+    private Transform upperL, foreL, handL;
+
+    public void Bind(Transform root)
+    {
+        upperR = Find(root, "upper_arm.R");
+        foreR = Find(root, "forearm.R");
+        handR = Find(root, "hand.R");
+        upperL = Find(root, "upper_arm.L");
+        foreL = Find(root, "forearm.L");
+        handL = Find(root, "hand.L");
+    }
+
+    private static Transform Find(Transform root, string target)
+    {
+        if (root == null)
+            return null;
+        foreach (Transform child in root)
+        {
+            if (child.name == target)
+                return child;
+            Transform nested = Find(child, target);
+            if (nested != null)
+                return nested;
+        }
+        return null;
+    }
+
+    private void LateUpdate()
+    {
+        if (Visual == null || !Visual.gameObject.activeInHierarchy)
+            return;
+        if (Knife && Anim != null &&
+            (Anim.IsPlaying("knife_hit_01") ||
+             Anim.IsPlaying("knife_hit_02") ||
+             Anim.IsPlaying("knife_draw")))
+            return;
+        Solve(upperR, foreR, handR,
+            Visual.TransformPoint(GripRight), 1f);
+        Solve(upperL, foreL, handL,
+            Visual.TransformPoint(GripLeft), -1f);
+    }
+
+    private void Solve(Transform upper, Transform fore, Transform hand,
+        Vector3 target, float side)
+    {
+        if (upper == null || fore == null || hand == null)
+            return;
+        Vector3 shoulder = upper.position;
+        Vector3 elbow = fore.position;
+        Vector3 wrist = hand.position;
+        float a = Vector3.Distance(shoulder, elbow);
+        float b = Vector3.Distance(elbow, wrist);
+        if (a < 0.001f || b < 0.001f)
+            return;
+        Vector3 toTarget = target - shoulder;
+        float dist = Mathf.Clamp(toTarget.magnitude, 0.02f,
+            a + b - 0.002f);
+        Vector3 dir = toTarget.normalized;
+        float proj = (a * a + dist * dist - b * b) / (2f * dist);
+        float height = Mathf.Sqrt(Mathf.Max(a * a - proj * proj, 0f));
+        Vector3 pole = Visual.TransformDirection(
+            new Vector3(side * 0.55f, -1f, -0.50f));
+        pole = (pole - dir * Vector3.Dot(pole, dir)).normalized;
+        if (pole.sqrMagnitude < 0.001f)
+            pole = Vector3.down;
+        Vector3 elbowWanted = shoulder + dir * proj + pole * height;
+        upper.rotation = Quaternion.FromToRotation(
+            (elbow - shoulder).normalized,
+            (elbowWanted - shoulder).normalized) * upper.rotation;
+        elbow = fore.position;
+        wrist = hand.position;
+        fore.rotation = Quaternion.FromToRotation(
+            (wrist - elbow).normalized,
+            (target - elbow).normalized) * fore.rotation;
+        // Pulso: palma virada para dentro/baixo abraçando o grip,
+        // nao soco de frente. Gira em volta do eixo da arma.
+        hand.rotation = Quaternion.AngleAxis(
+            side * 38f, Visual.forward) * hand.rotation;
     }
 }
