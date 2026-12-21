@@ -8,10 +8,18 @@
       "bundleIdentifier": "com.junior9yz.marginalzero",
       "developerName": "Junior9yz (@junior9yz)",
       "subtitle": "Simulador de corrida de rua sem paywall",
-      "localizedDescription": "Mundo aberto, drift, garagem japonesa e realista CC0, piloto MZ, pintura/neon e tuning liberaveis jogando. Sem pagar por carros ou estradas. Carros CC0 Mint/Kenney - creditos em docs/creditos-carros.md.",
+      "localizedDescription": "Mundo aberto, drift, garagem com 15 carros realistas/japoneses CC0, piloto e pedestres rigados animados CC0, pintura/neon e tuning liberaveis jogando. Sem paywall. Creditos: Mint/Kenney (carros CC0) e Kayque Rotondo/kkyqr itch.io (personagens CC0) - docs/creditos-carros.md.",
       "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/marginal-zero/main/docs/icon.png",
       "tintColor": "7A1FD6",
       "versions": [
+        {
+          "version": "0.1.5",
+          "buildVersion": "5",
+          "date": "2026-12-21T02:01:30Z",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/marginal-zero/releases/download/ios-build-5/com.junior9yz.marginalzero.ipa",
+          "size": 23374429,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "0.1.4",
           "buildVersion": "4",
