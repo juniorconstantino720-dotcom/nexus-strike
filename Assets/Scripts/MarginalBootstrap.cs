@@ -101,6 +101,13 @@ public class MarginalBootstrap : MonoBehaviour
     private Transform checkpointMarker;
     private Transform driverRoot, driverArmL, driverArmR, driverHead;
     private Light headlight;
+    private Light headlightR, tailLight;
+    private GameObject headlightGlowL, headlightGlowR, headlightCone;
+    private AudioSource windAudio;
+    private string popupText = ""; private float popupTimer, popupScale = 1f;
+    private float nearMissCooldown, cameraShake, xpProgress;
+    private Material tlRedOn, tlRedOff, tlGreenOn, tlGreenOff;
+    private float analogSteer;
     private GameObject underglow;
     private Light neonLight;
     private Transform worldRoot;
@@ -160,7 +167,7 @@ public class MarginalBootstrap : MonoBehaviour
         QualitySettings.antiAliasing = 2;
         QualitySettings.shadowDistance = 48f;
         QualitySettings.shadowResolution = ShadowResolution.Medium;
-        QualitySettings.pixelLightCount = 1;
+        QualitySettings.pixelLightCount = 4;
         QualitySettings.lodBias = 0.7f;
         RenderSettings.ambientIntensity = 0.72f;
         RenderSettings.reflectionIntensity = 1f;
@@ -185,6 +192,7 @@ public class MarginalBootstrap : MonoBehaviour
         charClothes = PlayerPrefs.GetInt("MZ_CHAR_CLOTHES", 0);
         charOutfit = PlayerPrefs.GetInt("MZ_CHAR_OUTFIT", 0);
         playerLevel = PlayerPrefs.GetInt("MZ_LEVEL", 3);
+        xpProgress = PlayerPrefs.GetFloat("MZ_XP", 0f);
         ApplyQuality();
         EnsureCameraAndSun();
         try { BuildWorld(); } catch (Exception e) { Debug.LogException(e); }
@@ -203,7 +211,7 @@ public class MarginalBootstrap : MonoBehaviour
         if (qualityLevel <= 0) { QualitySettings.antiAliasing = 0; QualitySettings.shadowDistance = 26f; QualitySettings.shadowResolution = ShadowResolution.Low; }
         else if (qualityLevel == 1) { QualitySettings.antiAliasing = 2; QualitySettings.shadowDistance = 38f; QualitySettings.shadowResolution = ShadowResolution.Medium; }
         else { QualitySettings.antiAliasing = 4; QualitySettings.shadowDistance = 55f; QualitySettings.shadowResolution = ShadowResolution.High; }
-        QualitySettings.pixelLightCount = 1;
+        QualitySettings.pixelLightCount = qualityLevel <= 0 ? 2 : 4;
         PlayerPrefs.SetInt("MZ_QUALITY", qualityLevel); PlayerPrefs.Save();
     }
 
@@ -483,6 +491,52 @@ public class MarginalBootstrap : MonoBehaviour
             }
         }
 
+        // Pocinhas de luz dos postes + asfalto molhado: brilho barato que
+        // vende noite urbana sem gastar luz pixel em cada poste.
+        Material lightPool = Mat(new Color(1f,0.78f,0.42f,0.16f), 0f, 0.9f, 0.7f);
+        Material puddle = Mat(new Color(0.10f,0.16f,0.28f,0.55f), 0.85f, 0.98f, 0.25f);
+        for (int i = -7; i <= 7; i++)
+        {
+            float p = i * 55f;
+            GameObject pool = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pool.name = "LuzPosteChao";
+            pool.transform.SetParent(worldRoot, false);
+            pool.transform.position = new Vector3(7.2f, 0.055f, p);
+            pool.transform.localScale = new Vector3(7.5f, 0.012f, 7.5f);
+            pool.GetComponent<Renderer>().sharedMaterial = lightPool;
+            pool.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Destroy(pool.GetComponent<Collider>());
+            if (i % 2 == 0)
+            {
+                GameObject wet = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                wet.name = "PocaAsfalto";
+                wet.transform.SetParent(worldRoot, false);
+                wet.transform.position = new Vector3(-3.4f, 0.052f, p + 22f);
+                wet.transform.localScale = new Vector3(4.6f, 0.010f, 7.5f);
+                wet.GetComponent<Renderer>().sharedMaterial = puddle;
+                wet.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                Destroy(wet.GetComponent<Collider>());
+            }
+        }
+        // Skyline distante + lua: profundidade no horizonte noturno.
+        Material skyline = Mat(new Color(0.07f,0.09f,0.16f), 0f, 0.3f, 0.18f, true, 1);
+        System.Random skyRng = new System.Random(99);
+        for (int i = 0; i < 42; i++)
+        {
+            float ang = i / 42f * Mathf.PI * 2f;
+            float dist = 560f + (float)skyRng.NextDouble() * 90f;
+            float bh = 45f + (float)skyRng.NextDouble() * 95f;
+            Box("Skyline", null, new Vector3(Mathf.Cos(ang) * dist, bh * 0.5f, Mathf.Sin(ang) * dist),
+                new Vector3(34f, bh, 34f), skyline);
+        }
+        GameObject moon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        moon.name = "LuaMZ";
+        moon.transform.position = new Vector3(-330f, 210f, 470f);
+        moon.transform.localScale = Vector3.one * 26f;
+        moon.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.95f,0.96f,0.90f), 0f, 0.2f, 1.5f);
+        moon.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Destroy(moon.GetComponent<Collider>());
+
         // Posto/garagem de rua, outdoors e cones: cidade viva estilo CarX.
         Material shopWall = Mat(new Color(0.16f,0.18f,0.24f), 0.2f, 0.5f);
         Material shopGlow = Mat(new Color(1f,0.45f,0.05f), 0f, 0.4f, 1.8f);
@@ -744,6 +798,33 @@ public class MarginalBootstrap : MonoBehaviour
         headlight.range = 55f;
         headlight.intensity = 0f;
         headlight.color = new Color(1f, 0.94f, 0.78f);
+        headlight.shadows = LightShadows.None;
+        hl.transform.localPosition = new Vector3(-0.62f, 0.55f, 2.2f);
+        GameObject hlR = new GameObject("FarolR");
+        hlR.transform.SetParent(carRoot, false);
+        hlR.transform.localPosition = new Vector3(0.62f, 0.55f, 2.2f);
+        headlightR = hlR.AddComponent<Light>();
+        headlightR.type = LightType.Spot;
+        headlightR.spotAngle = 52f; headlightR.range = 55f; headlightR.intensity = 0f;
+        headlightR.color = new Color(1f, 0.94f, 0.78f);
+        headlightR.shadows = LightShadows.None;
+        Material glowMat = Mat(new Color(1f,0.92f,0.66f,0.55f), 0f, 0.4f, 2.6f);
+        headlightGlowL = Box("FarolBrilhoL", carRoot, new Vector3(-0.62f, 0.18f, 2.34f),
+            new Vector3(0.52f, 0.20f, 0.05f), glowMat);
+        headlightGlowR = Box("FarolBrilhoR", carRoot, new Vector3(0.62f, 0.18f, 2.34f),
+            new Vector3(0.52f, 0.20f, 0.05f), glowMat);
+        headlightCone = Box("ConeFarol", carRoot, new Vector3(0f, 0.10f, 8.2f),
+            new Vector3(3.4f, 0.03f, 11.5f), Mat(new Color(1f,0.88f,0.58f,0.10f), 0f, 0.9f, 0.8f));
+        headlightCone.GetComponent<Renderer>().shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        GameObject tl = new GameObject("LanternaLuz");
+        tl.transform.SetParent(carRoot, false);
+        tl.transform.localPosition = new Vector3(0f, 0.35f, -2.35f);
+        tailLight = tl.AddComponent<Light>();
+        tailLight.type = LightType.Point;
+        tailLight.color = new Color(1f, 0.10f, 0.12f);
+        tailLight.range = 6f; tailLight.intensity = 0f;
+        tailLight.shadows = LightShadows.None;
         underglow = Box("Neon", carRoot, new Vector3(0f, -0.30f, 0f),
             new Vector3(1.9f, 0.02f, 4.4f),
             Mat(new Color(0.1f,0.75f,1f,0.26f), 0f, 0.3f, 1.4f));
@@ -811,6 +892,10 @@ public class MarginalBootstrap : MonoBehaviour
         driftAudio.clip = noiseClip; driftAudio.loop = true;
         driftAudio.volume = 0f; driftAudio.spatialBlend = 0f;
         driftAudio.Play();
+        windAudio = carRoot.gameObject.AddComponent<AudioSource>();
+        windAudio.clip = noiseClip; windAudio.loop = true;
+        windAudio.volume = 0f; windAudio.pitch = 0.55f; windAudio.spatialBlend = 0f;
+        windAudio.Play();
         // Marcas de pneu: dois rastros nas rodas traseiras.
         Material skidMat = Mat(new Color(0.04f, 0.04f, 0.045f, 0.55f));
         for (int i = 0; i < 2; i++)
@@ -1322,6 +1407,8 @@ public class MarginalBootstrap : MonoBehaviour
     {
         if (impact < 4f) return;
         damage = Mathf.Clamp01(damage + (impact - 4f) * 0.02f);
+        cameraShake = Mathf.Min(0.35f, cameraShake + impact * 0.02f);
+        if (impact > 9f) ShowPopup("BATIDA!");
     }
 
     private bool Owned(int i)
@@ -1362,6 +1449,7 @@ public class MarginalBootstrap : MonoBehaviour
     {
         ComputeControlRects();
         touchGas = touchBrake = touchLeft = touchRight = touchHand = touchNitro = false;
+        analogSteer = 0f;
         if (menuOpen || garageOpen || characterOpen || shopOpen || standOpen ||
             pauseOpen || settingsOpen || mapOpen || dailyOpen) return;
         for (int i = 0; i < Input.touchCount; i++)
@@ -1370,8 +1458,8 @@ public class MarginalBootstrap : MonoBehaviour
             Vector2 p = new Vector2(t.position.x, Screen.height - t.position.y);
             if (gasRect.Contains(p)) touchGas = true;
             if (brakeRect.Contains(p)) touchBrake = true;
-            if (leftRect.Contains(p)) touchLeft = true;
-            if (rightRect.Contains(p)) touchRight = true;
+            if (leftRect.Contains(p)) { touchLeft = true; analogSteer = -Mathf.Clamp01((leftRect.center.x - p.x) / (leftRect.width * 0.5f) + 0.55f); }
+            if (rightRect.Contains(p)) { touchRight = true; analogSteer = Mathf.Clamp01((p.x - rightRect.center.x) / (rightRect.width * 0.5f) + 0.55f); }
             if (handRect.Contains(p)) touchHand = true;
             if (nitroRect.Contains(p)) touchNitro = true;
             if (clutchRect.Contains(p) && t.phase == TouchPhase.Began) touchClutch = true;
@@ -1414,8 +1502,10 @@ public class MarginalBootstrap : MonoBehaviour
         throttle = driving && (keyW || touchGas) ? 1f : 0f;
         brake = driving && (keyS || touchBrake) ? 1f : 0f;
         steerInput = 0f;
-        if (driving && (keyA || touchLeft)) steerInput -= 1f;
-        if (driving && (keyD || touchRight)) steerInput += 1f;
+        if (driving && keyA) steerInput -= 1f;
+        if (driving && keyD) steerInput += 1f;
+        if (driving && (touchLeft || touchRight))
+            steerInput = Mathf.Clamp(analogSteer != 0f ? analogSteer : (touchLeft ? -1f : 1f), -1f, 1f);
         handbrake = driving && (keySpace || touchHand);
         nitroHeld = driving && (keyShift || touchNitro);
         if (touchClutch && driving) clutchTimer = 0.45f;
@@ -1434,11 +1524,34 @@ public class MarginalBootstrap : MonoBehaviour
 
         UpdateTraffic();
         UpdateOpponents();
+        if (popupTimer > 0f) { popupTimer -= Time.unscaledDeltaTime; popupScale = Mathf.Lerp(popupScale, 1f, Time.unscaledDeltaTime * 7f); }
+        nearMissCooldown -= Time.deltaTime;
+        if (nearMissCooldown <= 0f && rb.linearVelocity.magnitude > 16f && !menuOpen && !garageOpen)
+        {
+            for (int i = 0; i < traffic.Count; i++)
+            {
+                Vector3 to = traffic[i].position - carRoot.position; to.y = 0f;
+                float lateral = Mathf.Abs(Vector3.Dot(to, carRoot.right));
+                float along = Vector3.Dot(to, carRoot.forward);
+                if (lateral > 1.7f && lateral < 3.4f && along > -1f && along < 3f)
+                {
+                    nearMissCooldown = 2.5f;
+                    driftCombo = Mathf.Min(5f, driftCombo + 0.5f);
+                    credits += 150; SaveProgress(); GainXp(18f);
+                    ShowPopup("QUASE!  +$150");
+                    break;
+                }
+            }
+        }
         bool greenPhase = (Time.unscaledTime % 12f) < 7f;
-        Material redOn = Mat(new Color(1f,0.08f,0.05f), 0f, 0.4f, 2.2f);
-        Material redOff = Mat(new Color(0.30f,0.03f,0.03f), 0f, 0.4f, 0.15f);
-        Material greenOn = Mat(new Color(0.08f,1f,0.30f), 0f, 0.4f, 2.2f);
-        Material greenOff = Mat(new Color(0.03f,0.28f,0.09f), 0f, 0.4f, 0.15f);
+        if (tlRedOn == null)
+        {
+            tlRedOn = Mat(new Color(1f,0.08f,0.05f), 0f, 0.4f, 2.2f);
+            tlRedOff = Mat(new Color(0.30f,0.03f,0.03f), 0f, 0.4f, 0.15f);
+            tlGreenOn = Mat(new Color(0.08f,1f,0.30f), 0f, 0.4f, 2.2f);
+            tlGreenOff = Mat(new Color(0.03f,0.28f,0.09f), 0f, 0.4f, 0.15f);
+        }
+        Material redOn = tlRedOn, redOff = tlRedOff, greenOn = tlGreenOn, greenOff = tlGreenOff;
         for (int i = 0; i < trafficLightRed.Count; i++)
         {
             trafficLightRed[i].sharedMaterial = greenPhase ? redOff : redOn;
@@ -1463,6 +1576,8 @@ public class MarginalBootstrap : MonoBehaviour
         {
             checkpointIndex++;
             credits += 800;
+            ShowPopup("CHECKPOINT  +$800");
+            GainXp(45f);
             driftEventTimer = 60f; driftEventScore = 0f;
             if (raceActive)
             {
@@ -1599,7 +1714,9 @@ public class MarginalBootstrap : MonoBehaviour
             driftGrace -= Time.fixedDeltaTime;
             if (driftGrace <= 0f)
             {
-                credits += Mathf.RoundToInt(driftChain * 0.45f);
+                int banked = Mathf.RoundToInt(driftChain * 0.45f);
+                credits += banked;
+                if (banked >= 120) { ShowPopup("DRIFT  +$" + banked); GainXp(driftChain * 0.02f); }
                 driftChain = 0f;
                 driftCombo = 1f;
                 SaveProgress();
@@ -1612,6 +1729,11 @@ public class MarginalBootstrap : MonoBehaviour
         {
             engineAudio.pitch = 0.75f + rpm01 * 1.55f + (clutchKick ? 0.25f : 0f);
             engineAudio.volume = garageOpen ? 0.05f : 0.10f + throttle * 0.16f;
+        }
+        if (windAudio != null)
+        {
+            windAudio.volume = Mathf.Clamp01(Mathf.Abs(fSpeed) / 70f) * 0.20f;
+            windAudio.pitch = 0.5f + Mathf.Abs(fSpeed) * 0.012f;
         }
         if (driftAudio != null)
         {
@@ -1688,7 +1810,14 @@ public class MarginalBootstrap : MonoBehaviour
             ped.position = new Vector3(ped.position.x,
                 Mathf.Abs(Mathf.Sin(t * 5f + i)) * 0.05f, ped.position.z);
         }
-        if (headlight != null) headlight.intensity = headlightsOn ? (daylight < 0.65f ? 320f : 90f) : 0f;
+        float headIntensity = headlightsOn ? (daylight < 0.65f ? 260f : 70f) : 0f;
+        if (headlight != null) headlight.intensity = headIntensity;
+        if (headlightR != null) headlightR.intensity = headIntensity;
+        if (tailLight != null) tailLight.intensity = headlightsOn ? (brake > 0f ? 26f : 9f) : 0f;
+        bool glowVisible = headlightsOn && daylight < 0.80f;
+        if (headlightGlowL != null) headlightGlowL.SetActive(glowVisible);
+        if (headlightGlowR != null) headlightGlowR.SetActive(glowVisible);
+        if (headlightCone != null) headlightCone.SetActive(glowVisible);
         bool neonVisible = neonOn && daylight < 0.55f;
         if (underglow != null) underglow.SetActive(neonVisible);
         if (neonLight != null) neonLight.intensity = neonVisible ? 14f : 0f;
@@ -1726,10 +1855,11 @@ public class MarginalBootstrap : MonoBehaviour
         if (garageOpen || menuOpen || characterOpen || shopOpen || standOpen)
         {
             cam.rect = new Rect(0f, 0f, 1f, 1f);
-            float sway = Mathf.Sin(Time.unscaledTime * 0.35f) * 0.35f;
+            float orbit = Mathf.Sin(Time.unscaledTime * 0.16f) * 0.55f;
             Vector3 center = carRoot.position + Vector3.up * 0.72f + carRoot.right * 0.65f;
-            Vector3 desired = carRoot.position + carRoot.forward * 6.4f +
-                carRoot.right * (4.6f + sway) + Vector3.up * 2.05f;
+            Vector3 desired = carRoot.position +
+                Quaternion.Euler(0f, orbit * 28f, 0f) * (carRoot.forward * 6.4f + carRoot.right * 4.6f) +
+                Vector3.up * (2.05f + Mathf.Sin(Time.unscaledTime * 0.23f) * 0.18f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, desired,
                 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime));
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation,
@@ -1764,7 +1894,14 @@ public class MarginalBootstrap : MonoBehaviour
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation,
                 Quaternion.LookRotation(look - cam.transform.position, Vector3.up),
                 1f - Mathf.Exp(-8f * Time.deltaTime));
-            cam.fieldOfView = 58f + Mathf.Clamp(speed * 0.20f, 0f, 13f);
+            float nitroKick = (nitroHeld && nitro > 0f && throttle > 0f) ? 7f : 0f;
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView,
+                58f + Mathf.Clamp(speed * 0.20f, 0f, 13f) + nitroKick,
+                1f - Mathf.Exp(-5f * Time.deltaTime));
+            cameraShake = Mathf.Lerp(cameraShake,
+                Mathf.Clamp01(driftAngleDeg / 60f) * 0.05f, Time.deltaTime * 4f);
+            cam.transform.position += new Vector3(
+                Mathf.Sin(Time.time * 47f), Mathf.Cos(Time.time * 53f), 0f) * cameraShake;
         }
     }
 
@@ -1959,6 +2096,29 @@ public class MarginalBootstrap : MonoBehaviour
         ApplyCharacterStyle();
     }
 
+    // Feedback imediato (psicologia do jogador sem dark pattern): toda
+    // conquista aparece na hora, grande, com o valor ganho.
+    private void ShowPopup(string text)
+    {
+        popupText = text; popupTimer = 1.6f; popupScale = 1.45f;
+    }
+
+    private void GainXp(float amount)
+    {
+        xpProgress += amount;
+        float need = 300f + playerLevel * 120f;
+        if (xpProgress >= need)
+        {
+            xpProgress -= need;
+            playerLevel++;
+            credits += 1500;
+            ShowPopup("NIVEL " + playerLevel + "  +$1.500");
+        }
+        PlayerPrefs.SetInt("MZ_LEVEL", playerLevel);
+        PlayerPrefs.SetFloat("MZ_XP", xpProgress);
+        PlayerPrefs.Save();
+    }
+
     private void ShowToast(string text)
     {
         toastText = text; toastTimer = 3.2f;
@@ -2061,6 +2221,8 @@ private static Texture2D CircleTexture(bool dial)
         GUI.Label(new Rect(box.x + 14f * u, box.y + 40f * u, box.width - 28f * u, 28f * u),
             "$ " + credits.ToString("N0") + "    Drift " + Mathf.RoundToInt(driftScore) +
             "    @junior9yz", smallStyle);
+        DrawBar(box.x + 14f * u, box.yMax - 12f * u, box.width - 28f * u, 6f * u,
+            xpProgress / Mathf.Max(1f, 300f + playerLevel * 120f), new Color(0.30f,0.85f,0.45f));
     }
 
     private void DrawToast(float w, float h, float u)
@@ -2193,6 +2355,19 @@ private static Texture2D CircleTexture(bool dial)
         DrawTouchControl(brakeRect, "v\nv", touchBrake, false, u);
         DrawTouchControl(gasRect, "^\n^", touchGas, false, u);
         DrawTouchControl(nitroRect, "NITRO", touchNitro, false, u);
+        if (popupTimer > 0f && !string.IsNullOrEmpty(popupText))
+        {
+            GUIStyle pop = new GUIStyle(centerStyle);
+            pop.fontSize = Mathf.RoundToInt(40f * u * popupScale);
+            Color oldPop = GUI.color;
+            GUI.color = new Color(1f, 0.82f, 0.25f, Mathf.Clamp01(popupTimer));
+            GUI.Label(new Rect(w * 0.5f - 420f * u, h * 0.30f, 840f * u, 70f * u), popupText, pop);
+            GUI.color = oldPop;
+        }
+        // Objetivo sempre visivel: o jogador sabe o proximo passo.
+        GUI.Label(new Rect(w * 0.5f - 320f * u, top + 64f * u, 640f * u, 32f * u),
+            raceActive ? "Passe os checkpoints e chegue em 1o"
+                       : "Siga o arco azul: checkpoint + evento drift", centerStyle);
         DrawToast(w, h, u);
     }
 
@@ -2545,7 +2720,7 @@ private static Texture2D CircleTexture(bool dial)
 
 private void RefreshMinimapTexture()
     {
-        const int size = 192;
+        const int size = 160;
         if (minimapTex == null) minimapTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
         const float worldRange = 920f;
         for (int y = 0; y < size; y++)
@@ -2591,7 +2766,7 @@ private void RefreshMinimapTexture()
     {
         minimapTimer -= Time.unscaledDeltaTime;
         if (minimapTex == null || minimapTimer <= 0f)
-        { RefreshMinimapTexture(); minimapTimer = 0.30f; }
+        { RefreshMinimapTexture(); minimapTimer = 0.50f; }
         float mapSize = 218f * u;
         Rect map = new Rect(left + 22f * u, top + 14f * u, mapSize, mapSize);
         GUI.DrawTexture(map, minimapTex);
