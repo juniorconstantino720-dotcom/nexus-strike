@@ -2,10 +2,12 @@ extends Node3D
 # NEXUS STRIKE (Godot) - FPS mobile, identidade propria.
 # Bundle sempre com.nexusstrike.game. Sem haptics. Login nao alterado (perfil local).
 
+# Grip medido dos bounds dos GLBs (eixo longo X ~1.9u, sem rig/clips: animacao procedural).
 const WEAPONS := [
-	{"nome":"SMG NEXUS","file":"res://assets/smg.glb","dano":18,"rpm":720.0,"pente":32,"reserva":128,"recarga":1.6,"zoom":55.0,"escala":0.42,"auto":true},
-	{"nome":"AWP NEXUS","file":"res://assets/awp.glb","dano":95,"rpm":42.0,"pente":5,"reserva":25,"recarga":2.6,"zoom":32.0,"escala":0.5,"auto":false},
-	{"nome":"PISTOLA NEXUS","file":"res://assets/pistola.glb","dano":30,"rpm":380.0,"pente":12,"reserva":60,"recarga":1.3,"zoom":58.0,"escala":0.34,"auto":false},
+	{"nome":"SMG NEXUS","file":"res://assets/smg.glb","dano":18,"rpm":720.0,"pente":32,"reserva":128,"recarga":1.6,"zoom":55.0,"escala":0.38,"auto":true,"pos":Vector3(0,-0.01,-0.30),"maos_pos":Vector3(-0.04,-0.13,0.02),"maos_esc":0.15},
+	{"nome":"AWP NEXUS","file":"res://assets/awp.glb","dano":95,"rpm":42.0,"pente":5,"reserva":25,"recarga":2.6,"zoom":32.0,"escala":0.46,"auto":false,"pos":Vector3(0,0.01,-0.36),"maos_pos":Vector3(-0.05,-0.12,0.0),"maos_esc":0.15},
+	{"nome":"PISTOLA NEXUS","file":"res://assets/pistola.glb","dano":30,"rpm":380.0,"pente":12,"reserva":60,"recarga":1.3,"zoom":58.0,"escala":0.25,"auto":false,"pos":Vector3(0,-0.02,-0.24),"maos_pos":Vector3(-0.02,-0.11,0.03),"maos_esc":0.13},
+	{"nome":"FACA NEXUS","file":"","dano":55,"rpm":110.0,"pente":0,"reserva":0,"recarga":0.0,"zoom":70.0,"escala":1.0,"auto":false,"pos":Vector3(0.02,-0.04,-0.30),"maos_pos":Vector3(-0.01,-0.10,0.04),"maos_esc":0.12},
 ]
 var estado := "lobby" # lobby | partida | fim
 var modo := "mata" # mata | defesa | treino
@@ -25,6 +27,13 @@ var pitch := 0.0
 var recoil := 0.0
 var bob := 0.0
 var hitmark := 0.0
+var municoes := [32, 5, 12, 0]
+var reservas := [128, 25, 60, 0]
+var ads_t := 0.0
+var troca_t := 0.0
+var troca_pendente := -1
+var swing_t := 0.0
+var kick := 0.0
 var dano_flash := 0.0
 var msg := ""
 var msg_t := 0.0
@@ -223,8 +232,7 @@ func _jogador() -> void:
 	viewmodel = Node3D.new()
 	viewmodel.position = Vector3(0.24, -0.24, -0.55)
 	cam.add_child(viewmodel)
-	maos_node = _glb("res://assets/maos-fps.glb", 0.16)
-	maos_node.position = Vector3(-0.05, -0.12, 0.05)
+	maos_node = _glb("res://assets/maos-fps.glb", 0.15)
 	maos_node.rotation_degrees = Vector3(0, 180, 0)
 	viewmodel.add_child(maos_node)
 	muzzle = OmniLight3D.new()
@@ -233,19 +241,69 @@ func _jogador() -> void:
 	muzzle.omni_range = 7
 	muzzle.position = Vector3(0.24, -0.15, -1.2)
 	cam.add_child(muzzle)
-	_trocar_arma(0)
+	_aplicar_arma(0)
 
 func _trocar_arma(idx: int) -> void:
+	# Baixa a arma atual e levanta a nova; municao de cada arma fica guardada.
+	if idx == arma_idx or troca_pendente >= 0: return
+	municoes[arma_idx] = municao
+	reservas[arma_idx] = reserva
+	troca_pendente = idx
+	troca_t = 0.34
+	ads = false
+	atirando = false
+
+func _aplicar_arma(idx: int) -> void:
 	arma_idx = idx
 	if arma_node: arma_node.queue_free()
 	var w = WEAPONS[idx]
-	arma_node = _glb(w.file, w.escala)
-	arma_node.rotation_degrees = Vector3(0, 90, 0)
-	arma_node.position = Vector3(0, 0, -0.25)
+	if w.file == "":
+		arma_node = _faca()
+	else:
+		arma_node = _glb(w.file, w.escala)
+		arma_node.rotation_degrees = Vector3(0, 90, 0)
+	arma_node.position = w.pos
 	viewmodel.add_child(arma_node)
-	municao = w.pente
-	reserva = w.reserva
+	maos_node.position = w.maos_pos
+	maos_node.scale = Vector3.ONE * w.maos_esc
+	municao = municoes[idx]
+	reserva = reservas[idx]
 	recarregando = 0
+
+func _faca() -> Node3D:
+	var raiz := Node3D.new()
+	var lamina := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.012, 0.055, 0.34)
+	bm.material = _mat(Color(0.82, 0.86, 0.92), 0.25, 0.9)
+	lamina.mesh = bm
+	lamina.position = Vector3(0, 0.01, -0.20)
+	lamina.rotation_degrees = Vector3(-6, 0, 0)
+	raiz.add_child(lamina)
+	var ponta := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.012, 0.055, 0.09)
+	pm.material = bm.material
+	ponta.mesh = pm
+	ponta.position = Vector3(0, 0.028, -0.405)
+	ponta.rotation_degrees = Vector3(90, 0, 0)
+	raiz.add_child(ponta)
+	var cabo := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.021; cm.bottom_radius = 0.024; cm.height = 0.13
+	cm.material = _mat(Color(0.08, 0.08, 0.1), 0.7)
+	cabo.mesh = cm
+	cabo.position = Vector3(0, -0.01, 0.02)
+	cabo.rotation_degrees = Vector3(78, 0, 0)
+	raiz.add_child(cabo)
+	var guarda := MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(0.09, 0.015, 0.03)
+	gm.material = _mat(Color(0.35, 0.36, 0.4), 0.35, 0.8)
+	guarda.mesh = gm
+	guarda.position = Vector3(0, -0.005, -0.035)
+	raiz.add_child(guarda)
+	return raiz
 
 func _lobby() -> void:
 	lobby_root = Node3D.new()
@@ -254,10 +312,10 @@ func _lobby() -> void:
 	operador.position = Vector3(2.6, 0.95, 34)
 	operador.rotation.y = PI + 0.4
 	lobby_root.add_child(operador)
-	var arma_lobby := _glb("res://assets/smg.glb", 0.42)
-	arma_lobby.position = Vector3(2.35, 1.95, 33.55)
-	arma_lobby.rotation_degrees = Vector3(0, 115, 0)
-	lobby_root.add_child(arma_lobby)
+	var arma_lobby := _glb("res://assets/smg.glb", 0.40)
+	arma_lobby.position = Vector3(0.30, 0.38, -0.42)
+	arma_lobby.rotation_degrees = Vector3(0, 90, 0)
+	operador.add_child(arma_lobby)
 	_box(lobby_root, Vector3(2.6, 0.12, 34), Vector3(3.2, 0.24, 3.2), Color(0.1,0.13,0.2), false, 0.4)
 
 func _label(txt: String, tam: int, cor := Color.WHITE) -> Label:
@@ -341,7 +399,10 @@ func _iniciar(m: String) -> void:
 	vida = 100; pontos = 0; mortes = 0; onda = 1; tempo = 0
 	player.position = Vector3(0, 1.1, 42)
 	yaw = 0; pitch = 0
-	_trocar_arma(arma_idx)
+	municoes = [32, 5, 12, 0]
+	reservas = [128, 25, 60, 0]
+	troca_pendente = -1
+	_aplicar_arma(arma_idx)
 	_limpar_bots()
 	var n := 5 if modo == "mata" else (4 if modo == "defesa" else 6)
 	for i in n: _spawn_bot()
@@ -369,7 +430,7 @@ func _spawn_bot() -> void:
 	if modo == "treino":
 		node.position = Vector3(rng.randf_range(-30,30), 0, rng.randf_range(-35,-8))
 	add_child(node)
-	bots.append({"node":node, "vida":100.0, "cd":rng.randf_range(0.8,2.0), "morto":0.0, "vel":rng.randf_range(2.6,3.8)})
+	bots.append({"node":node, "corpo":corpo, "arma":arma, "vida":100.0, "cd":rng.randf_range(0.8,2.0), "morto":0.0, "vel":rng.randf_range(2.6,3.8), "fase":rng.randf_range(0,TAU), "flinch":0.0, "tiro_anim":0.0})
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -421,7 +482,7 @@ func _acao(id: String, down: bool) -> void:
 	if estado == "lobby" and down:
 		if id in ["mata","defesa","treino"]: _iniciar(id)
 		elif id == "arma":
-			_trocar_arma((arma_idx + 1) % WEAPONS.size())
+			_aplicar_arma((arma_idx + 1) % WEAPONS.size())
 			_desenhar_botoes()
 	elif estado == "fim" and down and id == "lobby":
 		_mostrar_lobby()
@@ -436,7 +497,7 @@ func _acao(id: String, down: bool) -> void:
 
 func _recarregar() -> void:
 	var w = WEAPONS[arma_idx]
-	if recarregando > 0 or municao >= w.pente or reserva <= 0: return
+	if w.file == "" or recarregando > 0 or municao >= w.pente or reserva <= 0: return
 	recarregando = w.recarga
 	msg = "RECARREGANDO..."; msg_t = w.recarga
 
@@ -456,6 +517,21 @@ func _som(freq: float, dur: float, vol := 0.5) -> void:
 
 func _atirar() -> void:
 	var w = WEAPONS[arma_idx]
+	if w.file == "":
+		tiro_cd = 60.0 / w.rpm
+		swing_t = 0.36
+		_som(600, 0.08, 0.3)
+		var dir_f := -cam.global_transform.basis.z
+		for b in bots:
+			if b.morto > 0: continue
+			var centro: Vector3 = b.node.position + Vector3(0, 1.15, 0)
+			if cam.global_position.distance_to(centro) < 2.6 and dir_f.dot((centro - cam.global_position).normalized()) > 0.55:
+				b.vida -= w.dano
+				b.flinch = 0.3
+				hitmark = 0.22
+				if b.vida <= 0: _matar_bot(b, false)
+				break
+		return
 	if municao <= 0:
 		_recarregar()
 		tiro_cd = 0.3
@@ -463,6 +539,7 @@ func _atirar() -> void:
 	municao -= 1
 	tiro_cd = 60.0 / w.rpm
 	recoil = min(recoil + 0.035, 0.12)
+	kick = min(kick + 0.05, 0.11)
 	muzzle.light_energy = 3.0
 	_som(140.0 if arma_idx == 1 else 220.0, 0.14, 0.8)
 	var origem := cam.global_position
@@ -489,16 +566,19 @@ func _atirar() -> void:
 	if melhor:
 		var headshot: bool = (origem + dir * melhor_t).y > melhor.node.position.y + 1.55
 		melhor.vida -= w.dano * (2.0 if headshot else 1.0)
+		melhor.flinch = 0.28
 		hitmark = 0.22
 		_som(900, 0.06, 0.4)
 		if melhor.vida <= 0:
-			melhor.morto = 2.2
-			melhor.node.rotation_degrees.x = -88
-			pontos += 1
-			msg = "ABATE! +" + str(pontos) + ("  HEADSHOT!" if headshot else "")
-			msg_t = 1.6
-			if modo == "mata" and pontos >= 10: _fim(true)
-			if modo == "treino" and pontos >= 12: _fim(true)
+			_matar_bot(melhor, headshot)
+
+func _matar_bot(b, headshot: bool) -> void:
+	b.morto = 2.2
+	pontos += 1
+	msg = "ABATE! +" + str(pontos) + ("  HEADSHOT!" if headshot else "")
+	msg_t = 1.6
+	if modo == "mata" and pontos >= 10: _fim(true)
+	if modo == "treino" and pontos >= 12: _fim(true)
 
 func _tracer(a: Vector3, b: Vector3, cor: Color) -> void:
 	var mi := MeshInstance3D.new()
@@ -535,6 +615,7 @@ func _process(delta: float) -> void:
 			tracers.remove_at(i)
 	if estado == "lobby":
 		operador.rotation.y += delta * 0.5
+		operador.position.y = 0.95 + sin(Time.get_ticks_msec() / 1000.0 * 1.8) * 0.02
 		player.rotation.y = yaw
 		cam.rotation.x = pitch
 		_atualizar_ui()
@@ -579,11 +660,35 @@ func _process(delta: float) -> void:
 	player.rotation.y = yaw
 	recoil = max(0.0, recoil - delta * 0.25)
 	cam.rotation.x = pitch + recoil
-	cam.fov = lerpf(cam.fov, WEAPONS[arma_idx].zoom if ads else 75.0, delta * 10)
+	cam.fov = lerpf(cam.fov, lerpf(75.0, WEAPONS[arma_idx].zoom, ads_t), delta * 10)
 	bob += delta * (mv.length() * 9.0)
-	viewmodel.position = Vector3(0.24, -0.24, -0.55).lerp(Vector3(0, -0.185, -0.5), 1.0 if ads else 0.0)
-	viewmodel.position.y += sin(bob) * 0.012 * mv.length()
-	viewmodel.rotation.x = recoil * 2.2
+	ads_t = move_toward(ads_t, 1.0 if ads else 0.0, delta * 7.0)
+	kick = max(0.0, kick - delta * 0.45)
+	if swing_t > 0: swing_t -= delta
+	var troca_dip := 0.0
+	if troca_t > 0:
+		troca_t -= delta
+		var prog := 1.0 - max(troca_t, 0.0) / 0.34
+		troca_dip = sin(prog * PI) * 0.34
+		if prog >= 0.5 and troca_pendente >= 0:
+			_aplicar_arma(troca_pendente)
+			troca_pendente = -1
+	var rec_dip := 0.0
+	var rec_tilt := 0.0
+	if recarregando > 0:
+		var rp := 1.0 - recarregando / WEAPONS[arma_idx].recarga
+		rec_dip = sin(rp * PI) * 0.13
+		rec_tilt = sin(rp * PI) * 0.55
+	var swing := sin(clamp(1.0 - swing_t / 0.36, 0.0, 1.0) * PI) if swing_t > 0 else 0.0
+	var base := Vector3(0.24, -0.24, -0.55).lerp(Vector3(0, -0.185, -0.5), ads_t)
+	viewmodel.position = base
+	viewmodel.position.y += sin(bob) * 0.014 * mv.length() * (1.0 - ads_t) + sin(tempo * 1.7) * 0.004 - troca_dip - rec_dip
+	viewmodel.position.x += cos(bob * 0.5) * 0.01 * mv.length() * (1.0 - ads_t) - swing * 0.22
+	viewmodel.position.z += kick - swing * 0.18
+	viewmodel.rotation = Vector3(recoil * 2.2 - rec_tilt * 0.6 - swing * 0.9, swing * 0.7, rec_tilt + sin(bob * 0.5) * 0.02 * mv.length())
+	var w_atual = WEAPONS[arma_idx]
+	maos_node.position = w_atual.maos_pos + Vector3(0, -rec_dip * 0.7, rec_dip * 0.4)
+	maos_node.rotation_degrees = Vector3(rec_tilt * 35.0, 180, 0)
 	_bots(delta)
 	_atualizar_ui()
 
@@ -592,13 +697,18 @@ func _bots(delta: float) -> void:
 	for b in bots:
 		if b.morto > 0:
 			b.morto -= delta
+			# Morte: colapsa e afunda, sem girar o corpo inteiro.
+			var mp := clamp(1.0 - b.morto / 2.2, 0.0, 1.0)
+			b.corpo.scale = Vector3(1.0, max(1.0 - mp * 1.6, 0.12), 1.0)
+			b.node.position.y = -mp * 0.55
 			if b.morto <= 0:
 				if modo == "defesa":
 					b.node.queue_free()
 					bots.erase(b)
 				else:
 					b.vida = 100
-					b.node.rotation_degrees.x = 0
+					b.corpo.scale = Vector3.ONE
+					b.node.position.y = 0
 					var ang := rng.randf_range(0, TAU)
 					b.node.position = Vector3(sin(ang)*rng.randf_range(28,44), 0, -abs(cos(ang))*36)
 			continue
@@ -614,11 +724,26 @@ func _bots(delta: float) -> void:
 			if get_world_3d().direct_space_state.intersect_ray(q):
 				d = d.rotated(Vector3.UP, 1.1)
 			node.position += d * b.vel * delta
-			node.position.y = abs(sin(tempo * 7.0 + node.position.x)) * 0.06
+			# Andar procedural: inclinacao a frente, balanco lateral e passo sutil.
+			var passo := sin(tempo * 8.5 + b.fase)
+			b.corpo.position.y = 0.95 + abs(passo) * 0.035
+			b.corpo.rotation = Vector3(0.10, 0, passo * 0.045)
+			b.arma.position = Vector3(0.25, 1.35 + passo * 0.02, -0.35)
+		if b.flinch > 0:
+			b.flinch -= delta
+			b.corpo.rotation.x -= b.flinch * 0.55
+			b.corpo.position.z = b.flinch * 0.25
+		else:
+			b.corpo.position.z = 0
+		if b.tiro_anim > 0:
+			b.tiro_anim -= delta
+			b.arma.position.z = -0.35 + b.tiro_anim * 0.35
+			b.arma.rotation_degrees.x = -b.tiro_anim * 28.0
 		if modo != "treino":
 			b.cd -= delta
 			if b.cd <= 0 and dist < 55:
 				b.cd = rng.randf_range(0.7, 1.5)
+				b.tiro_anim = 0.22
 				var origem: Vector3 = node.position + Vector3(0, 1.4, 0)
 				var destino := player.position + Vector3(rng.randf_range(-0.7,0.7), rng.randf_range(0.2,1.2), rng.randf_range(-0.7,0.7))
 				var q := PhysicsRayQueryParameters3D.create(origem, destino)

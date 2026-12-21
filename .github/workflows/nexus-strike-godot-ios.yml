@@ -53,8 +53,8 @@ jobs:
       - name: Importar projeto e exportar Xcode
         run: |
           set -euo pipefail
-          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.2.360\"/" "$PROJECT_DIR/export_presets.cfg"
-          sed -i '' "s/application\/version=\".*\"/application\/version=\"360\"/" "$PROJECT_DIR/export_presets.cfg"
+          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.2.361\"/" "$PROJECT_DIR/export_presets.cfg"
+          sed -i '' "s/application\/version=\".*\"/application\/version=\"361\"/" "$PROJECT_DIR/export_presets.cfg"
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import
           for script in "$PROJECT_DIR"/scripts/*.gd; do
             "$GODOT_BIN" --headless --path "$PROJECT_DIR" --check-only --script "res://scripts/$(basename "$script")"
@@ -160,13 +160,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="nexus-godot-build-360"
+          TAG="nexus-godot-build-361"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" build/com.nexusstrike.game.ipa build/NEXUS-STRIKE.ipa --clobber
           else
             gh release create "$TAG" build/com.nexusstrike.game.ipa build/NEXUS-STRIKE.ipa \
               --target "$GITHUB_SHA" \
-              --title "Nexus Strike Godot 0.2.360" \
-              --notes "Nexus Strike Godot 0.2.360. Bundle com.nexusstrike.game (mesmo do Unity). Instalar pelo Junior IPAS."
+              --title "Nexus Strike Godot 0.2.361" \
+              --notes "Nexus Strike Godot 0.2.361. Bundle com.nexusstrike.game (mesmo do Unity). Instalar pelo Junior IPAS."
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes"'
