@@ -354,14 +354,18 @@ func _apply_time_of_day() -> void:
 	var day := clampf(sin((hour - 6.0) / 12.0 * PI), 0.0, 1.0)
 	var dusk := clampf(1.0 - absf(hour - 18.7) / 2.4, 0.0, 1.0)
 	_sun.rotation_degrees = Vector3(-lerpf(8.0, 62.0, day), -48.0 + hour * 4.0, 0)
-	_sun.light_energy = lerpf(0.22, 1.65, day)
-	_sun.light_color = Color(0.55, 0.68, 1.0).lerp(Color(1.0, 0.94, 0.84), day).lerp(Color(1.0, 0.55, 0.3), dusk * 0.75)
-	_sky_mat.sky_top_color = Color(0.015, 0.03, 0.11).lerp(Color(0.16, 0.42, 0.85), day)
-	_sky_mat.sky_horizon_color = Color(0.05, 0.07, 0.18).lerp(Color(0.72, 0.82, 0.95), day).lerp(Color(1.0, 0.45, 0.2), dusk)
-	_sky_mat.ground_horizon_color = Color(0.03, 0.03, 0.08).lerp(Color(0.45, 0.42, 0.38), day).lerp(Color(0.42, 0.2, 0.14), dusk)
-	_env.ambient_light_energy = lerpf(0.38, 0.95, day)
-	_env.fog_light_color = Color(0.04, 0.06, 0.14).lerp(Color(0.62, 0.72, 0.85), day).lerp(Color(0.62, 0.36, 0.28), dusk)
-	_env.fog_density = 0.0042 if raining else (0.006 if _foggy else 0.0028)
+	_sun.light_energy = lerpf(0.62, 1.65, day) # luar forte: noite nunca preta
+	_sun.light_color = Color(0.62, 0.74, 1.0).lerp(Color(1.0, 0.94, 0.84), day).lerp(Color(1.0, 0.55, 0.3), dusk * 0.75)
+	_sky_mat.sky_top_color = Color(0.05, 0.09, 0.26).lerp(Color(0.16, 0.42, 0.85), day)
+	_sky_mat.sky_horizon_color = Color(0.16, 0.2, 0.42) # brilho da cidade no horizonte.lerp(Color(0.72, 0.82, 0.95), day).lerp(Color(1.0, 0.45, 0.2), dusk)
+	_sky_mat.ground_horizon_color = Color(0.1, 0.1, 0.2).lerp(Color(0.45, 0.42, 0.38), day).lerp(Color(0.42, 0.2, 0.14), dusk)
+	_env.ambient_light_color = Color(0.42, 0.52, 0.78).lerp(Color(1, 1, 1), day)
+	_env.ambient_light_energy = lerpf(0.95, 0.95, day)
+	_env.tonemap_exposure = lerpf(1.32, 1.08, day)
+	_env.adjustment_brightness = lerpf(1.14, 1.05, day)
+	_env.adjustment_contrast = lerpf(1.0, 1.1, day)
+	_env.fog_light_color = Color(0.12, 0.16, 0.32).lerp(Color(0.62, 0.72, 0.85), day).lerp(Color(0.62, 0.36, 0.28), dusk)
+	_env.fog_density = 0.0032 if raining else (0.0045 if _foggy else 0.0016)
 
 
 func _update_weather(delta: float) -> void:

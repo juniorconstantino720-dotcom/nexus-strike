@@ -303,13 +303,7 @@ func set_drive_visible(v: bool) -> void:
 		return
 	_drive_visible = v
 	if not v:
-		_touch_owner.clear()
-		for action: String in DRIVE_ACTIONS:
-			_action_touch_count[action] = 0
-			if bool(_pressed.get(action, false)):
-				_pressed[action] = false
-				_set_button_feedback(action, false)
-				touch_input.emit(action, false)
+		_release_all_touches()
 	_apply_visibility()
 	if v:
 		_layout()
@@ -534,12 +528,12 @@ func _layout() -> void:
 	_minimap.queue_redraw()
 
 	# Texto de corrida no topo, centralizado.
-	_race_label.position = Vector2(w * 0.24, top)
+	_race_label.position = Vector2(w * 0.24, top + 96.0 * u)
 	_race_label.size = Vector2(w * 0.52, 52.0 * u)
 	_race_label.add_theme_font_size_override("font_size", int(30.0 * u))
 
 	# Drift abaixo do texto de corrida; popup no centro.
-	_drift_label.position = Vector2(w * 0.27, top + 62.0 * u)
+	_drift_label.position = Vector2(w * 0.27, top + 156.0 * u)
 	_drift_label.size = Vector2(w * 0.46, 64.0 * u)
 	_drift_label.pivot_offset = _drift_label.size * 0.5
 	_drift_label.add_theme_font_size_override("font_size", int(44.0 * u))
@@ -639,18 +633,18 @@ const DRAG_RELEASE_MARGIN: float = 56.0
 
 
 func _input(event: InputEvent) -> void:
-	if not _drive_visible or not _built:
+	if not _built:
 		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if touch.pressed:
+		if touch.pressed and _drive_visible:
 			var action: String = _hit_action(touch.position)
 			if action != "":
 				_touch_owner[touch.index] = action
 				_press_action(action)
 		else:
 			_release_touch(touch.index)
-	elif event is InputEventScreenDrag:
+	elif event is InputEventScreenDrag and _drive_visible:
 		var drag := event as InputEventScreenDrag
 		var current: String = String(_touch_owner.get(drag.index, ""))
 		var action: String = _hit_action(drag.position)
@@ -663,6 +657,26 @@ func _input(event: InputEvent) -> void:
 			var rect: Rect2 = _button_rects.get(current, Rect2())
 			if not rect.grow(HIT_PADDING + DRAG_RELEASE_MARGIN).has_point(drag.position):
 				_release_touch(drag.index)
+
+
+## Solta todos os dedos/botoes (pausa, foto, troca de tela, foco perdido).
+## Sem isto a contagem de pausa/camera/farol ficava presa e o botao
+## morria nas proximas partidas (HUD intermitente).
+func _release_all_touches() -> void:
+	_touch_owner.clear()
+	for action: String in _action_touch_count.keys():
+		_action_touch_count[action] = 0
+	for action: String in _pressed.keys():
+		if bool(_pressed[action]):
+			_pressed[action] = false
+			_set_button_feedback(action, false)
+			if DRIVE_ACTIONS.has(action):
+				touch_input.emit(action, false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_release_all_touches()
 
 
 func _hit_action(pos: Vector2) -> String:

@@ -403,22 +403,26 @@ func _facade_texture(base: Color, seed_value: int) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 func _make_materials() -> void:
-	var bases := [Color(0.34, 0.36, 0.42), Color(0.48, 0.38, 0.32), Color(0.25, 0.34, 0.46), Color(0.52, 0.47, 0.4), Color(0.3, 0.3, 0.34)]
+	var bases := [Color(0.46, 0.48, 0.55), Color(0.6, 0.5, 0.44), Color(0.37, 0.46, 0.59), Color(0.64, 0.59, 0.52), Color(0.42, 0.42, 0.47)]
 	for i in bases.size():
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = _facade_texture(bases[i], 1000 + i * 77)
 		m.roughness = 0.72
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		facade_mats.append(m)
-	asphalt_mat = _pbr_material("asphalt", Color(0.2, 0.22, 0.27), 0.42, 0.08, Vector3(16, 16, 16))
-	sidewalk_mat = _pbr_material("sidewalk", Color(0.42, 0.43, 0.46), 0.72, 0.04, Vector3(10, 10, 10))
-	concrete_mat = _pbr_material("concrete", Color(0.42, 0.42, 0.44), 0.78, 0.03, Vector3(6, 6, 6))
+	asphalt_mat = _pbr_material("asphalt", Color(0.36, 0.39, 0.46), 0.38, 0.12, Vector3(16, 16, 16))
+	sidewalk_mat = _pbr_material("sidewalk", Color(0.58, 0.59, 0.62), 0.72, 0.04, Vector3(10, 10, 10))
+	concrete_mat = _pbr_material("concrete", Color(0.56, 0.56, 0.58), 0.78, 0.03, Vector3(6, 6, 6))
 	facade_pbr_mat = _pbr_material("facade", Color(0.55, 0.55, 0.57), 0.68, 0.05, Vector3(3, 3, 3))
 	# Fachadas geradas mantêm janelas acesas; roughness/normal 4K entram por cima.
 	var facade_rough := _load_texture_4k("facade", "roughness")
 	var facade_normal := _load_texture_4k("facade", "normal_gl")
 	for m in facade_mats:
 		m.roughness = 0.62
+		m.emission_enabled = true
+		m.emission = Color(1, 0.85, 0.6)
+		m.emission_texture = m.albedo_texture
+		m.emission_energy_multiplier = 0.38
 		if facade_rough != null:
 			m.roughness_texture = facade_rough
 		if facade_normal != null:
@@ -674,8 +678,9 @@ func _build_environment() -> void:
 	world_environment_res = env
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.92
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.62, 0.85)
+	env.ambient_light_energy = 0.95
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.36, 0.28)
@@ -683,9 +688,9 @@ func _build_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.08
 	env.glow_enabled = true
-	env.glow_intensity = 0.38
-	env.glow_strength = 0.95
-	env.glow_bloom = 0.05
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.05
+	env.glow_bloom = 0.08
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.05
 	env.adjustment_contrast = 1.1
@@ -969,8 +974,8 @@ func _build_garage_store() -> void:
 	var light := OmniLight3D.new()
 	light.position = base + Vector3(-8.5, 4.2, 0)
 	light.light_color = Color(0.45, 0.78, 1)
-	light.light_energy = 1.5
-	light.omni_range = 18.0
+	light.light_energy = 2.6
+	light.omni_range = 24.0
 	add_child(light)
 
 func _build_viaduct() -> void:
@@ -999,12 +1004,12 @@ func _build_street_props(rng: RandomNumberGenerator) -> void:
 			_register_breakable(pole_root, pos, 0.3, 6.2)
 			var pool := _cyl(self, pos + Vector3(-1.55, 0.09, 0), 3.4, 0.02, _mat(Color(1, 0.78, 0.42, 0.2), 0.1, 0.9, 0.4))
 			pool.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			if (i * 3 + j) % 6 == 0:
+			if (i * 3 + j) % 3 == 0:
 				var light := OmniLight3D.new()
 				light.position = Vector3(-1.55, 5.9, 0)
 				light.light_color = Color(1, 0.8, 0.52)
-				light.light_energy = 0.85
-				light.omni_range = 15.0
+				light.light_energy = 1.9
+				light.omni_range = 23.0
 				pole_root.add_child(light)
 	for i in range(46):
 		var side := 1.0 if i % 2 == 0 else -1.0
@@ -1080,8 +1085,8 @@ func _build_car() -> void:
 	underglow = OmniLight3D.new()
 	underglow.position = Vector3(0, 0.28, 0)
 	underglow.light_color = PAINTS[paint_index]
-	underglow.light_energy = 1.15
-	underglow.omni_range = 4.2
+	underglow.light_energy = 1.8
+	underglow.omni_range = 5.5
 	visual_root.add_child(underglow)
 	for side in [-0.62, 0.62]:
 		_box(visual_root, Vector3(side, 0.58, -2.29), Vector3(0.5, 0.19, 0.07), _mat(Color(1, 0.95, 0.8), 0.25, 2.0))
@@ -1092,10 +1097,10 @@ func _build_car() -> void:
 		head.position = Vector3(side, 0.62, -2.24)
 		head.rotation_degrees = Vector3(-5, 0, 0)
 		head.light_color = Color(1, 0.93, 0.76)
-		head.light_energy = 2.0
-		head.spot_range = 36.0
-		head.spot_angle = 23.0
-		head.spot_attenuation = 1.15
+		head.light_energy = 6.0
+		head.spot_range = 58.0
+		head.spot_angle = 31.0
+		head.spot_attenuation = 0.85
 		head.shadow_enabled = side < 0.0
 		visual_root.add_child(head)
 		headlights.append(head)
@@ -1808,14 +1813,18 @@ func _build_ui() -> void:
 	profile_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	profile_label.add_theme_font_size_override("font_size", 25)
 	profile_label.add_theme_color_override("font_color", Color.WHITE)
-	_place(profile_label, 1, 0, 1, 0, -430, 18, -28, 104)
+	profile_label.add_theme_color_override("font_outline_color", Color(0.01, 0.04, 0.1, 0.95))
+	profile_label.add_theme_constant_override("outline_size", 8)
+	_place(profile_label, 1, 0, 1, 0, -430, 96, -28, 182)
 	root.add_child(profile_label)
 	objective_label = Label.new()
 	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective_label.add_theme_font_size_override("font_size", 24)
 	objective_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1))
-	_place(objective_label, 0.5, 0, 0.5, 0, -260, 14, 260, 92)
+	objective_label.add_theme_color_override("font_outline_color", Color(0.01, 0.04, 0.1, 0.95))
+	objective_label.add_theme_constant_override("outline_size", 8)
+	_place(objective_label, 0.5, 0, 0.5, 0, -390, 10, 390, 88)
 	root.add_child(objective_label)
 	popup_label = Label.new()
 	popup_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2000,6 +2009,7 @@ func _set_state(next: String) -> void:
 		car.freeze = false
 		car.sleeping = false
 		car.set_drive_enabled(true)
+		camera.reset_view()
 		camera.set_active(true)
 		camera.snap_to_target()
 		audio_vfx.set_active(true)

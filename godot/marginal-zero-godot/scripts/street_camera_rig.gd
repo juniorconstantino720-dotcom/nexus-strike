@@ -12,8 +12,8 @@ extends Camera3D
 enum View { CHASE, HOOD, BUMPER }
 
 @export_group("Vista externa")
-@export var chase_distance: float = 7.6
-@export var chase_height: float = 2.7
+@export var chase_distance: float = 8.4
+@export var chase_height: float = 3.1
 ## Ponto olhado acima da origem do carro.
 @export var look_height: float = 1.05
 ## Quanto olha à frente do carro (m), somado a um termo por velocidade.
@@ -86,6 +86,13 @@ func set_active(active: bool) -> void:
 	current = active
 	if active and not _snapped:
 		snap_to_target()
+
+
+## Volta para a vista externa atras do carro (entrar em partida).
+func reset_view() -> void:
+	_view = View.CHASE
+	_snapped = false
+	snap_to_target()
 
 
 ## Alterna externa -> capô -> para-choque -> externa. Retorna o nome novo.

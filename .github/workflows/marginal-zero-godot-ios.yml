@@ -66,6 +66,11 @@ jobs:
           fi
           mkdir -p build/ios
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "iOS" "$PWD/build/ios/MarginalZeroGodot.xcodeproj"
+          # Sem overlay de debug/Game Mode na tela do aparelho.
+          find build/ios -name "Info.plist" -print0 | while IFS= read -r -d '' plist; do
+            /usr/libexec/PlistBuddy -c "Delete :LSSupportsGameMode" "$plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Delete :GCSupportsGameMode" "$plist" 2>/dev/null || true
+          done
           test -d build/ios/MarginalZeroGodot.xcodeproj
           xcodebuild -list -project build/ios/MarginalZeroGodot.xcodeproj
 

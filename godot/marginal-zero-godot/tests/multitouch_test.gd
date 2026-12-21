@@ -50,6 +50,35 @@ func _ready() -> void:
 	for action: String in MobileRacingHud.DRIVE_ACTIONS:
 		_check(not bool(hud._pressed.get(action, false)), action + " solto ao esconder")
 
+	# Transicoes: pausar com dedo ainda na tela, esconder (lobby/foto),
+	# soltar escondido, voltar e apertar pausa/camera/farol/gas de novo.
+	var pause_count := [0]
+	hud.pause_requested.connect(func() -> void: pause_count[0] += 1)
+	hud.set_drive_visible(true)
+	hud._layout()
+	rects = hud._button_rects
+	_touch(hud, 7, (rects["pause"] as Rect2).get_center(), true)
+	_check(pause_count[0] == 1, "pausa emite na 1a vez")
+	hud.set_drive_visible(false) # lobby abriu com o dedo ainda na tela
+	_touch(hud, 7, (rects["pause"] as Rect2).get_center(), false) # solta escondido
+	hud.set_drive_visible(true)
+	hud._layout()
+	rects = hud._button_rects
+	_touch(hud, 7, (rects["pause"] as Rect2).get_center(), true)
+	_check(pause_count[0] == 2, "pausa emite de novo apos transicao")
+	_touch(hud, 7, (rects["pause"] as Rect2).get_center(), false)
+	for action: String in ["camera", "light", "gas", "left"]:
+		_touch(hud, 8, (rects[action] as Rect2).get_center(), true)
+		_check(bool(hud._pressed.get(action, false)), action + " responde apos transicao")
+		hud.set_drive_visible(false)
+		_touch(hud, 8, (rects[action] as Rect2).get_center(), false)
+		hud.set_drive_visible(true)
+		hud._layout()
+		rects = hud._button_rects
+		_touch(hud, 8, (rects[action] as Rect2).get_center(), true)
+		_check(bool(hud._pressed.get(action, false)), action + " responde na 2a partida")
+		_touch(hud, 8, (rects[action] as Rect2).get_center(), false)
+
 	print("EVENTOS: ", _events)
 	if _failures.is_empty():
 		print("MULTITOUCH QA: PASS")
