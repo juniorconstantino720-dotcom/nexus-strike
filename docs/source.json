@@ -8,10 +8,35 @@
       "bundleIdentifier": "com.junior9yz.marginalzero",
       "developerName": "Junior9yz (@junior9yz)",
       "subtitle": "Simulador de corrida de rua sem paywall",
-      "localizedDescription": "Mundo aberto, drift, garagem japonesa e tuning liberaveis jogando. Sem pagar por carros ou estradas. Carros CC0: Mint (1990s Tuner Coupe, Japanese Kei Car, 1970s Japanese Coupe, Green Sedan Car, 1960s British Roadster, GT Race Car) e Kenney Car Kit (Sport Hatchback), CC0 1.0 - creditos em docs/creditos-carros.md do repo.",
+      "localizedDescription": "Mundo aberto, drift, garagem japonesa e realista CC0, piloto MZ, pintura/neon e tuning liberaveis jogando. Sem pagar por carros ou estradas. Carros CC0 Mint/Kenney - creditos em docs/creditos-carros.md.",
       "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/marginal-zero/main/docs/icon.png",
       "tintColor": "7A1FD6",
-      "versions": []
+      "versions": [
+        {
+          "version": "0.1.4",
+          "buildVersion": "4",
+          "date": "2026-12-21T01:39:55Z",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/marginal-zero/releases/download/ios-build-4/com.junior9yz.marginalzero.ipa",
+          "size": 20532821,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.1.3",
+          "buildVersion": "3",
+          "date": "2026-12-20T22:27:29Z",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/marginal-zero/releases/download/ios-build-3/com.junior9yz.marginalzero.ipa",
+          "size": 20425450,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.1.1",
+          "buildVersion": "1",
+          "date": "2026-12-20T22:06:44Z",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/marginal-zero/releases/download/ios-build-1/MARGINAL-ZERO.ipa",
+          "size": 16553381,
+          "minOSVersion": "15.0"
+        }
+      ]
     }
   ],
   "news": []
