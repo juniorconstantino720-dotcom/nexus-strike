@@ -31,3 +31,25 @@ Faixas prata/azul do carro inicial são geometria própria do jogo.
 
 Modelos estilo R34 encontrados no Sketchfab com CC BY eram rips de jogo
 (Need for Speed) com marca licenciada, por isso não foram usados.
+
+## Build 0.1.5 — carros e personagens novos
+
+| Carro no jogo | Modelo original | Autor | Licença | Fonte |
+|---|---|---|---|---|
+| Vermelho GT MZ | Red Sports Car | Mint | CC0 1.0 | https://mint.gg/free-3d-models/red-sports-car |
+| Branco GT MZ | White Sports Car | Mint | CC0 1.0 | https://mint.gg/free-3d-models/white-sports-car |
+| Laranja GT MZ | Orange Sports Car | Mint | CC0 1.0 | https://mint.gg/free-3d-models/orange-sports-car |
+
+Personagens rigados e animados (Piloto MZ, pedestres e mecânico):
+"Low Poly Characters: Rigged & Animated 3D People", de Kayque Rotondo
+(kkyqr), licença CC0 1.0, uso comercial permitido sem crédito obrigatório.
+Fonte: https://kkyqr.itch.io/low-poly-characters-rigged-animated e
+https://github.com/kayquer/low-poly-characters-rigged-animated
+Modelos usados: rally_driver_man_01, crowd_spectator_man_blue_tshirt,
+crowd_spectator_woman_pink_tshirt e crowd_mechanic_man_navy_overalls
+(19 ossos, clips parado/andar/acenar entre outros), em
+`Assets/Resources/People/*.txt` (base64, glTFast).
+
+Mixamo exige login Adobe para baixar, por isso não foi usado; a alternativa
+licenciável equivalente acima entrou no lugar. Nenhum asset do Meshy foi
+usado nesta build.
