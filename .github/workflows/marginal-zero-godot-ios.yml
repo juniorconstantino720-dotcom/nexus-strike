@@ -1,0 +1,158 @@
+name: MARGINAL ZERO GODOT - IPA iOS teste
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [marginal-zero-godot]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/marginal-zero-godot-ios.yml'
+
+concurrency:
+  group: marginal-zero-godot-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    name: Build IPA Godot assinada
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      BUNDLE_ID: com.junior9yz.marginalzero
+      GODOT_VERSION: 4.8-stable
+      GODOT_TEMPLATES: 4.8.stable
+      PROJECT_DIR: godot/marginal-zero-godot
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Baixar Godot e templates oficiais
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$BASE/Godot_v${GODOT_VERSION}_macos.arm64.zip"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$BASE/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$RUNNER_TEMP/godot-editor"
+          ditto -x -k "$RUNNER_TEMP/godot.zip" "$RUNNER_TEMP/godot-editor"
+          GODOT_BIN="$(find "$RUNNER_TEMP/godot-editor" -type f -path '*/Contents/MacOS/Godot' | head -n 1)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          TEMPLATES_DIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_TEMPLATES}"
+          mkdir -p "$TEMPLATES_DIR" "$RUNNER_TEMP/templates"
+          ditto -x -k "$RUNNER_TEMP/templates.tpz" "$RUNNER_TEMP/templates"
+          cp -R "$RUNNER_TEMP/templates/templates/." "$TEMPLATES_DIR/"
+          ls "$TEMPLATES_DIR" | head
+          "$GODOT_BIN" --version
+
+      - name: Importar projeto e exportar Xcode
+        run: |
+          set -euo pipefail
+          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.1.${{ github.run_number }}\"/" "$PROJECT_DIR/export_presets.cfg"
+          sed -i '' "s/application\/version=\".*\"/application\/version=\"${{ github.run_number }}\"/" "$PROJECT_DIR/export_presets.cfg"
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import
+          mkdir -p build/ios
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "iOS" "$PWD/build/ios/MarginalZeroGodot.xcodeproj"
+          test -d build/ios/MarginalZeroGodot.xcodeproj
+          xcodebuild -list -project build/ios/MarginalZeroGodot.xcodeproj
+
+      - name: Preparar assinatura (profile do Marginal Zero)
+        env:
+          IOS_P12_BASE64: ${{ secrets.MARGINAL_IOS_P12_BASE64 }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.MARGINAL_IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.MARGINAL_IOS_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${IOS_P12_BASE64:?Secret MARGINAL_IOS_P12_BASE64 nao encontrado}"
+          : "${IOS_PROVISIONING_PROFILE_BASE64:?Secret MARGINAL_IOS_PROVISIONING_PROFILE_BASE64 nao encontrado}"
+          KEYCHAIN_PATH="$RUNNER_TEMP/marginal-godot-signing.keychain-db"
+          printf '%s' "$IOS_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/marginal.p12"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/marginal.mobileprovision"
+          openssl cms -verify -inform DER -in "$RUNNER_TEMP/marginal.mobileprovision" -noverify -out "$RUNNER_TEMP/profile.plist" 2>/dev/null
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
+          PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
+          test "${PROFILE_APP_ID#*.}" = "$BUNDLE_ID" || { echo "::error::Profile de outro bundle: $PROFILE_APP_ID"; exit 1; }
+          security create-keychain -p "marginal-godot-ci" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "marginal-godot-ci" "$KEYCHAIN_PATH"
+          if ! security import "$RUNNER_TEMP/marginal.p12" -k "$KEYCHAIN_PATH" -P "$IOS_P12_PASSWORD" -A 2>/dev/null; then
+            openssl pkcs12 -in "$RUNNER_TEMP/marginal.p12" -passin "pass:$IOS_P12_PASSWORD" -nomacver -nodes -nocerts -out "$RUNNER_TEMP/key.pem"
+            openssl pkcs12 -in "$RUNNER_TEMP/marginal.p12" -passin "pass:$IOS_P12_PASSWORD" -nomacver -nokeys -out "$RUNNER_TEMP/cert.pem"
+            openssl pkcs12 -export -inkey "$RUNNER_TEMP/key.pem" -in "$RUNNER_TEMP/cert.pem" -out "$RUNNER_TEMP/normalized.p12" -passout pass:marginal-godot-ci -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES
+            security import "$RUNNER_TEMP/normalized.p12" -k "$KEYCHAIN_PATH" -P "marginal-godot-ci" -A
+            rm -f "$RUNNER_TEMP/key.pem" "$RUNNER_TEMP/cert.pem" "$RUNNER_TEMP/normalized.p12"
+          fi
+          security list-keychains -d user -s "$KEYCHAIN_PATH" "$HOME/Library/Keychains/login.keychain-db"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/marginal.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
+          echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
+
+      - name: Arquivar e assinar IPA
+        run: |
+          set -euo pipefail
+          SCHEME="$(xcodebuild -list -json -project build/ios/MarginalZeroGodot.xcodeproj | python3 -c 'import json,sys; print(json.load(sys.stdin)["project"]["schemes"][0])')"
+          echo "Scheme: $SCHEME"
+          xcodebuild -quiet archive \
+            -project build/ios/MarginalZeroGodot.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/MarginalZeroGodot.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          APP_PATH="$(find build/MarginalZeroGodot.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n 1)"
+          test -n "$APP_PATH"
+          ACTUAL_BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")"
+          test "$ACTUAL_BUNDLE" = "$BUNDLE_ID" || { echo "::error::Bundle gerado $ACTUAL_BUNDLE != $BUNDLE_ID"; exit 1; }
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>development</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>teamID</key><string>$TEAM_ID</string>
+          <key>provisioningProfiles</key><dict><key>$BUNDLE_ID</key><string>$PROFILE_UUID</string></dict>
+          <key>compileBitcode</key><false/>
+          </dict></plist>
+          EOF
+          rm -rf build/export
+          xcodebuild -quiet -exportArchive -archivePath build/MarginalZeroGodot.xcarchive \
+            -exportPath build/export -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          IPA_PATH="$(find build/export -maxdepth 1 -name '*.ipa' | head -n 1)"
+          test -n "$IPA_PATH"
+          cp "$IPA_PATH" build/com.junior9yz.marginalzero.ipa
+          rm -rf "$RUNNER_TEMP/ipa-check" && mkdir -p "$RUNNER_TEMP/ipa-check"
+          ditto -x -k build/com.junior9yz.marginalzero.ipa "$RUNNER_TEMP/ipa-check"
+          APP_CHECK="$(find "$RUNNER_TEMP/ipa-check/Payload" -maxdepth 1 -name '*.app' | head -n 1)"
+          codesign --verify --deep --strict --verbose=2 "$APP_CHECK"
+          test -s "$APP_CHECK/embedded.mobileprovision"
+          ls -lh build/com.junior9yz.marginalzero.ipa
+
+      - name: Limpar material de assinatura
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/marginal-godot-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/marginal.p12" "$RUNNER_TEMP/marginal.mobileprovision"
+
+      - name: Publicar release separada de teste Godot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="godot-build-${{ github.run_number }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/com.junior9yz.marginalzero.ipa --clobber
+          else
+            gh release create "$TAG" build/com.junior9yz.marginalzero.ipa \
+              --target "$GITHUB_SHA" \
+              --title "Marginal Zero Godot teste ${{ github.run_number }}" \
+              --notes "IPA de TESTE em Godot, sem premium. Mesmo bundle do Marginal Zero para caber no profile. Nao substitui a source do Marginal Unity. Instalar pelo Junior IPAS por URL."
+          fi
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes"'
