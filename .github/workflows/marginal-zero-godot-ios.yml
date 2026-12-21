@@ -84,7 +84,7 @@ jobs:
           if ! security import "$RUNNER_TEMP/marginal.p12" -k "$KEYCHAIN_PATH" -P "$IOS_P12_PASSWORD" -A 2>/dev/null; then
             openssl pkcs12 -in "$RUNNER_TEMP/marginal.p12" -passin "pass:$IOS_P12_PASSWORD" -nomacver -nodes -nocerts -out "$RUNNER_TEMP/key.pem"
             openssl pkcs12 -in "$RUNNER_TEMP/marginal.p12" -passin "pass:$IOS_P12_PASSWORD" -nomacver -nokeys -out "$RUNNER_TEMP/cert.pem"
-            openssl pkcs12 -export -inkey "$RUNNER_TEMP/key.pem" -in "$RUNNER_TEMP/cert.pem" -out "$RUNNER_TEMP/normalized.p12" -passout pass:marginal-godot-ci -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES
+            openssl pkcs12 -export -inkey "$RUNNER_TEMP/key.pem" -in "$RUNNER_TEMP/cert.pem" -out "$RUNNER_TEMP/normalized.p12" -passout pass:marginal-godot-ci -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
             security import "$RUNNER_TEMP/normalized.p12" -k "$KEYCHAIN_PATH" -P "marginal-godot-ci" -A
             rm -f "$RUNNER_TEMP/key.pem" "$RUNNER_TEMP/cert.pem" "$RUNNER_TEMP/normalized.p12"
           fi
