@@ -88,7 +88,7 @@ public class MarginalBootstrap : MonoBehaviour
     private Vector2 garageScroll;
     private float nitro = 0.5f;
     private float driftScore, driftChain, distanceEarned;
-    private float dayTime = 0.35f;
+    private float dayTime = 0.42f; // fim de tarde: luz quente de jogo de corrida
     private int checkpointIndex;
     private readonly Vector3[] checkpoints =
     {
@@ -128,6 +128,8 @@ public class MarginalBootstrap : MonoBehaviour
     private readonly List<Renderer> trafficLightRed = new List<Renderer>();
     private readonly List<Renderer> trafficLightGreen = new List<Renderer>();
     private Transform wheelOverlayRoot;
+    private readonly Transform[] overlayWheelPivots = new Transform[4];
+    private readonly Transform[] overlayWheelMeshes = new Transform[4];
     private float fpsTimer, fpsAccum; private int fpsFrames; private float renderScale = 1f;
     private int nativeW, nativeH;
 
@@ -219,6 +221,7 @@ public class MarginalBootstrap : MonoBehaviour
             sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.intensity = 1.25f;
+            sun.color = new Color(1f, 0.82f, 0.62f);
             sun.shadows = LightShadows.Soft;
             sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
         }
@@ -330,19 +333,19 @@ public class MarginalBootstrap : MonoBehaviour
         worldRootStatic = worldRoot;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogStartDistance = 120f;
-        RenderSettings.fogEndDistance = 560f;
+        RenderSettings.fogStartDistance = 90f;
+        RenderSettings.fogEndDistance = 520f;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.42f, 0.52f, 0.68f);
-        RenderSettings.ambientEquatorColor = new Color(0.36f, 0.38f, 0.40f);
+        RenderSettings.ambientSkyColor = new Color(0.55f, 0.48f, 0.58f);
+        RenderSettings.ambientEquatorColor = new Color(0.48f, 0.40f, 0.34f);
         RenderSettings.ambientGroundColor = new Color(0.22f, 0.20f, 0.18f);
 
         EnsureCameraAndSun();
 
-        Material ground = Mat(new Color(0.23f, 0.30f, 0.22f));
-        Material asphalt = Mat(new Color(0.13f, 0.13f, 0.15f), 0f, 0.35f);
+        Material ground = Mat(new Color(0.16f, 0.28f, 0.16f));
+        Material asphalt = Mat(new Color(0.09f, 0.09f, 0.11f), 0.05f, 0.55f);
         Material line = Mat(new Color(0.92f, 0.92f, 0.88f), 0f, 0.2f, 0.15f);
-        Material sidewalk = Mat(new Color(0.45f, 0.45f, 0.47f));
+        Material sidewalk = Mat(new Color(0.58f, 0.56f, 0.54f), 0f, 0.4f);
 
         Box("Chao", null, new Vector3(0f, -0.55f, 0f), new Vector3(1100f, 1f, 1100f), ground, true);
 
@@ -350,8 +353,17 @@ public class MarginalBootstrap : MonoBehaviour
         for (int i = -6; i <= 6; i++)
         {
             float p = i * 60f;
-            Box("RuaX", null, new Vector3(p, 0.01f, 0f), new Vector3(14f, 0.04f, 840f), asphalt);
-            Box("RuaZ", null, new Vector3(0f, 0.012f, p), new Vector3(840f, 0.04f, 14f), asphalt);
+            Box("RuaX", null, new Vector3(p, 0.01f, 0f), new Vector3(18f, 0.04f, 840f), asphalt);
+            Box("RuaZ", null, new Vector3(0f, 0.012f, p), new Vector3(840f, 0.04f, 18f), asphalt);
+            Material edge = Mat(new Color(0.95f,0.78f,0.20f), 0f, 0.3f, 0.25f);
+            Box("Borda", null, new Vector3(p - 8.2f, 0.045f, 0f), new Vector3(0.28f, 0.02f, 840f), edge);
+            Box("Borda", null, new Vector3(p + 8.2f, 0.045f, 0f), new Vector3(0.28f, 0.02f, 840f), edge);
+            Box("Borda", null, new Vector3(0f, 0.047f, p - 8.2f), new Vector3(840f, 0.02f, 0.28f), edge);
+            Box("Borda", null, new Vector3(0f, 0.047f, p + 8.2f), new Vector3(840f, 0.02f, 0.28f), edge);
+            Box("CalcadaRua", null, new Vector3(p - 10.6f, 0.06f, 0f), new Vector3(3.4f, 0.12f, 840f), sidewalk);
+            Box("CalcadaRua", null, new Vector3(p + 10.6f, 0.06f, 0f), new Vector3(3.4f, 0.12f, 840f), sidewalk);
+            Box("CalcadaRua", null, new Vector3(0f, 0.06f, p - 10.6f), new Vector3(840f, 0.12f, 3.4f), sidewalk);
+            Box("CalcadaRua", null, new Vector3(0f, 0.06f, p + 10.6f), new Vector3(840f, 0.12f, 3.4f), sidewalk);
             // Linha continua por rua (antes eram centenas de faixas = draw calls).
             Box("Faixa", null, new Vector3(p, 0.05f, 0f), new Vector3(0.32f, 0.02f, 840f), line);
             Box("Faixa", null, new Vector3(0f, 0.052f, p), new Vector3(840f, 0.02f, 0.32f), line);
@@ -397,7 +409,8 @@ public class MarginalBootstrap : MonoBehaviour
             for (int k = 0; k < count; k++)
             {
                 float w = 10f + (float)rng.NextDouble() * 10f;
-                float h = 12f + (float)rng.NextDouble() * 38f;
+                float centerDist = Mathf.Sqrt(cx * cx + cz * cz);
+                float h = (centerDist < 150f ? 26f : 12f) + (float)rng.NextDouble() * (centerDist < 150f ? 46f : 26f);
                 float x = cx + (float)(rng.NextDouble() - 0.5) * 24f;
                 float z = cz + (float)(rng.NextDouble() - 0.5) * 24f;
                 Material bm = buildingMats[rng.Next(buildingMats.Length)];
@@ -413,6 +426,8 @@ public class MarginalBootstrap : MonoBehaviour
                         new Vector3(w * 0.82f, 3.4f, 0.25f), storeGlass);
                     Box("Toldo", null, new Vector3(x, 3.7f, z - w * 0.58f),
                         new Vector3(w * 0.88f, 0.28f, 1.5f), awningMats[rng.Next(awningMats.Length)]);
+                    Box("LetreiroLoja", null, new Vector3(x, 4.6f, z - w * 0.53f),
+                        new Vector3(w * 0.62f, 0.85f, 0.18f), awningMats[rng.Next(awningMats.Length)]);
                 }
             }
         }
@@ -527,7 +542,7 @@ public class MarginalBootstrap : MonoBehaviour
         for (int i = 0; i < 16; i++)
         {
             float p = -315f + i * 42f;
-            PlaceProp("Props/arvore", new Vector3(10.5f, 0f, p), i * 24f, 6.5f, 0f);
+            // Arvore Kenney saia cinza/gigante no video: fora. Verde procedural fica.
             PlaceProp("Props/poste-curvo", new Vector3(-8.8f, 0f, p + 18f), 90f, 7f, 0f);
             if (i % 2 == 0) PlaceProp("Props/floreira", new Vector3(9.5f, 0f, p + 8f), 0f, 1.1f, 0f);
             if (i % 3 == 0) PlaceProp("Props/placa-rua", new Vector3(-9.5f, 0f, p), 90f, 3.4f, 0f);
@@ -850,7 +865,7 @@ public class MarginalBootstrap : MonoBehaviour
         ResetCar();
         for (int i = 0; i < opponents.Count; i++)
         {
-            opponents[i].position = new Vector3(-6f + i * 3f, 0f, -34f - (i % 2) * 6f);
+            opponents[i].position = new Vector3(-6f + i * 3f, 0f, -6f - (i % 2) * 7f);
             opponents[i].rotation = Quaternion.identity;
             opponentCheckpoint[i] = 0;
         }
@@ -1152,9 +1167,9 @@ public class MarginalBootstrap : MonoBehaviour
                     Color tint = paintColors[Mathf.Clamp(paintIndex, 0, paintColors.Length - 1)];
                     m.SetColor(prop, Color.Lerp(original, tint, 0.82f));
                 }
-                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.18f);
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.42f);
                 if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.78f);
-                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.78f);
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.92f);
             }
         }
         PlayerPrefs.SetInt("MZ_PAINT", paintIndex);
@@ -1188,23 +1203,46 @@ public class MarginalBootstrap : MonoBehaviour
         };
         for (int i = 0; i < 4; i++)
         {
+            Transform pivot = new GameObject("RodaCustomPivot" + i).transform;
+            pivot.SetParent(wheelOverlayRoot, false);
+            pivot.localPosition = pos[i];
+            overlayWheelPivots[i] = pivot;
             GameObject wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             wheel.name = "RodaCustom" + i;
-            wheel.transform.SetParent(wheelOverlayRoot, false);
-            wheel.transform.localPosition = pos[i];
+            wheel.transform.SetParent(pivot, false);
+            wheel.transform.localPosition = Vector3.zero;
+            overlayWheelMeshes[i] = wheel.transform;
             wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             wheel.transform.localScale = new Vector3(wheelR * 2f, 0.13f, wheelR * 2f);
             wheel.GetComponent<Renderer>().sharedMaterial = tire;
             Destroy(wheel.GetComponent<Collider>());
             GameObject hub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             hub.name = "AroCustom" + i;
-            hub.transform.SetParent(wheelOverlayRoot, false);
-            hub.transform.localPosition = pos[i] + new Vector3(i % 2 == 0 ? -0.035f : 0.035f, 0f, 0f);
+            hub.transform.SetParent(pivot, false);
+            hub.transform.localPosition = new Vector3(i % 2 == 0 ? -0.035f : 0.035f, 0f, 0f);
             hub.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             hub.transform.localScale = new Vector3(wheelR * 1.25f, 0.145f, wheelR * 1.25f);
             hub.GetComponent<Renderer>().sharedMaterial = rim;
             Destroy(hub.GetComponent<Collider>());
+            Box("RaioRoda", pivot, new Vector3(i % 2 == 0 ? -0.10f : 0.10f, 0f, 0f),
+                new Vector3(0.03f, wheelR * 1.55f, 0.09f), rim);
+            Box("RaioRoda2", pivot, new Vector3(i % 2 == 0 ? -0.10f : 0.10f, 0f, 0f),
+                new Vector3(0.03f, 0.09f, wheelR * 1.55f), rim);
         }
+        // Sombra de contato + farois/lanternas visiveis sobre o GLB.
+        GameObject blob = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        blob.name = "SombraContato";
+        blob.transform.SetParent(wheelOverlayRoot, false);
+        blob.transform.localPosition = new Vector3(0f, -0.295f, 0f);
+        blob.transform.localScale = new Vector3(spec.Width * 1.12f, 0.012f, spec.Length * 1.04f);
+        blob.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0f,0f,0f,0.42f));
+        blob.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Destroy(blob.GetComponent<Collider>());
+        Material hlMat = Mat(new Color(1f,0.94f,0.72f), 0.1f, 0.5f, 2.4f);
+        Material tlMat = Mat(new Color(0.95f,0.05f,0.08f), 0.1f, 0.5f, 2.0f);
+        Box("FarolGlowL", wheelOverlayRoot, new Vector3(-spec.Width*0.32f, 0.12f, spec.Length*0.505f), new Vector3(0.42f,0.13f,0.04f), hlMat);
+        Box("FarolGlowR", wheelOverlayRoot, new Vector3(spec.Width*0.32f, 0.12f, spec.Length*0.505f), new Vector3(0.42f,0.13f,0.04f), hlMat);
+        Box("LanternaGlow", wheelOverlayRoot, new Vector3(0f, 0.16f, -spec.Length*0.505f), new Vector3(spec.Width*0.72f,0.12f,0.04f), tlMat);
         PlayerPrefs.SetInt("MZ_WHEELS", wheelStyle);
         PlayerPrefs.SetInt("MZ_RIDE", rideHeight);
         PlayerPrefs.Save();
@@ -1255,8 +1293,9 @@ public class MarginalBootstrap : MonoBehaviour
         sun.transform.rotation = Quaternion.Euler(sunAngle, -35f, 0f);
         float daylight = Mathf.Clamp01(Mathf.Sin(dayTime * Mathf.PI * 2f) * 1.4f + 0.25f);
         sun.intensity = 0.12f + daylight * 0.88f;
-        cam.backgroundColor = Color.Lerp(new Color(0.04f, 0.06f, 0.14f),
-            new Color(0.45f, 0.65f, 0.85f), daylight);
+        cam.backgroundColor = Color.Lerp(new Color(0.05f, 0.07f, 0.16f),
+            new Color(0.98f, 0.62f, 0.38f), Mathf.Clamp01(daylight * 0.85f));
+        sun.color = Color.Lerp(new Color(0.55f,0.65f,0.95f), new Color(1f,0.80f,0.58f), daylight);
         RenderSettings.fogColor = cam.backgroundColor;
 
         UpdateTraffic();
@@ -1450,12 +1489,21 @@ public class MarginalBootstrap : MonoBehaviour
             SaveProgress();
         }
 
-        // Rodas visuais.
-        float spin = fSpeed / 0.33f * Time.fixedDeltaTime * Mathf.Rad2Deg;
+        // Rodas visuais girando/estercando (overlay sobre o GLB).
+        float spin = fSpeed / 0.34f * Time.fixedDeltaTime * Mathf.Rad2Deg;
         for (int i = 0; i < 4; i++)
         {
-            wheelMeshes[i].Rotate(spin, 0f, 0f, Space.Self);
-            if (i < 2)
+            if (wheelMeshes[i] != null) wheelMeshes[i].Rotate(spin, 0f, 0f, Space.Self);
+            if (overlayWheelPivots[i] != null)
+            {
+                overlayWheelPivots[i].Rotate(spin, 0f, 0f, Space.Self);
+                if (i < 2)
+                {
+                    Vector3 e = overlayWheelPivots[i].localEulerAngles;
+                    overlayWheelPivots[i].localRotation = Quaternion.Euler(e.x, steerSmooth * 30f, e.z);
+                }
+            }
+            if (i < 2 && wheelPivots[i] != null)
                 wheelPivots[i].localRotation = Quaternion.Euler(0f, steerSmooth * 28f, 0f);
         }
     }
@@ -1543,9 +1591,9 @@ public class MarginalBootstrap : MonoBehaviour
             cam.rect = garageOpen ? new Rect(0.40f, 0f, 0.60f, 1f) : new Rect(0f, 0f, 1f, 1f);
             float a = Time.unscaledTime * 0.30f;
             Vector3 center = carRoot.position + Vector3.up * 0.75f;
-            cam.transform.position = center + new Vector3(Mathf.Sin(a) * 7.6f, 2.3f, Mathf.Cos(a) * 7.6f);
+            cam.transform.position = center + new Vector3(Mathf.Sin(a) * 6.1f, 1.55f, Mathf.Cos(a) * 6.1f);
             cam.transform.rotation = Quaternion.LookRotation(center - cam.transform.position, Vector3.up);
-            cam.fieldOfView = 52f;
+            cam.fieldOfView = 50f;
         }
         else if (cameraMode == 1)
         {
@@ -1563,18 +1611,18 @@ public class MarginalBootstrap : MonoBehaviour
             // carro realmente vai (velocidade), nao so para a frente dele.
             float slip = Vector3.Dot(rb.linearVelocity, carRoot.right);
             Vector3 desired = carRoot.TransformPoint(new Vector3(
-                Mathf.Clamp(-slip * 0.16f, -3.2f, 3.2f), 3.1f * cameraDistance,
-                (-9.5f - speed * 0.05f) * cameraDistance));
+                Mathf.Clamp(-slip * 0.13f, -2.6f, 2.6f), 2.05f * cameraDistance,
+                (-7.4f - speed * 0.035f) * cameraDistance));
             cam.transform.position = Vector3.Lerp(cam.transform.position, desired,
                 1f - Mathf.Exp(-6f * Time.deltaTime));
             Vector3 velDir = rb.linearVelocity.sqrMagnitude > 9f
                 ? rb.linearVelocity.normalized : carRoot.forward;
             Vector3 lookDir = Vector3.Slerp(carRoot.forward, velDir, 0.45f);
-            Vector3 look = carRoot.position + lookDir * 7f + Vector3.up * 1.1f;
+            Vector3 look = carRoot.position + lookDir * 5.2f + Vector3.up * 0.85f;
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation,
                 Quaternion.LookRotation(look - cam.transform.position, Vector3.up),
                 1f - Mathf.Exp(-8f * Time.deltaTime));
-            cam.fieldOfView = 62f + Mathf.Clamp(speed * 0.22f, 0f, 12f);
+            cam.fieldOfView = 58f + Mathf.Clamp(speed * 0.20f, 0f, 13f);
         }
     }
 
@@ -1614,6 +1662,13 @@ public class MarginalBootstrap : MonoBehaviour
         touchGas = touchBrake = touchLeft = touchRight = touchHand = touchNitro = false;
     }
 
+    private static Texture2D UiTex(Color c)
+    {
+        Texture2D t = new Texture2D(4, 4);
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) t.SetPixel(x, y, c);
+        t.Apply();
+        return t;
+    }
     private void EnsureStyles()
     {
         if (titleStyle != null) return;
@@ -1624,6 +1679,13 @@ public class MarginalBootstrap : MonoBehaviour
         smallStyle = new GUIStyle(GUI.skin.label)
             { fontSize = 17, normal = { textColor = Color.white } };
         buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 19, fontStyle = FontStyle.Bold };
+        buttonStyle.normal.background = UiTex(new Color(0.04f,0.06f,0.10f,0.72f));
+        buttonStyle.hover.background = UiTex(new Color(0.10f,0.14f,0.20f,0.85f));
+        buttonStyle.active.background = UiTex(new Color(1f,0.45f,0.05f,0.92f));
+        buttonStyle.normal.textColor = Color.white;
+        buttonStyle.active.textColor = Color.white;
+        buttonStyle.alignment = TextAnchor.MiddleCenter;
+        buttonStyle.border = new RectOffset(8,8,8,8);
     }
 
     private void OnGUI()
