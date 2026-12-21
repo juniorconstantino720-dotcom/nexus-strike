@@ -1,7 +1,7 @@
 extends Node3D
 ## Marginal Zero - teste Godot
 ## Cidade, carro dirigivel com drift basico, camera atras e HUD touch.
-## Tudo gerado por codigo: sem assets externos.
+## Cidade/HUD por codigo; carro 3D CC0 em assets/kaze-coupe-34.glb.
 
 var car: Node3D
 var camera: Camera3D
@@ -179,7 +179,18 @@ func _build_environment() -> void:
 	env.ambient_light_energy = 0.55
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.08, 0.11, 0.2)
-	env.fog_density = 0.008
+	env.fog_density = 0.006
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.12
+	env.tonemap_white = 1.05
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.05
+	env.glow_bloom = 0.08
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.04
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.14
 	world_env.environment = env
 	add_child(world_env)
 
@@ -188,11 +199,15 @@ func _build_environment() -> void:
 	sun.light_color = Color(1.0, 0.72, 0.48)
 	sun.light_energy = 0.85
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 140.0
+	sun.shadow_bias = 0.04
 	add_child(sun)
 
 	camera = Camera3D.new()
 	camera.position = Vector3(0.0, 4.2, 10.0)
 	camera.fov = 68.0
+	camera.far = 420.0
 	add_child(camera)
 
 
@@ -257,14 +272,21 @@ func _build_car() -> void:
 	add_child(car)
 
 	var paint := Color(0.75, 0.08, 0.22)
-	# Carroceria estilo coupe japones
-	_box(car, Vector3(0.0, 0.48, 0.0), Vector3(1.85, 0.52, 4.45), paint)
-	_box(car, Vector3(0.0, 0.78, 0.25), Vector3(1.62, 0.48, 2.05), Color(0.08, 0.1, 0.16))
-	_box(car, Vector3(0.0, 0.36, -2.18), Vector3(1.9, 0.34, 0.35), paint)
-	# Aerofolio
-	_box(car, Vector3(-0.72, 0.98, 2.05), Vector3(0.12, 0.42, 0.3), Color(0.05, 0.05, 0.07))
-	_box(car, Vector3(0.72, 0.98, 2.05), Vector3(0.12, 0.42, 0.3), Color(0.05, 0.05, 0.07))
-	_box(car, Vector3(0.0, 1.22, 2.12), Vector3(1.95, 0.09, 0.55), Color(0.05, 0.05, 0.07))
+	# Carro 3D CC0 com textura PBR embutida (creditos em assets/CREDITOS.md).
+	# Bounds medidos: 1.03 x 0.65 x 1.90, frente em +Z; escala 2.3 e giro PI
+	# deixam 2.37 x 1.50 x 4.37 com a frente em -Z, igual a fisica.
+	var car_scene := load("res://assets/kaze-coupe-34.glb") as PackedScene
+	if car_scene != null:
+		var model := car_scene.instantiate() as Node3D
+		model.name = "KazeCoupe34"
+		model.scale = Vector3.ONE * 2.3
+		model.position = Vector3(0.0, 0.76, 0.0)
+		model.rotation.y = PI
+		car.add_child(model)
+	else:
+		_box(car, Vector3(0.0, 0.48, 0.0), Vector3(1.85, 0.52, 4.45), paint)
+		_box(car, Vector3(0.0, 0.78, 0.25), Vector3(1.62, 0.48, 2.05), Color(0.08, 0.1, 0.16))
+		_box(car, Vector3(0.0, 0.36, -2.18), Vector3(1.9, 0.34, 0.35), paint)
 	# Faixa lateral neon
 	_box(car, Vector3(-0.94, 0.42, 0.0), Vector3(0.04, 0.12, 3.7), Color(0.1, 0.85, 1.0), 1.8)
 	_box(car, Vector3(0.94, 0.42, 0.0), Vector3(0.04, 0.12, 3.7), Color(0.1, 0.85, 1.0), 1.8)
@@ -279,7 +301,8 @@ func _build_car() -> void:
 		headlight.light_color = Color(1.0, 0.93, 0.75)
 		headlight.light_energy = 2.4
 		headlight.spot_range = 34.0
-		headlight.spot_angle = 24.0
+		headlight.spot_angle = 26.0
+		headlight.shadow_enabled = side < 0.0
 		car.add_child(headlight)
 
 	# Rodas

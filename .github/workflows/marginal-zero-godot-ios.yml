@@ -18,7 +18,7 @@ permissions:
 jobs:
   build-ios:
     name: Build IPA Godot assinada
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       BUNDLE_ID: com.junior9yz.marginalzero
@@ -153,6 +153,6 @@ jobs:
             gh release create "$TAG" build/com.junior9yz.marginalzero.ipa \
               --target "$GITHUB_SHA" \
               --title "Marginal Zero Godot teste ${{ github.run_number }}" \
-              --notes "IPA de TESTE em Godot, sem premium. Mesmo bundle do Marginal Zero para caber no profile. Nao substitui a source do Marginal Unity. Instalar pelo Junior IPAS por URL."
+              --notes "IPA de TESTE em Godot, sem premium. Mesmo bundle do Marginal Zero para caber no profile. Instalar pelo Junior IPAS por URL."
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes"'

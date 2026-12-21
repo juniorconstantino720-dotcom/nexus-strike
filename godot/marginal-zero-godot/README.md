@@ -31,7 +31,7 @@ faróis acesos e HUD touch.
 
 - A cena principal é **main.tscn** (só um nó `Main`).
 - Todo o jogo está em **scripts/main.gd**: cidade, carro, física de drift,
-  câmera e HUD são gerados por código, sem assets externos.
+  câmera e HUD são gerados por código; o carro é o GLB CC0 em `assets/` (ver `assets/CREDITOS.md`).
 - Para mudar a cor do carro, procure `var paint` em `_build_car()`.
 - Para deixar o carro mais rápido, mude `MAX_SPEED` e `ACCEL` no topo.
 - Para mudar o tamanho da cidade, mexa nos `range(-4, 5)` de `_build_city()`.
