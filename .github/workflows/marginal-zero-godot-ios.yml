@@ -1,4 +1,4 @@
-name: MARGINAL ZERO GODOT - IPA iOS teste
+name: MARGINAL ZERO NOITE SEM LEI - IPA iOS
 
 on:
   workflow_dispatch:
@@ -160,7 +160,7 @@ jobs:
           else
             gh release create "$TAG" build/com.junior9yz.marginalzero.ipa \
               --target "$GITHUB_SHA" \
-              --title "Marginal Zero Godot teste ${{ github.run_number }}" \
-              --notes "IPA de TESTE em Godot, sem premium. Mesmo bundle do Marginal Zero para caber no profile. Instalar pelo Junior IPAS por URL."
+              --title "Marginal Zero: Noite Sem Lei ${{ github.run_number }}" \
+              --notes "Marginal Zero: Noite Sem Lei (Godot, offline). Bundle com.junior9yz.marginalzero. Instalar pelo Junior IPAS."
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes"'

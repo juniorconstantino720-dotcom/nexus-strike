@@ -18,6 +18,12 @@ const MISSIONS: Array[Dictionary] = [
 	{"name": "ENCONTRO NO PIER", "kind": "goto", "pos": Vector3(-96, 0, -24), "reward": 3800, "target": 0.0},
 	{"name": "DRIFT TOTAL 900 PTS", "kind": "drift", "pos": Vector3(72, 0, 72), "reward": 6500, "target": 900.0},
 	{"name": "VOLTA AO CENTRO", "kind": "goto", "pos": Vector3(0, 0, 10), "reward": 5000, "target": 0.0},
+	{"name": "HISTORIA 1: O ENCONTRO", "kind": "goto", "pos": Vector3(-84, 0, 24), "reward": 6000, "target": 0.0},
+	{"name": "TAXI: PEGUE O PASSAGEIRO", "kind": "taxi", "pos": Vector3(8.6, 0, -20), "pos2": Vector3(-72, 0, 72), "reward": 5500, "target": 0.0},
+	{"name": "ENTREGA EXPRESSA", "kind": "taxi", "pos": Vector3(36, 0, 32), "pos2": Vector3(72, 0, -72), "reward": 7000, "target": 0.0},
+	{"name": "CORRIDA ILEGAL: 75s", "kind": "illegal", "pos": Vector3(72, 0, 72), "reward": 12000, "target": 75.0},
+	{"name": "HISTORIA 2: FUGA DO CENTRO", "kind": "illegal", "pos": Vector3(-96, 0, -24), "reward": 14000, "target": 90.0},
+	{"name": "TAXI NOTURNO", "kind": "taxi", "pos": Vector3(-10.5, 0, -8), "pos2": Vector3(48, 0, 96), "reward": 8000, "target": 0.0},
 ]
 const RADARS: Array[Vector3] = [Vector3(0, 0, -48), Vector3(48, 0, 0), Vector3(-48, 0, 72), Vector3(72, 0, -24)]
 const RADAR_LIMIT := 80.0
@@ -31,6 +37,9 @@ var _sky_mat: ProceduralSkyMaterial
 var mission_index := 0
 var missions_done := 0
 var _mission_progress := 0.0
+var _mission_stage := 0
+var _mission_timer := 0.0
+var _foggy := false
 var _marker: Node3D
 var _marker_label: Label3D
 var _elapsed := 0.0
@@ -135,8 +144,8 @@ func _refresh_marker() -> void:
 	if _marker == null:
 		return
 	var m := _mission()
-	_marker.position = m["pos"]
-	_marker_label.text = "MISSAO\n" + String(m["name"])
+	_marker.position = m["pos2"] if (_mission_stage == 1 and m.has("pos2")) else m["pos"]
+	_marker_label.text = "MISSAO\n" + String(m["name"]) + ("\nLEVE AO DESTINO" if _mission_stage == 1 else "")
 
 
 func objective_text() -> String:
@@ -147,7 +156,11 @@ func objective_text() -> String:
 		wanted_text = "  " + "*".repeat(wanted)
 	var weather := "CHUVA" if raining else "SECO"
 	var progress := ""
-	if String(m["kind"]) != "goto":
+	if String(m["kind"]) == "illegal":
+		progress = " %ds" % int(maxf(float(m["target"]) - _mission_timer, 0.0))
+	elif String(m["kind"]) == "taxi":
+		progress = " PASSAGEIRO A BORDO" if _mission_stage == 1 else " PEGUE NO MARCADOR"
+	elif String(m["kind"]) != "goto":
 		progress = " %d/%d" % [int(_mission_progress), int(float(m["target"]))]
 	return "%s %s%s\nMISSAO: %s%s  +$%d" % [clock, weather, wanted_text, String(m["name"]), progress, int(m["reward"])]
 
@@ -157,6 +170,8 @@ func _complete_mission() -> void:
 	missions_done += 1
 	mission_index += 1
 	_mission_progress = 0.0
+	_mission_stage = 0
+	_mission_timer = 0.0
 	reward.emit(int(m["reward"]), "MISSAO COMPLETA +$%d" % int(m["reward"]))
 	_refresh_marker()
 
@@ -176,11 +191,28 @@ func _update_mission(delta: float, speed_kmh: float, drifting: bool, slip_deg: f
 			_mission_progress = maxf(_mission_progress, speed_kmh)
 			if speed_kmh >= float(m["target"]):
 				_complete_mission()
+		"taxi":
+			var dest: Vector3 = m["pos2"] if _mission_stage == 1 else m["pos"]
+			if _car.global_position.distance_to(dest) < 7.5:
+				if _mission_stage == 0:
+					_mission_stage = 1
+					popup.emit("PASSAGEIRO A BORDO: SIGA O MARCADOR")
+					_refresh_marker()
+				else:
+					_complete_mission()
+		"illegal":
+			_mission_timer += delta
+			if _car.global_position.distance_to(m["pos"]) < 8.0:
+				add_wanted(1, "CORRIDA ILEGAL")
+				_complete_mission()
+			elif _mission_timer > float(m["target"]):
+				_mission_timer = 0.0
+				popup.emit("TEMPO ESGOTADO: TENTE DE NOVO")
 
 
 # ------------------------------------------------------------------ policia
 func _build_police() -> void:
-	for i in range(2):
+	for i in range(4):
 		var root := Node3D.new()
 		root.visible = false
 		add_child(root)
@@ -214,7 +246,11 @@ func add_wanted(amount: int, reason: String) -> void:
 
 
 func _spawn_police() -> void:
+	var active_count := mini(1 + wanted, _police.size())
 	for i in _police.size():
+		if i >= active_count:
+			(_police[i]["node"] as Node3D).visible = false
+			continue
 		var entry := _police[i]
 		var node := entry["node"] as Node3D
 		if not node.visible:
@@ -325,7 +361,7 @@ func _apply_time_of_day() -> void:
 	_sky_mat.ground_horizon_color = Color(0.03, 0.03, 0.08).lerp(Color(0.45, 0.42, 0.38), day).lerp(Color(0.42, 0.2, 0.14), dusk)
 	_env.ambient_light_energy = lerpf(0.38, 0.95, day)
 	_env.fog_light_color = Color(0.04, 0.06, 0.14).lerp(Color(0.62, 0.72, 0.85), day).lerp(Color(0.62, 0.36, 0.28), dusk)
-	_env.fog_density = 0.0042 if raining else 0.0028
+	_env.fog_density = 0.0042 if raining else (0.006 if _foggy else 0.0028)
 
 
 func _update_weather(delta: float) -> void:
@@ -334,8 +370,9 @@ func _update_weather(delta: float) -> void:
 	if _weather_timer <= 0.0:
 		_weather_timer = _rng.randf_range(70.0, 130.0)
 		raining = _rng.randf() < 0.32
+		_foggy = not raining and _rng.randf() < 0.3
 		_rain.emitting = raining
-		popup.emit("CHUVA NA CIDADE" if raining else "CEU LIMPO")
+		popup.emit("CHUVA NA CIDADE" if raining else ("NEBLINA NA CIDADE" if _foggy else "CEU LIMPO"))
 	_apply_time_of_day()
 	if _rain != null and _car != null:
 		_rain.global_position = _car.global_position + Vector3(0, 19, 0)

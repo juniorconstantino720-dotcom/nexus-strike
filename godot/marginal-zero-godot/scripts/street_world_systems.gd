@@ -305,6 +305,14 @@ func register_traffic_agent(agent: Node3D, points: Array, speed: float, loop_rou
 
 
 ## Nós dos agentes de tráfego registrados (para minimapa etc.).
+func remove_traffic_agent(agent: Node3D) -> void:
+	for i in range(_traffic.size() - 1, -1, -1):
+		if _traffic[i]["agent"] == agent:
+			var follow: Node = _traffic[i]["follow"]
+			if follow != null and is_instance_valid(follow):
+				follow.queue_free()
+			_traffic.remove_at(i)
+
 func get_traffic_nodes() -> Array:
 	var nodes: Array = []
 	nodes.resize(_traffic.size())

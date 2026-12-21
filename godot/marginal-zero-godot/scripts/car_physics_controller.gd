@@ -130,6 +130,7 @@ var _shift_cut_duration: float = 0.16
 var _nitro_amount: float = 1.0
 var _nitro_active: bool = false
 var _impact_cooldown: float = 0.0
+var _reverse_armed: bool = false ## Ré só no 2º toque: freia, solta, aperta de novo.
 var _power_multiplier: float = 1.0
 var _turbo_multiplier: float = 1.0
 var _brake_multiplier: float = 1.0
@@ -179,6 +180,10 @@ func set_drive_enabled(enabled: bool) -> void:
 	if not enabled:
 		set_inputs(0.0, 0.0, 0.0, false, false)
 
+
+func refill_nitro() -> void:
+	_nitro_amount = 1.0
+	nitro_amount = 1.0
 
 func set_manual_gearbox(manual: bool) -> void:
 	_manual_gearbox = manual
@@ -303,6 +308,7 @@ func _ready() -> void:
 	_layout_wheels()
 	rpm = idle_rpm
 	gear = 1
+	_reverse_armed = false
 
 
 func _make_default_torque_curve() -> Curve:
@@ -637,11 +643,21 @@ func _apply_aero_and_stability(basis: Basis, up: Vector3, delta: float) -> void:
 
 # ============================================================ motor/câmbio
 func _update_gearbox(delta: float) -> void:
-	# Ré pelo freio parado; acelerador parado sai da ré.
-	if gear >= 1 and forward_speed < 0.35 and brake_value > 0.25 and throttle_value < 0.05:
-		_set_gear(-1)
-		return
+	# Ré estilo jogo de rua: o 1º toque no freio PARA o carro; soltar e
+	# apertar de novo (2º toque) engata a ré. Segurar o freio não engata.
+	var stopped: bool = absf(forward_speed) < 0.35
+	if gear >= 1:
+		if forward_speed > 1.0:
+			_reverse_armed = false
+		elif stopped and brake_value < 0.08 and throttle_value < 0.05:
+			_reverse_armed = true # parado e pedal solto: próximo toque = ré
+		if _reverse_armed and stopped and brake_value > 0.25 and throttle_value < 0.05:
+			_reverse_armed = false
+			_set_gear(-1)
+			return
+	# Acelerador parado sai da ré (1º toque para, 2º sai andando).
 	if gear == -1 and throttle_value > 0.25 and forward_speed > -0.35:
+		_reverse_armed = false
 		_set_gear(1)
 		return
 	if gear <= 0 or _shift_cooldown > 0.0:

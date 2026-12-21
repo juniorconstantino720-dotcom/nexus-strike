@@ -208,9 +208,11 @@ class GaugeControl:
 		draw_string(font, c + Vector2(-24.0, r * 0.52 + 20.0), "km/h",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.65, 0.85, 1.0))
 		var gear_text: String = "R" if gear < 0 else ("N" if gear == 0 else str(gear))
-		var gts: Vector2 = font.get_string_size(gear_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34)
+		var gear_size: int = 52 if gear < 0 else 34 # R grande e vermelho na ré
+		var gear_color: Color = Color(1.0, 0.22, 0.18) if gear < 0 else Color(1.0, 0.85, 0.3)
+		var gts: Vector2 = font.get_string_size(gear_text, HORIZONTAL_ALIGNMENT_LEFT, -1, gear_size)
 		draw_string(font, c + Vector2(-gts.x * 0.5, -r * 0.28), gear_text,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1.0, 0.85, 0.3))
+				HORIZONTAL_ALIGNMENT_LEFT, -1, gear_size, gear_color)
 
 		# Barras de boost (laranja) e nitro (ciano) sob o mostrador.
 		var bar_w: float = w * 0.86
