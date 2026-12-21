@@ -126,6 +126,28 @@ public static class MarginalBuildScript
         Material mat = new Material(shader);
         if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
         if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+        // glTFast: propriedades sem underscore.
+        if (mat.HasProperty("baseColorTexture")) mat.SetTexture("baseColorTexture", tex);
+        if (mat.HasProperty("metallicRoughnessTexture"))
+        {
+            mat.SetTexture("metallicRoughnessTexture", tex);
+            mat.EnableKeyword("_METALLICGLOSSMAP");
+        }
+        if (mat.HasProperty("normalTexture"))
+        {
+            mat.SetTexture("normalTexture", tex);
+            mat.EnableKeyword("_NORMALMAP");
+        }
+        if (mat.HasProperty("occlusionTexture"))
+        {
+            mat.SetTexture("occlusionTexture", tex);
+            mat.EnableKeyword("_OCCLUSION");
+        }
+        if (mat.HasProperty("emissiveTexture"))
+        {
+            mat.SetTexture("emissiveTexture", tex);
+            mat.EnableKeyword("_EMISSION");
+        }
         if (mat.HasProperty("_MetallicGlossMap"))
         {
             mat.SetTexture("_MetallicGlossMap", tex);

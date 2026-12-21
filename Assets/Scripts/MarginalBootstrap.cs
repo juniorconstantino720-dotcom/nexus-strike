@@ -118,6 +118,16 @@ public class MarginalBootstrap : MonoBehaviour
         new Color(0.65f,0.2f,0.95f), new Color(0.08f,0.08f,0.1f),
     };
     private GUIStyle titleStyle, hudStyle, smallStyle, buttonStyle;
+    private bool menuOpen = true, pauseOpen, settingsOpen, mapOpen;
+    private float steerSensitivity = 1f, cameraDistance = 1f;
+    private int qualityLevel = 1, wheelStyle, rideHeight;
+    private readonly List<Transform> opponents = new List<Transform>();
+    private readonly List<float> opponentSpeed = new List<float>();
+    private readonly List<int> opponentCheckpoint = new List<int>();
+    private bool raceActive; private float raceTimer; private int raceCheckpoint;
+    private readonly List<Renderer> trafficLightRed = new List<Renderer>();
+    private readonly List<Renderer> trafficLightGreen = new List<Renderer>();
+    private Transform wheelOverlayRoot;
     private float fpsTimer, fpsAccum; private int fpsFrames; private float renderScale = 1f;
     private int nativeW, nativeH;
 
@@ -150,12 +160,29 @@ public class MarginalBootstrap : MonoBehaviour
         tuneNitro = PlayerPrefs.GetInt("MZ_TUNE_NITRO", 0);
         paintIndex = PlayerPrefs.GetInt("MZ_PAINT", 0);
         neonOn = PlayerPrefs.GetInt("MZ_NEON", 1) == 1;
+        steerSensitivity = PlayerPrefs.GetFloat("MZ_SENS", 1f);
+        cameraDistance = PlayerPrefs.GetFloat("MZ_CAM_DIST", 1f);
+        qualityLevel = PlayerPrefs.GetInt("MZ_QUALITY", 1);
+        wheelStyle = PlayerPrefs.GetInt("MZ_WHEELS", 0);
+        rideHeight = PlayerPrefs.GetInt("MZ_RIDE", 1);
+        ApplyQuality();
         EnsureCameraAndSun();
         try { BuildWorld(); } catch (Exception e) { Debug.LogException(e); }
         try { BuildCar(); } catch (Exception e) { Debug.LogException(e); }
         try { BuildDriver(); } catch (Exception e) { Debug.LogException(e); }
         try { BuildTraffic(); } catch (Exception e) { Debug.LogException(e); }
+        try { BuildOpponents(); } catch (Exception e) { Debug.LogException(e); }
+        Time.timeScale = 0f; // lobby/menu inicial
         try { ApplyCarSpec(); } catch (Exception e) { Debug.LogException(e); }
+    }
+
+    private void ApplyQuality()
+    {
+        if (qualityLevel <= 0) { QualitySettings.antiAliasing = 0; QualitySettings.shadowDistance = 26f; QualitySettings.shadowResolution = ShadowResolution.Low; }
+        else if (qualityLevel == 1) { QualitySettings.antiAliasing = 2; QualitySettings.shadowDistance = 38f; QualitySettings.shadowResolution = ShadowResolution.Medium; }
+        else { QualitySettings.antiAliasing = 4; QualitySettings.shadowDistance = 55f; QualitySettings.shadowResolution = ShadowResolution.High; }
+        QualitySettings.pixelLightCount = 1;
+        PlayerPrefs.SetInt("MZ_QUALITY", qualityLevel); PlayerPrefs.Save();
     }
 
     private void EnsureCameraAndSun()
@@ -446,11 +473,13 @@ public class MarginalBootstrap : MonoBehaviour
             pedestrians.Add(ped);
             string[] pedModels =
             {
-                "People/pedestre-homem", "People/pedestre-mulher", "People/mecanico",
+                "People/kenney-homem-a", "People/kenney-mulher-a",
+                "People/kenney-homem-c", "People/kenney-mulher-c",
             };
-            DressPerson(ped, pedModels[i % pedModels.Length], "andar", false);
+            DressPerson(ped, pedModels[i % pedModels.Length], "walk", false);
         }
 
+        BuildCityProps();
         // Marcador do proximo checkpoint da corrida de rua.
         checkpointMarker = new GameObject("Checkpoint").transform;
         Material ring = Mat(new Color(0.1f, 0.9f, 1f), 0f, 0.4f, 1.8f);
@@ -462,6 +491,76 @@ public class MarginalBootstrap : MonoBehaviour
         try { StaticBatchingUtility.Combine(worldRoot.gameObject); }
         catch (Exception e) { Debug.LogWarning("Marginal Zero: static batching " + e.Message); }
         EnsureCameraAndSun();
+    }
+
+
+    // Props/buildings Kenney CC0 (City/Roads/Racing Kit): cidade com cara
+    // de jogo, nao so caixas. Carregamento assincrono com cache de import.
+    private void PlaceProp(string resource, Vector3 pos, float yaw, float height, float length)
+    {
+        Transform root = new GameObject("Prop_" + resource).transform;
+        root.SetParent(worldRoot, false);
+        root.position = pos;
+        root.rotation = Quaternion.Euler(0f, yaw, 0f);
+        LoadModelInto(root, resource, height, length, null, holder =>
+        {
+            foreach (Renderer r in holder.GetComponentsInChildren<Renderer>(true))
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        });
+        BoxCollider col = root.gameObject.AddComponent<BoxCollider>();
+        col.center = new Vector3(0f, Mathf.Max(0.5f, height * 0.5f), 0f);
+        col.size = new Vector3(Mathf.Max(1f, length * 0.55f), Mathf.Max(1f, height),
+            Mathf.Max(1f, length * 0.55f));
+    }
+
+    private void BuildCityProps()
+    {
+        string[] buildings = { "Props/predio-a", "Props/predio-e", "Props/arranha-ceu" };
+        for (int i = 0; i < 18; i++)
+        {
+            float x = -330f + (i % 6) * 132f + (i % 3) * 17f;
+            float z = i < 6 ? 382f : (i < 12 ? -382f : (i % 2 == 0 ? 322f : -322f));
+            if (i >= 12) { x = i % 2 == 0 ? 382f : -382f; z = -300f + (i - 12) * 120f; }
+            PlaceProp(buildings[i % 3], new Vector3(x, 0f, z), (i * 37) % 360,
+                i % 3 == 2 ? 58f : 30f + (i % 4) * 6f, 26f);
+        }
+        for (int i = 0; i < 16; i++)
+        {
+            float p = -315f + i * 42f;
+            PlaceProp("Props/arvore", new Vector3(10.5f, 0f, p), i * 24f, 6.5f, 0f);
+            PlaceProp("Props/poste-curvo", new Vector3(-8.8f, 0f, p + 18f), 90f, 7f, 0f);
+            if (i % 2 == 0) PlaceProp("Props/floreira", new Vector3(9.5f, 0f, p + 8f), 0f, 1.1f, 0f);
+            if (i % 3 == 0) PlaceProp("Props/placa-rua", new Vector3(-9.5f, 0f, p), 90f, 3.4f, 0f);
+            if (i % 4 == 0) PlaceProp("Props/container-lixo", new Vector3(12f, 0f, p + 24f), i * 15f, 1.5f, 0f);
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            PlaceProp("Props/cone", new Vector3(-30f + i * 5.5f, 0f, 88f + (i % 2) * 4f), 0f, 0.85f, 0f);
+            if (i % 2 == 0) PlaceProp("Props/barreira", new Vector3(-36f + i * 7f, 0f, -88f), 0f, 1.05f, 0f);
+        }
+        PlaceProp("Props/box-garagem", new Vector3(38f, 0f, 58f), -35f, 7f, 0f);
+        PlaceProp("Props/arquibancada", new Vector3(-52f, 0f, -64f), 145f, 9f, 0f);
+        PlaceProp("Props/box-garagem", new Vector3(30f, 0f, -52f), 180f, 7f, 0f);
+        PlaceProp("Props/arquibancada", new Vector3(0f, 0f, 338f), 180f, 10f, 0f);
+        PlaceProp("Props/bandeira", new Vector3(-8f, 0f, 292f), 0f, 8f, 0f);
+        PlaceProp("Props/bandeira", new Vector3(8f, 0f, 292f), 0f, 8f, 0f);
+        // Semaforos nos cruzamentos centrais, alternando de verdade.
+        Material poleMat = Mat(new Color(0.16f,0.17f,0.20f), 0.6f, 0.5f);
+        for (int ix = -1; ix <= 1; ix++)
+        for (int iz = -1; iz <= 1; iz++)
+        {
+            Vector3 basePos = new Vector3(ix * 120f + 8.5f, 0f, iz * 120f + 8.5f);
+            Box("SemaforoPoste", null, basePos + Vector3.up * 2.6f,
+                new Vector3(0.28f, 5.2f, 0.28f), poleMat, true);
+            Box("SemaforoCaixa", null, basePos + Vector3.up * 5.5f,
+                new Vector3(0.62f, 1.55f, 0.5f), poleMat);
+            GameObject red = Box("SemaforoVermelho", null, basePos + new Vector3(0f, 5.95f, -0.28f),
+                new Vector3(0.36f, 0.36f, 0.08f), Mat(new Color(0.35f,0.03f,0.03f), 0f, 0.4f, 0.2f));
+            GameObject green = Box("SemaforoVerde", null, basePos + new Vector3(0f, 5.05f, -0.28f),
+                new Vector3(0.36f, 0.36f, 0.08f), Mat(new Color(0.03f,0.35f,0.10f), 0f, 0.4f, 0.2f));
+            trafficLightRed.Add(red.GetComponent<Renderer>());
+            trafficLightGreen.Add(green.GetComponent<Renderer>());
+        }
     }
 
     private void MoveCheckpoint()
@@ -706,7 +805,7 @@ public class MarginalBootstrap : MonoBehaviour
             trafBody.GetComponent<Collider>().isTrigger = true;
             Box("Cabine", t, new Vector3(0f, 0.95f, -0.2f), new Vector3(1.6f, 0.55f, 2f), dark);
             traffic.Add(t);
-            string[] trafficModels = { "Cars/vermelho-gt", "Cars/branco-gt", "Cars/laranja-gt", "Cars/azul-gt" };
+            string[] trafficModels = { "Cars/vermelho-gt", "Cars/taxi-mz", "Cars/patrulha-mz", "Cars/van-mz", "Cars/entrega-mz", "Cars/azul-gt" };
             Transform trafficRoot = t;
             LoadModelInto(trafficRoot, trafficModels[i % trafficModels.Length], 0f, 4.6f, null, holder =>
             {
@@ -719,6 +818,88 @@ public class MarginalBootstrap : MonoBehaviour
         }
     }
 
+
+
+    private void BuildOpponents()
+    {
+        string[] models = { "Cars/vermelho-gt", "Cars/azul-gt", "Cars/laranja-gt", "Cars/branco-gt", "Cars/preto-gt" };
+        for (int i = 0; i < 5; i++)
+        {
+            Transform t = new GameObject("Oponente" + i).transform;
+            t.position = new Vector3(-6f + i * 3f, 0f, -34f - (i % 2) * 6f);
+            GameObject body = Box("CorpoOponente", t, new Vector3(0f, 0.45f, 0f),
+                new Vector3(1.85f, 0.62f, 4.5f),
+                Mat(new Color(0.15f + i * 0.16f, 0.25f, 0.85f - i * 0.13f), 0.5f, 0.8f), true);
+            body.GetComponent<Collider>().isTrigger = true;
+            Transform root = t;
+            LoadModelInto(root, models[i], 0f, 4.6f, null, holder =>
+            {
+                foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+                    if (!r.transform.IsChildOf(holder.transform)) r.enabled = false;
+            });
+            opponents.Add(t);
+            opponentSpeed.Add(21f + i * 1.7f);
+            opponentCheckpoint.Add(0);
+        }
+    }
+
+    private void StartRace()
+    {
+        raceActive = true; raceTimer = 0f; raceCheckpoint = 0;
+        checkpointIndex = 0; MoveCheckpoint();
+        ResetCar();
+        for (int i = 0; i < opponents.Count; i++)
+        {
+            opponents[i].position = new Vector3(-6f + i * 3f, 0f, -34f - (i % 2) * 6f);
+            opponents[i].rotation = Quaternion.identity;
+            opponentCheckpoint[i] = 0;
+        }
+        menuOpen = false; pauseOpen = false; Time.timeScale = 1f;
+    }
+
+    private float RaceProgress(Vector3 pos, int cp)
+    {
+        Vector3 target = checkpoints[cp % checkpoints.Length];
+        return cp * 1000f - Vector3.Distance(pos, target);
+    }
+
+    private int RacePosition()
+    {
+        float mine = RaceProgress(carRoot.position, raceCheckpoint);
+        int pos = 1;
+        for (int i = 0; i < opponents.Count; i++)
+            if (RaceProgress(opponents[i].position, opponentCheckpoint[i]) > mine) pos++;
+        return pos;
+    }
+
+    private void UpdateOpponents()
+    {
+        if (!raceActive) return;
+        raceTimer += Time.deltaTime;
+        for (int i = 0; i < opponents.Count; i++)
+        {
+            Transform t = opponents[i];
+            Vector3 target = checkpoints[opponentCheckpoint[i] % checkpoints.Length];
+            Vector3 to = target - t.position; to.y = 0f;
+            if (to.magnitude < 16f)
+            {
+                opponentCheckpoint[i]++;
+                if (opponentCheckpoint[i] >= checkpoints.Length)
+                {
+                    raceActive = false;
+                    credits += 2500; SaveProgress();
+                    return;
+                }
+                target = checkpoints[opponentCheckpoint[i] % checkpoints.Length];
+                to = target - t.position; to.y = 0f;
+            }
+            Quaternion want = Quaternion.LookRotation(to.normalized, Vector3.up);
+            t.rotation = Quaternion.Slerp(t.rotation, want, 1f - Mathf.Exp(-1.6f * Time.deltaTime));
+            float rubber = Mathf.Clamp(Vector3.Distance(t.position, carRoot.position) * 0.012f, 0.82f, 1.18f);
+            t.position += t.forward * opponentSpeed[i] * rubber * Time.deltaTime;
+            t.position = new Vector3(t.position.x, 0f, t.position.z);
+        }
+    }
 
     // O shader glTF do glTFast perde as variantes com textura no player
     // (carro/personagem brancos no aparelho, textura colorida no arquivo).
@@ -737,13 +918,17 @@ public class MarginalBootstrap : MonoBehaviour
                 Material fixedMat;
                 if (!fixedMaterials.TryGetValue(src, out fixedMat) || fixedMat == null)
                 {
+                    // glTFast usa baseColorTexture/baseColorFactor (sem
+                    // underscore). Procurar _BaseMap/_MainTex perdia a
+                    // textura e o modelo saia branco no aparelho.
                     Texture tex = null;
-                    if (src.HasProperty("_BaseMap")) tex = src.GetTexture("_BaseMap");
-                    if (tex == null && src.HasProperty("_MainTex")) tex = src.GetTexture("_MainTex");
-                    if (tex == null) tex = src.mainTexture;
+                    string[] texProps = { "baseColorTexture", "diffuseTexture", "_BaseMap", "_MainTex" };
+                    for (int tp = 0; tp < texProps.Length && tex == null; tp++)
+                        if (src.HasProperty(texProps[tp])) tex = src.GetTexture(texProps[tp]);
                     Color col = Color.white;
-                    if (src.HasProperty("_BaseColor")) col = src.GetColor("_BaseColor");
-                    else if (src.HasProperty("_Color")) col = src.GetColor("_Color");
+                    string[] colProps = { "baseColorFactor", "diffuseFactor", "_BaseColor", "_Color" };
+                    for (int cp = 0; cp < colProps.Length; cp++)
+                        if (src.HasProperty(colProps[cp])) { col = src.GetColor(colProps[cp]); break; }
                     fixedMat = Mat(Color.white, isCar ? 0.18f : 0.02f, isCar ? 0.72f : 0.38f);
                     fixedMat = new Material(fixedMat);
                     fixedMat.mainTexture = tex;
@@ -854,6 +1039,7 @@ public class MarginalBootstrap : MonoBehaviour
         }
         PlayerPrefs.SetInt("MZ_CAR", selectedCar);
         PlayerPrefs.Save();
+        ApplyCustomization();
         LoadCarVisual(selectedCar);
     }
 
@@ -918,6 +1104,7 @@ public class MarginalBootstrap : MonoBehaviour
             -localCenter.x, -0.31f - (localCenter.y - b.size.y * 0.5f), -localCenter.z);
         modelVisual = holder;
         ApplyPaint();
+        ApplyCustomization();
         if (proceduralVisual != null) proceduralVisual.SetActive(false);
         // Sem faixas solidas sobre a textura: o GLB ja traz o detalhe.
     }
@@ -954,8 +1141,8 @@ public class MarginalBootstrap : MonoBehaviour
         {
             foreach (Material m in r.materials)
             {
-                string prop = m.HasProperty("_BaseColor") ? "_BaseColor" :
-                    (m.HasProperty("_Color") ? "_Color" : null);
+                string prop = m.HasProperty("_Color") ? "_Color" :
+                    (m.HasProperty("baseColorFactor") ? "baseColorFactor" : null);
                 if (prop == null) continue;
                 if (!originalPaint.ContainsKey(m)) originalPaint[m] = m.GetColor(prop);
                 Color original = originalPaint[m];
@@ -971,6 +1158,55 @@ public class MarginalBootstrap : MonoBehaviour
             }
         }
         PlayerPrefs.SetInt("MZ_PAINT", paintIndex);
+        PlayerPrefs.Save();
+    }
+
+
+    private void ApplyCustomization()
+    {
+        if (visualRoot == null) return;
+        float ride = (rideHeight - 1) * 0.09f;
+        visualRoot.localPosition = new Vector3(0f, ride, 0f);
+        if (wheelOverlayRoot != null) Destroy(wheelOverlayRoot.gameObject);
+        wheelOverlayRoot = new GameObject("RodasCustom").transform;
+        wheelOverlayRoot.SetParent(visualRoot, false);
+        Color[] rimColors =
+        {
+            new Color(0.78f,0.80f,0.84f), new Color(0.06f,0.06f,0.08f),
+            new Color(0.95f,0.62f,0.10f), new Color(0.90f,0.12f,0.18f),
+        };
+        Material rim = Mat(rimColors[Mathf.Clamp(wheelStyle, 0, 3)], 0.85f, 0.9f);
+        Material tire = Mat(new Color(0.04f,0.04f,0.045f), 0f, 0.35f);
+        CarSpec spec = cars[selectedCar];
+        float wheelR = 0.34f + wheelStyle * 0.018f;
+        Vector3[] pos =
+        {
+            new Vector3(-spec.Width * 0.50f, -0.31f + wheelR, spec.Length * 0.33f),
+            new Vector3(spec.Width * 0.50f, -0.31f + wheelR, spec.Length * 0.33f),
+            new Vector3(-spec.Width * 0.50f, -0.31f + wheelR, -spec.Length * 0.33f),
+            new Vector3(spec.Width * 0.50f, -0.31f + wheelR, -spec.Length * 0.33f),
+        };
+        for (int i = 0; i < 4; i++)
+        {
+            GameObject wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            wheel.name = "RodaCustom" + i;
+            wheel.transform.SetParent(wheelOverlayRoot, false);
+            wheel.transform.localPosition = pos[i];
+            wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            wheel.transform.localScale = new Vector3(wheelR * 2f, 0.13f, wheelR * 2f);
+            wheel.GetComponent<Renderer>().sharedMaterial = tire;
+            Destroy(wheel.GetComponent<Collider>());
+            GameObject hub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            hub.name = "AroCustom" + i;
+            hub.transform.SetParent(wheelOverlayRoot, false);
+            hub.transform.localPosition = pos[i] + new Vector3(i % 2 == 0 ? -0.035f : 0.035f, 0f, 0f);
+            hub.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            hub.transform.localScale = new Vector3(wheelR * 1.25f, 0.145f, wheelR * 1.25f);
+            hub.GetComponent<Renderer>().sharedMaterial = rim;
+            Destroy(hub.GetComponent<Collider>());
+        }
+        PlayerPrefs.SetInt("MZ_WHEELS", wheelStyle);
+        PlayerPrefs.SetInt("MZ_RIDE", rideHeight);
         PlayerPrefs.Save();
     }
 
@@ -1024,6 +1260,17 @@ public class MarginalBootstrap : MonoBehaviour
         RenderSettings.fogColor = cam.backgroundColor;
 
         UpdateTraffic();
+        UpdateOpponents();
+        bool greenPhase = (Time.unscaledTime % 12f) < 7f;
+        Material redOn = Mat(new Color(1f,0.08f,0.05f), 0f, 0.4f, 2.2f);
+        Material redOff = Mat(new Color(0.30f,0.03f,0.03f), 0f, 0.4f, 0.15f);
+        Material greenOn = Mat(new Color(0.08f,1f,0.30f), 0f, 0.4f, 2.2f);
+        Material greenOff = Mat(new Color(0.03f,0.28f,0.09f), 0f, 0.4f, 0.15f);
+        for (int i = 0; i < trafficLightRed.Count; i++)
+        {
+            trafficLightRed[i].sharedMaterial = greenPhase ? redOff : redOn;
+            trafficLightGreen[i].sharedMaterial = greenPhase ? greenOn : greenOff;
+        }
         UpdatePeople(daylight);
         UpdateCamera();
         AdaptResolution();
@@ -1044,6 +1291,16 @@ public class MarginalBootstrap : MonoBehaviour
             checkpointIndex++;
             credits += 800;
             driftEventTimer = 60f; driftEventScore = 0f;
+            if (raceActive)
+            {
+                raceCheckpoint++;
+                if (raceCheckpoint >= checkpoints.Length)
+                {
+                    raceActive = false;
+                    int pos = RacePosition();
+                    credits += pos == 1 ? 12000 : (pos <= 3 ? 7000 : 4000);
+                }
+            }
             MoveCheckpoint();
             SaveProgress();
         }
@@ -1071,7 +1328,7 @@ public class MarginalBootstrap : MonoBehaviour
         float fSpeed = Vector3.Dot(vel, fwd);
         float rSpeed = Vector3.Dot(vel, right);
 
-        steerSmooth = Mathf.MoveTowards(steerSmooth, steerInput, Time.fixedDeltaTime * 3.2f);
+        steerSmooth = Mathf.MoveTowards(steerSmooth, steerInput, Time.fixedDeltaTime * 3.2f * steerSensitivity);
         float speedFactor = Mathf.Clamp01(Mathf.Abs(fSpeed) / 9f) *
                             (1f - Mathf.Clamp01(Mathf.Abs(fSpeed) / topSpeed) * 0.45f);
         // Aderencia por eixo: frente puxa a curva, traseira segura ou solta no drift.
@@ -1281,9 +1538,9 @@ public class MarginalBootstrap : MonoBehaviour
 
     private void UpdateCamera()
     {
-        if (garageOpen)
+        if (garageOpen || menuOpen)
         {
-            cam.rect = new Rect(0.40f, 0f, 0.60f, 1f);
+            cam.rect = garageOpen ? new Rect(0.40f, 0f, 0.60f, 1f) : new Rect(0f, 0f, 1f, 1f);
             float a = Time.unscaledTime * 0.30f;
             Vector3 center = carRoot.position + Vector3.up * 0.75f;
             cam.transform.position = center + new Vector3(Mathf.Sin(a) * 7.6f, 2.3f, Mathf.Cos(a) * 7.6f);
@@ -1306,7 +1563,8 @@ public class MarginalBootstrap : MonoBehaviour
             // carro realmente vai (velocidade), nao so para a frente dele.
             float slip = Vector3.Dot(rb.linearVelocity, carRoot.right);
             Vector3 desired = carRoot.TransformPoint(new Vector3(
-                Mathf.Clamp(-slip * 0.16f, -3.2f, 3.2f), 3.1f, -9.5f - speed * 0.05f));
+                Mathf.Clamp(-slip * 0.16f, -3.2f, 3.2f), 3.1f * cameraDistance,
+                (-9.5f - speed * 0.05f) * cameraDistance));
             cam.transform.position = Vector3.Lerp(cam.transform.position, desired,
                 1f - Mathf.Exp(-6f * Time.deltaTime));
             Vector3 velDir = rb.linearVelocity.sqrMagnitude > 9f
@@ -1389,6 +1647,10 @@ public class MarginalBootstrap : MonoBehaviour
             return;
         }
         if (garageOpen) { DrawGarage(w, h); return; }
+        if (settingsOpen) { DrawSettings(w, h, u); return; }
+        if (menuOpen) { DrawMenu(w, h, left, right, top, bottom, u); return; }
+        if (mapOpen) { DrawMap(w, h, u); return; }
+        if (pauseOpen) { DrawPause(w, h, u); return; }
         float fSpeed = Vector3.Dot(rb.linearVelocity, carRoot.forward);
         int kmh = Mathf.RoundToInt(Mathf.Abs(fSpeed) * 3.6f);
         string gearText = fSpeed < -0.5f ? "R" : (Mathf.Abs(fSpeed) < 0.5f && throttle <= 0f ? "N" : gear.ToString());
@@ -1426,12 +1688,22 @@ public class MarginalBootstrap : MonoBehaviour
                 "EVENTO DRIFT " + Mathf.CeilToInt(driftEventTimer) + "s  pontos " +
                 Mathf.RoundToInt(driftEventScore), hudStyle);
 
+        if (raceActive)
+            GUI.Label(new Rect(w * 0.5f - 190f * u, top + 16f * u, 460f * u, 40f * u),
+                "CORRIDA  " + RacePosition() + "/6   " + raceTimer.ToString("0.0") + "s   checkpoint " +
+                (raceCheckpoint + 1) + "/" + checkpoints.Length, hudStyle);
         DrawMinimap(right, top, u);
 
         if (GUI.Button(new Rect(left + 14f * u, top + 116f * u, 150f * u, 52f * u), "GARAGEM", buttonStyle)) ToggleGarage();
         if (GUI.Button(new Rect(left + 174f * u, top + 116f * u, 150f * u, 52f * u), "CAMERA", buttonStyle))
             cameraMode = 1 - cameraMode;
         if (GUI.Button(new Rect(left + 14f * u, top + 178f * u, 150f * u, 52f * u), "RESET", buttonStyle)) ResetCar();
+        if (GUI.Button(new Rect(left + 174f * u, top + 178f * u, 150f * u, 52f * u), "PAUSA", buttonStyle))
+        { pauseOpen = true; Time.timeScale = 0f; }
+        if (GUI.Button(new Rect(left + 14f * u, top + 240f * u, 150f * u, 52f * u), "MAPA", buttonStyle))
+        { mapOpen = true; Time.timeScale = 0f; }
+        if (GUI.Button(new Rect(left + 174f * u, top + 240f * u, 150f * u, 52f * u), "CORRIDA", buttonStyle))
+            StartRace();
 
         // Controles touch dentro da safe area.
         float bw = 118f * u, bh = 118f * u;
@@ -1441,8 +1713,110 @@ public class MarginalBootstrap : MonoBehaviour
         touchBrake = GUI.RepeatButton(new Rect(right - 18f * u - bw * 2f - 14f * u, bottom - bh - 18f * u, bw, bh), "FREIO", buttonStyle);
         touchGas = GUI.RepeatButton(new Rect(right - 18f * u - bw, bottom - bh - 18f * u, bw, bh), "ACELERA", buttonStyle);
         touchNitro = GUI.RepeatButton(new Rect(right - 18f * u - bw, bottom - bh * 2f - 32f * u, bw, 84f * u), "NITRO", buttonStyle);
-        if (GUI.Button(new Rect(right - 18f * u - bw * 2f - 14f * u, bottom - bh * 2f - 32f * u, bw, 84f * u), "EMBREAGEM", buttonStyle))
+        if (GUI.Button(new Rect(right - 18f * u - bw * 2f - 46f * u, bottom - bh * 2f - 32f * u, bw + 32f * u, 84f * u), "EMBREAGEM", buttonStyle))
             touchClutch = true;
+    }
+
+
+    private void DrawMenu(float w, float h, float left, float right, float top, float bottom, float u)
+    {
+        Color old = GUI.color;
+        GUI.color = new Color(0.02f, 0.03f, 0.06f, 0.58f);
+        GUI.DrawTexture(new Rect(0f, 0f, w, h), Texture2D.whiteTexture);
+        GUI.color = old;
+        GUI.Label(new Rect(left + 34f * u, top + 30f * u, 700f * u, 58f * u), "MARGINAL ZERO", titleStyle);
+        GUI.Label(new Rect(left + 36f * u, top + 92f * u, 700f * u, 32f * u),
+            "Drift de rua sem paywall  |  Creditos: " + credits + "  |  " + cars[selectedCar].Name, hudStyle);
+        float bw = 300f * u, bh = 72f * u, x = left + 36f * u;
+        float y = bottom - bh * 4f - 70f * u;
+        if (GUI.Button(new Rect(x, y, bw, bh), "JOGAR", buttonStyle))
+        { menuOpen = false; Time.timeScale = 1f; }
+        if (GUI.Button(new Rect(x, y + bh + 14f * u, bw, bh), "CORRIDA", buttonStyle)) StartRace();
+        if (GUI.Button(new Rect(x, y + (bh + 14f * u) * 2f, bw, bh), "GARAGEM", buttonStyle))
+        { menuOpen = false; ToggleGarage(); }
+        if (GUI.Button(new Rect(x, y + (bh + 14f * u) * 3f, bw, bh), "CONFIGURACOES", buttonStyle))
+            settingsOpen = true;
+        GUI.Label(new Rect(right - 430f * u, bottom - 54f * u, 400f * u, 30f * u),
+            "Instagram @junior9yz", smallStyle);
+    }
+
+    private void DrawPause(float w, float h, float u)
+    {
+        Color old = GUI.color;
+        GUI.color = new Color(0.02f, 0.03f, 0.06f, 0.78f);
+        GUI.DrawTexture(new Rect(0f, 0f, w, h), Texture2D.whiteTexture);
+        GUI.color = old;
+        float bw = 340f * u, bh = 70f * u, x = w * 0.5f - bw * 0.5f, y = h * 0.28f;
+        GUI.Label(new Rect(x, y - 64f * u, bw, 48f * u), "PAUSA", titleStyle);
+        if (GUI.Button(new Rect(x, y, bw, bh), "CONTINUAR", buttonStyle))
+        { pauseOpen = false; Time.timeScale = 1f; }
+        if (GUI.Button(new Rect(x, y + bh + 14f * u, bw, bh), "GARAGEM", buttonStyle))
+        { pauseOpen = false; ToggleGarage(); }
+        if (GUI.Button(new Rect(x, y + (bh + 14f * u) * 2f, bw, bh), "CONFIGURACOES", buttonStyle))
+            settingsOpen = true;
+        if (GUI.Button(new Rect(x, y + (bh + 14f * u) * 3f, bw, bh), "MENU", buttonStyle))
+        { pauseOpen = false; menuOpen = true; Time.timeScale = 0f; }
+    }
+
+    private void DrawSettings(float w, float h, float u)
+    {
+        Color old = GUI.color;
+        GUI.color = new Color(0.02f, 0.03f, 0.06f, 0.86f);
+        GUI.DrawTexture(new Rect(0f, 0f, w, h), Texture2D.whiteTexture);
+        GUI.color = old;
+        float bw = 520f * u, bh = 66f * u, x = w * 0.5f - bw * 0.5f, y = h * 0.18f;
+        GUI.Label(new Rect(x, y - 58f * u, bw, 48f * u), "CONFIGURACOES", titleStyle);
+        if (GUI.Button(new Rect(x, y, bw, bh), "SENSIBILIDADE " + steerSensitivity.ToString("0.0"), buttonStyle))
+        {
+            steerSensitivity += 0.25f; if (steerSensitivity > 1.75f) steerSensitivity = 0.5f;
+            PlayerPrefs.SetFloat("MZ_SENS", steerSensitivity); PlayerPrefs.Save();
+        }
+        if (GUI.Button(new Rect(x, y + bh + 14f * u, bw, bh), "CAMERA " + cameraDistance.ToString("0.00"), buttonStyle))
+        {
+            cameraDistance += 0.15f; if (cameraDistance > 1.45f) cameraDistance = 0.75f;
+            PlayerPrefs.SetFloat("MZ_CAM_DIST", cameraDistance); PlayerPrefs.Save();
+        }
+        string[] qualityNames = { "PERFORMANCE", "EQUILIBRADO", "QUALIDADE" };
+        if (GUI.Button(new Rect(x, y + (bh + 14f * u) * 2f, bw, bh), qualityNames[Mathf.Clamp(qualityLevel, 0, 2)], buttonStyle))
+        {
+            qualityLevel = (qualityLevel + 1) % 3;
+            ApplyQuality();
+        }
+        if (GUI.Button(new Rect(x, y + (bh + 14f * u) * 3f, bw, bh), "VOLTAR", buttonStyle))
+        {
+            settingsOpen = false;
+            if (!menuOpen && !pauseOpen) Time.timeScale = 1f;
+        }
+    }
+
+    private void DrawMap(float w, float h, float u)
+    {
+        Color old = GUI.color;
+        GUI.color = new Color(0.02f, 0.03f, 0.06f, 0.88f);
+        GUI.DrawTexture(new Rect(0f, 0f, w, h), Texture2D.whiteTexture);
+        GUI.color = old;
+        GUI.Label(new Rect(40f * u, 28f * u, 600f * u, 48f * u), "MAPA - VIAGEM RAPIDA", titleStyle);
+        string[] names = { "CENTRO", "GARAGEM MZ", "POSTO", "MARGINAL NORTE", "MARGINAL SUL", "ARQUIBANCADA" };
+        Vector3[] spots =
+        {
+            new Vector3(3f, 0.8f, -20f), new Vector3(18f, 0.8f, -28f),
+            new Vector3(-22f, 0.8f, 34f), new Vector3(3f, 0.8f, 414f),
+            new Vector3(3f, 0.8f, -414f), new Vector3(3f, 0.8f, 318f),
+        };
+        float bw = 360f * u, bh = 68f * u;
+        for (int i = 0; i < names.Length; i++)
+        {
+            float x = 40f * u + (i % 2) * (bw + 18f * u);
+            float y = 100f * u + (i / 2) * (bh + 16f * u);
+            if (GUI.Button(new Rect(x, y, bw, bh), names[i], buttonStyle))
+            {
+                rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
+                carRoot.position = spots[i]; carRoot.rotation = Quaternion.identity;
+                mapOpen = false; Time.timeScale = 1f;
+            }
+        }
+        if (GUI.Button(new Rect(40f * u, h - 100f * u, bw, bh), "VOLTAR", buttonStyle))
+        { mapOpen = false; Time.timeScale = 1f; }
     }
 
     private void DrawBar(float x, float y, float width, float height, float value, Color color)
@@ -1584,12 +1958,23 @@ public class MarginalBootstrap : MonoBehaviour
         }
         float by2 = ty + 38f * u + 2f * 62f * u + 8f * u;
         float halfW = (innerW - 10f * u) / 2f;
-        if (GUI.Button(new Rect(x, by2, halfW, 54f * u), "PINTURA", buttonStyle))
+        float quarterW = (innerW - 18f * u) / 4f;
+        if (GUI.Button(new Rect(x, by2, quarterW, 54f * u), "PINTURA", buttonStyle))
         {
             paintIndex = (paintIndex + 1) % paintColors.Length;
             ApplyPaint();
         }
-        if (GUI.Button(new Rect(x + halfW + 10f * u, by2, halfW, 54f * u),
+        if (GUI.Button(new Rect(x + (quarterW + 6f * u), by2, quarterW, 54f * u), "RODAS", buttonStyle))
+        {
+            wheelStyle = (wheelStyle + 1) % 4;
+            ApplyCustomization();
+        }
+        if (GUI.Button(new Rect(x + (quarterW + 6f * u) * 2f, by2, quarterW, 54f * u), "ALTURA", buttonStyle))
+        {
+            rideHeight = (rideHeight + 1) % 3;
+            ApplyCustomization();
+        }
+        if (GUI.Button(new Rect(x + (quarterW + 6f * u) * 3f, by2, quarterW, 54f * u),
             neonOn ? "NEON ON" : "NEON OFF", buttonStyle))
         {
             neonOn = !neonOn;

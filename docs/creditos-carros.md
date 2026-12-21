@@ -53,3 +53,17 @@ crowd_spectator_woman_pink_tshirt e crowd_mechanic_man_navy_overalls
 Mixamo exige login Adobe para baixar, por isso não foi usado; a alternativa
 licenciável equivalente acima entrou no lugar. Nenhum asset do Meshy foi
 usado nesta build.
+
+## Build 0.1.7 — cidade, props, personagens e tráfego novos
+
+Assets Kenney, licença CC0 1.0, crédito mantido por cortesia:
+- City Kit (Commercial): Building A, Building E, Building Skyscraper A — https://kenney.nl/assets/city-kit-commercial
+- City Kit (Suburban): Tree Large, Planter — https://kenney.nl/assets/city-kit-suburban
+- City Kit (Roads): Light Curved, Road Sign Street, Construction Cone, Construction Barrier, Dumpster — https://kenney.nl/assets/city-kit-roads
+- Racing Kit: Grandstand Covered, Pits Garage, Flag Checkers — https://kenney.nl/assets/racing-kit
+- Car Kit: Taxi, Police, Van, Delivery (tráfego da cidade) — https://kenney.nl/assets/car-kit
+- Mini Characters: Character Female A/C, Character Male A/C (pedestres animados) — https://kenney.nl/assets/mini-characters
+
+Modelos em `Assets/Resources/Props/*.txt`, `Cars/taxi-mz.txt`,
+`Cars/patrulha-mz.txt`, `Cars/van-mz.txt`, `Cars/entrega-mz.txt` e
+`People/kenney-*.txt` (GLB base64, glTFast).
