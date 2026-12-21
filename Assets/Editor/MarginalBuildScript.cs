@@ -98,7 +98,76 @@ public static class MarginalBuildScript
         MakeMaterial(dir + "/GltfPbr.mat", "glTF/PbrMetallicRoughness", false, false);
         MakeMaterial(dir + "/GltfPbrSpec.mat", "glTF/PbrSpecularGlossiness", false, false);
         MakeMaterial(dir + "/GltfUnlit.mat", "glTF/Unlit", false, false);
+        // Variantes com textura: sem material com mapa, o Unity tira a
+        // variante do player e o GLB sai branco no aparelho.
+        MakeTexturedMaterial(dir + "/StandardTextured.mat", "Standard");
+        MakeTexturedMaterial(dir + "/GltfPbrTextured.mat", "glTF/PbrMetallicRoughness");
+        EnsureAlwaysIncludedShaders();
         AssetDatabase.Refresh();
+    }
+
+    private static void MakeTexturedMaterial(string path, string shaderName)
+    {
+        Shader shader = Shader.Find(shaderName);
+        if (shader == null) return;
+        const string texPath = "Assets/Resources/MarginalShaders/Checker.asset";
+        Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+        if (tex == null)
+        {
+            tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4; x++)
+                tex.SetPixel(x, y, (x + y) % 2 == 0 ? Color.magenta : Color.cyan);
+            tex.Apply();
+            AssetDatabase.CreateAsset(tex, texPath);
+        }
+        Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (existing != null) AssetDatabase.DeleteAsset(path);
+        Material mat = new Material(shader);
+        if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+        if (mat.HasProperty("_MetallicGlossMap"))
+        {
+            mat.SetTexture("_MetallicGlossMap", tex);
+            mat.EnableKeyword("_METALLICGLOSSMAP");
+        }
+        if (mat.HasProperty("_BumpMap"))
+        {
+            mat.SetTexture("_BumpMap", tex);
+            mat.EnableKeyword("_NORMALMAP");
+        }
+        AssetDatabase.CreateAsset(mat, path);
+    }
+
+    private static void EnsureAlwaysIncludedShaders()
+    {
+        string[] names =
+        {
+            "Standard", "glTF/PbrMetallicRoughness",
+            "glTF/PbrSpecularGlossiness", "glTF/Unlit",
+            "Particles/Standard Unlit",
+        };
+        UnityEngine.Object graphics = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(
+            "ProjectSettings/GraphicsSettings.asset");
+        if (graphics == null) return;
+        SerializedObject so = new SerializedObject(graphics);
+        SerializedProperty list = so.FindProperty("m_AlwaysIncludedShaders");
+        if (list == null) return;
+        foreach (string name in names)
+        {
+            Shader shader = Shader.Find(name);
+            if (shader == null) continue;
+            bool present = false;
+            for (int i = 0; i < list.arraySize; i++)
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue == shader)
+                    present = true;
+            if (!present)
+            {
+                list.InsertArrayElementAtIndex(list.arraySize);
+                list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = shader;
+            }
+        }
+        so.ApplyModifiedProperties();
     }
 
     private static void MakeMaterial(string path, string shaderName, bool emission, bool transparent)
