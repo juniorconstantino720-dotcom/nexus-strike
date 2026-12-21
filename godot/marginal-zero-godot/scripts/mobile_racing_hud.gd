@@ -3,8 +3,14 @@ extends CanvasLayer
 ## Marginal Zero — HUD touch de corrida (Godot 4.8, mobile, paisagem).
 ##
 ## Conteúdo: minimapa circular, conta-giros/velocímetro/marcha/boost/nitro,
-## texto de drift animado, texto de corrida, popup e botões TouchScreenButton
-## multi-touch (setas, GAS, FREIO, DRIFT, NITRO, CÂMERA, FAROL, pausa).
+## texto de drift animado, texto de corrida, popup e botões touch
+## (setas, GAS, FREIO, DRIFT, NITRO, CÂMERA, FAROL, pausa).
+##
+## Multi-touch PRÓPRIO (sem TouchScreenButton): cada dedo é rastreado pelo
+## `index` do InputEventScreenTouch em _input, então acelerar + esterçar +
+## drift/freio/nitro ao mesmo tempo funciona sem um botão roubar o toque do
+## outro. Arrastar o dedo para outro botão transfere o toque (ex.: esquerda
+## -> direita sem soltar); soltar/cancelar libera só aquele dedo.
 ## Texturas dos botões geradas em código (retângulo arredondado neon) com
 ## Label legível por cima. Layout responsivo ao resize, com margem de
 ## safe area aproximada. Visual azul/neon coerente com o jogo.
@@ -233,10 +239,12 @@ var _gauge: GaugeControl
 var _drift_label: Label
 var _race_label: Label
 var _popup_label: Label
-var _buttons: Dictionary = {} # action -> TouchScreenButton
+var _buttons: Dictionary = {} # action -> TextureRect (só visual)
 var _button_labels: Dictionary = {} # action -> Label
 var _button_rects: Dictionary = {} # action -> Rect2 (último layout)
 var _pressed: Dictionary = {} # action -> bool
+var _touch_owner: Dictionary = {} # index do dedo -> action (multi-touch real)
+var _action_touch_count: Dictionary = {} # action -> quantos dedos segurando
 var _texture_cache: Dictionary = {}
 
 var _drift_anim_time: float = 0.0
@@ -293,9 +301,12 @@ func set_drive_visible(v: bool) -> void:
 		return
 	_drive_visible = v
 	if not v:
+		_touch_owner.clear()
 		for action: String in DRIVE_ACTIONS:
+			_action_touch_count[action] = 0
 			if bool(_pressed.get(action, false)):
 				_pressed[action] = false
+				_set_button_feedback(action, false)
 				touch_input.emit(action, false)
 	_apply_visibility()
 	if v:
@@ -438,23 +449,19 @@ func _make_label(font_size: int, color: Color) -> Label:
 
 
 func _make_button(action: String, text: String, fill: Color, border: Color) -> void:
-	var button := TouchScreenButton.new()
+	# Só visual: quem lê o toque é o rastreador multi-touch em _input.
+	var button := TextureRect.new()
 	button.name = "Btn_" + action
-	button.texture_normal = _button_texture(fill, border, false)
-	button.texture_pressed = _button_texture(fill.lightened(0.35), border.lightened(0.3), true)
-	button.visibility_mode = TouchScreenButton.VISIBILITY_ALWAYS
-	button.passby_press = false # multi-touch limpo: cada dedo no seu botão
-	var shape := RectangleShape2D.new()
-	shape.size = Vector2(BUTTON_TEXTURE_SIZE, BUTTON_TEXTURE_SIZE)
-	button.shape = shape
-	# Textura do TouchScreenButton é desenhada a partir do canto superior
-	# esquerdo da posição; shape sem centrar alinha toque e visual.
-	button.shape_centered = false
-	button.pressed.connect(_on_button_pressed.bind(action))
-	button.released.connect(_on_button_released.bind(action))
+	button.texture = _button_texture(fill, border, false)
+	button.set_meta("texture_normal", button.texture)
+	button.set_meta("texture_pressed", _button_texture(fill.lightened(0.35), border.lightened(0.3), true))
+	button.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	button.stretch_mode = TextureRect.STRETCH_SCALE
+	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(button)
 	_buttons[action] = button
 	_pressed[action] = false
+	_action_touch_count[action] = 0
 
 	var label := Label.new()
 	label.name = "Lbl_" + action
@@ -548,22 +555,22 @@ func _layout() -> void:
 	_place_button("light", light_rect, int(18.0 * u))
 
 	# Setas no canto inferior esquerdo.
-	var arrow: float = 104.0 * u
+	var arrow: float = 118.0 * u
 	var arrow_y: float = bottom - arrow
 	_place_button("left", Rect2(left, arrow_y, arrow, arrow), int(46.0 * u))
 	_place_button("right", Rect2(left + arrow + gap, arrow_y, arrow, arrow), int(46.0 * u))
 
 	# Pedais no canto inferior direito: GAS alto, FREIO ao lado,
 	# NITRO/DRIFT na fileira acima.
-	var gas_w: float = 112.0 * u
-	var gas_h: float = 158.0 * u
-	var brake_w: float = 104.0 * u
-	var brake_h: float = 128.0 * u
+	var gas_w: float = 124.0 * u
+	var gas_h: float = 172.0 * u
+	var brake_w: float = 116.0 * u
+	var brake_h: float = 140.0 * u
 	var gas_rect := Rect2(right - gas_w, bottom - gas_h, gas_w, gas_h)
 	var brake_rect := Rect2(gas_rect.position.x - gap - brake_w, bottom - brake_h, brake_w, brake_h)
 	_place_button("gas", gas_rect, int(30.0 * u))
 	_place_button("brake", brake_rect, int(24.0 * u))
-	var row_h: float = 76.0 * u
+	var row_h: float = 84.0 * u
 	var row_y: float = gas_rect.position.y - gap - row_h
 	_place_button("nitro", Rect2(gas_rect.position.x, row_y, gas_w, row_h), int(24.0 * u))
 	_place_button("drift", Rect2(brake_rect.position.x, row_y, brake_w, row_h), int(24.0 * u))
@@ -582,9 +589,9 @@ func _layout() -> void:
 
 func _place_button(action: String, rect: Rect2, font_size: int) -> void:
 	_button_rects[action] = rect
-	var button: TouchScreenButton = _buttons[action]
+	var button: TextureRect = _buttons[action]
 	button.position = rect.position
-	button.scale = rect.size / float(BUTTON_TEXTURE_SIZE)
+	button.size = rect.size
 	var label: Label = _button_labels[action]
 	label.position = rect.position
 	label.size = rect.size
@@ -615,14 +622,60 @@ func _apply_visibility() -> void:
 	visible = _drive_visible
 	_root.visible = _drive_visible
 	for action: String in _buttons.keys():
-		(_buttons[action] as TouchScreenButton).visible = _drive_visible
+		(_buttons[action] as TextureRect).visible = _drive_visible
 		(_button_labels[action] as Label).visible = _drive_visible
 
 
-# --------------------------------------------------------------------- botões
-func _on_button_pressed(action: String) -> void:
-	if not _drive_visible:
+# ------------------------------------------------------- multi-touch próprio
+## Ordem de prioridade do hit-test (botões pequenos primeiro).
+const HIT_ORDER: Array[String] = ["pause", "camera", "light", "drift", "nitro", "brake", "gas", "left", "right"]
+## Folga (px do viewport) ao redor de cada botão para o dedo não precisar
+## acertar o desenho exato.
+const HIT_PADDING: float = 12.0
+## Se o dedo arrastar para longe do botão (além desta folga extra), solta.
+const DRAG_RELEASE_MARGIN: float = 56.0
+
+
+func _input(event: InputEvent) -> void:
+	if not _drive_visible or not _built:
 		return
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			var action: String = _hit_action(touch.position)
+			if action != "":
+				_touch_owner[touch.index] = action
+				_press_action(action)
+		else:
+			_release_touch(touch.index)
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		var current: String = String(_touch_owner.get(drag.index, ""))
+		var action: String = _hit_action(drag.position)
+		if action != "" and action != current:
+			# Deslizou para outro botão: transfere sem soltar o dedo.
+			_release_touch(drag.index)
+			_touch_owner[drag.index] = action
+			_press_action(action)
+		elif current != "" and action == "":
+			var rect: Rect2 = _button_rects.get(current, Rect2())
+			if not rect.grow(HIT_PADDING + DRAG_RELEASE_MARGIN).has_point(drag.position):
+				_release_touch(drag.index)
+
+
+func _hit_action(pos: Vector2) -> String:
+	for action: String in HIT_ORDER:
+		var rect: Rect2 = _button_rects.get(action, Rect2())
+		if rect.size.x > 0.0 and rect.grow(HIT_PADDING).has_point(pos):
+			return action
+	return ""
+
+
+func _press_action(action: String) -> void:
+	var count: int = int(_action_touch_count.get(action, 0)) + 1
+	_action_touch_count[action] = count
+	if count > 1:
+		return # outro dedo já segurava: sem emitir de novo
 	_pressed[action] = true
 	_set_button_feedback(action, true)
 	match action:
@@ -636,15 +689,25 @@ func _on_button_pressed(action: String) -> void:
 			touch_input.emit(action, true)
 
 
-func _on_button_released(action: String) -> void:
-	var was_pressed: bool = bool(_pressed.get(action, false))
+func _release_touch(index: int) -> void:
+	if not _touch_owner.has(index):
+		return
+	var action: String = String(_touch_owner[index])
+	_touch_owner.erase(index)
+	var count: int = maxi(int(_action_touch_count.get(action, 0)) - 1, 0)
+	_action_touch_count[action] = count
+	if count > 0:
+		return # ainda tem dedo segurando este botão
 	_pressed[action] = false
 	_set_button_feedback(action, false)
-	if was_pressed and DRIVE_ACTIONS.has(action):
+	if DRIVE_ACTIONS.has(action):
 		touch_input.emit(action, false)
 
 
 func _set_button_feedback(action: String, is_pressed: bool) -> void:
+	var button: TextureRect = _buttons.get(action)
+	if button != null:
+		button.texture = button.get_meta("texture_pressed" if is_pressed else "texture_normal")
 	var label: Label = _button_labels.get(action)
 	if label != null:
 		label.modulate = Color(1.35, 1.35, 1.35) if is_pressed else Color.WHITE

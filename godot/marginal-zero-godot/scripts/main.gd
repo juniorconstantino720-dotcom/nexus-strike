@@ -1198,18 +1198,21 @@ func _build_ui() -> void:
 	layer.add_child(root)
 	# Perfil topo direito.
 	profile_label = Label.new()
+	profile_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	profile_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	profile_label.add_theme_font_size_override("font_size", 25)
 	profile_label.add_theme_color_override("font_color", Color.WHITE)
 	_place(profile_label, 1, 0, 1, 0, -430, 18, -28, 104)
 	root.add_child(profile_label)
 	objective_label = Label.new()
+	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective_label.add_theme_font_size_override("font_size", 24)
 	objective_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1))
 	_place(objective_label, 0.5, 0, 0.5, 0, -260, 14, 260, 92)
 	root.add_child(objective_label)
 	popup_label = Label.new()
+	popup_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	popup_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	popup_label.add_theme_font_size_override("font_size", 46)
 	popup_label.add_theme_color_override("font_color", Color(1, 0.78, 0.25))
