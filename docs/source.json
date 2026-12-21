@@ -13,6 +13,15 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.2.361",
+          "buildVersion": "361",
+          "date": "2026-12-21T23:24:21Z",
+          "localizedDescription": "Nexus Strike Godot 361: faca, grip das maos por arma, animacoes de troca/recarga/ADS/recuo/idle/walk, municao guardada por arma, operador do lobby com arma na mao, bots com animacao de andar/atirar/morrer. Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-361/com.nexusstrike.game.ipa",
+          "size": 33043080,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.2.360",
           "buildVersion": "360",
           "date": "2026-12-21T21:19:11Z",
@@ -46,15 +55,6 @@
           "localizedDescription": "Build 357",
           "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-357/NEXUS-STRIKE.ipa",
           "size": 251523826,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "0.1.356",
-          "buildVersion": "356",
-          "date": "2026-12-20T07:21:10Z",
-          "localizedDescription": "Build 356",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-356/NEXUS-STRIKE.ipa",
-          "size": 251519492,
           "minOSVersion": "15.0"
         }
       ],
