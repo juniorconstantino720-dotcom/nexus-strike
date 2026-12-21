@@ -6,12 +6,21 @@
       "name": "NEXUS STRIKE",
       "bundleIdentifier": "com.nexusstrike.game",
       "developerName": "Gilson Junior (@junior9yz)",
-      "subtitle": "FPS tatico - iPhone e Android",
+      "subtitle": "FPS tatico Godot - iPhone",
       "localizedDescription": "NEXUS STRIKE e um FPS tatico mobile em evolucao continua: modos competitivos, bots, arsenal, skins e atualizacoes frequentes direto pelo Junior IPAS.\n\nDesenvolvedor: Gilson Junior\nInstagram: @junior9yz (https://www.instagram.com/junior9yz)\n\nModelos 3D: Meshy (CC BY 4.0)",
       "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/nexus-strike/refs/heads/agents/main/Assets/Art/AppIcon/NEXUS_STRIKE_AppIcon.png",
       "tintColor": "FF7A1A",
       "category": "games",
       "versions": [
+        {
+          "version": "0.2.360",
+          "buildVersion": "360",
+          "date": "2026-12-21T21:19:11Z",
+          "localizedDescription": "Nexus Strike Godot: FPS mobile, lobby com operador, arsenal SMG/AWP/pistola, bots armados, modos Mata-Mata/Defesa/Treino, mapa novo Patio Zero, multi-touch. Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-360/com.nexusstrike.game.ipa",
+          "size": 33038529,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "0.1.359",
           "buildVersion": "359",
@@ -46,15 +55,6 @@
           "localizedDescription": "Build 356",
           "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-356/NEXUS-STRIKE.ipa",
           "size": 251519492,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "0.1.354",
-          "buildVersion": "354",
-          "date": "2026-12-20T06:36:43Z",
-          "localizedDescription": "Build 354",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-354/NEXUS-STRIKE.ipa",
-          "size": 251520114,
           "minOSVersion": "15.0"
         }
       ],
