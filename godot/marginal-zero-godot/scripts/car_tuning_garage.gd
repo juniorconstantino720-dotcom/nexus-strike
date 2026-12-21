@@ -242,6 +242,14 @@ func setup(car: Node3D, physics: Node, visual_root: Node3D, camera: Camera3D,
 
 ## Aplica o estado atual inteiro: física, altura, rodas, pintura, body kit,
 ## estilo de roda, faróis/lanternas e neon. Chamar só quando algo muda.
+## Recoleta materiais apos trocar o modelo do carro na garagem.
+func refresh_paint_materials() -> void:
+	_paint_entries.clear()
+	_measure_bounds()
+	_collect_paint_materials()
+	_apply_paint()
+
+
 func apply_all() -> void:
 	_apply_physics()
 	_apply_stance()

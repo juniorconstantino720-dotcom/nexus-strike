@@ -8,6 +8,7 @@ const StreetCameraScript := preload("res://scripts/street_camera_rig.gd")
 const CarAudioVfxScript := preload("res://scripts/car_audio_vfx.gd")
 const StreetWorldScript := preload("res://scripts/street_world_systems.gd")
 const MobileHudScript := preload("res://scripts/mobile_racing_hud.gd")
+const StreetLifeScript := preload("res://scripts/street_life_systems.gd")
 
 var car: CarPhysicsController
 var visual_root: Node3D
@@ -16,6 +17,14 @@ var tuning: CarTuningGarage
 var audio_vfx: CarAudioVfx
 var world_systems: StreetWorldSystems
 var hud: MobileRacingHud
+var life: StreetLifeSystems
+var sun_light: DirectionalLight3D
+var world_environment_res: Environment
+var sky_material_res: ProceduralSkyMaterial
+var walker: Node3D
+var walk_heading := 0.0
+var owned_cars: Array = ["kaze"]
+var selected_car := "kaze"
 var chunks: Array = []
 var always_chunk: Node3D
 var marking_transforms_white: Array[Transform3D] = []
@@ -92,6 +101,13 @@ const PEOPLE := [
 	"res://assets/pessoa-crowd_spectator_woman_pink_tshirt.glb",
 	"res://assets/pessoa-crowd_spectator_man_red_shirt_cap.glb",
 ]
+const CAR_CATALOG := [
+	{"id": "kaze", "name": "Kaze Coupe 34", "price": 0, "path": "res://assets/kaze-coupe-34.glb", "scale": 2.3, "y": 0.76},
+	{"id": "hatch", "name": "Hatch Sports MZ", "price": 38000, "path": "res://assets/kenney/car-kit/hatchback-sports.glb", "scale": 1.55, "y": 0.0},
+	{"id": "sedan", "name": "Sedan Sports MZ", "price": 45000, "path": "res://assets/kenney/car-kit/sedan-sports.glb", "scale": 1.55, "y": 0.0},
+	{"id": "suv", "name": "SUV Luxo MZ", "price": 72000, "path": "res://assets/kenney/car-kit/suv-luxury.glb", "scale": 1.55, "y": 0.0},
+	{"id": "taxi", "name": "Taxi Marginal", "price": 25000, "path": "res://assets/kenney/car-kit/taxi.glb", "scale": 1.55, "y": 0.0},
+]
 const PAINTS := [Color(0.1, 0.85, 1), Color(1, 0.2, 0.75), Color(1, 0.55, 0.1), Color(0.45, 1, 0.35), Color(0.65, 0.35, 1)]
 
 func _ready() -> void:
@@ -135,10 +151,18 @@ func _setup_input_actions() -> void:
 func _process(delta: float) -> void:
 	elapsed += delta
 	_update_people(delta)
+	if life != null:
+		life.update_life(delta, state == "drive")
+		if state == "garage" or state == "person":
+			life.update_garage_walk(person_anchor, delta)
+		if objective_label != null:
+			objective_label.text = life.objective_text()
 	if world_systems != null:
 		world_systems.update_systems(delta)
 	if state == "drive":
 		_update_drive(delta)
+	elif state == "walk":
+		_update_walk(delta)
 	else:
 		_update_showcase_camera(delta)
 	if popup_label != null and popup_label.modulate.a > 0.0:
@@ -241,6 +265,8 @@ func _update_traffic_collision(_delta: float) -> void:
 			audio_vfx.notify_impact(0.55)
 			camera.add_shake(0.45)
 			_popup("BATIDA!")
+			if car.speed_kmh > 42.0 and life != null:
+				life.add_wanted(1, "BATIDA")
 		elif dist < 5.4 and car.speed_kmh > 58.0 and near_miss_cooldown <= 0.0:
 			near_miss_cooldown = 2.5
 			credits += 150
@@ -260,8 +286,6 @@ func _update_checkpoint(delta: float) -> void:
 		hud.set_race_text("CORRIDA  POS %d/%d  CP %d/5  %.1fs" % [race_position, opponents.size() + 1, checkpoint_index + 1, race_time])
 	else:
 		hud.set_race_text("")
-	objective_label.text = "18:42  POR DO SOL
-DRIFT NA CURVA  %d / 3" % objective_done
 
 func _on_checkpoint_reached(index: int) -> void:
 	credits += 800
@@ -558,6 +582,8 @@ func _build_environment() -> void:
 	sky_mat.ground_bottom_color = Color(0.08, 0.05, 0.05)
 	sky_mat.ground_horizon_color = Color(0.42, 0.2, 0.14)
 	sky.sky_material = sky_mat
+	sky_material_res = sky_mat
+	world_environment_res = env
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -583,6 +609,7 @@ func _build_environment() -> void:
 	moon.light_color = Color(1.0, 0.62, 0.36)
 	moon.light_energy = 1.55
 	moon.shadow_enabled = true
+	sun_light = moon
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	moon.directional_shadow_max_distance = 190.0
 	add_child(moon)
@@ -902,6 +929,7 @@ func _build_car() -> void:
 	var scene := load("res://assets/kaze-coupe-34.glb") as PackedScene
 	if scene != null:
 		var model := scene.instantiate() as Node3D
+		model.name = "CarModel"
 		model.scale = Vector3.ONE * 2.3
 		model.position = Vector3(0, 0.76, 0)
 		model.rotation.y = PI
@@ -1016,6 +1044,15 @@ func _finish_systems_setup() -> void:
 	world_systems.radar_triggered.connect(_on_radar_triggered)
 	world_systems.service_station_used.connect(_on_service_station_used)
 	hud.set_drive_visible(false)
+	life = StreetLifeScript.new()
+	life.name = "StreetLifeSystems"
+	add_child(life)
+	life.setup(car, camera, sun_light, world_environment_res, sky_material_res)
+	life.reward.connect(_on_life_reward)
+	life.popup.connect(_popup)
+	_build_walker()
+	if selected_car != "kaze":
+		_apply_car_model(selected_car)
 
 func _sync_levels_from_tuning() -> void:
 	engine_level = tuning.engine_level
@@ -1073,6 +1110,7 @@ func _refresh_person() -> void:
 	if scene == null:
 		return
 	var model := scene.instantiate() as Node3D
+	model.name = "PilotoModelo"
 	model.scale = Vector3.ONE * 1.08
 	model.position = Vector3(2.65, 0.14, 11.4)
 	model.rotation.y = -0.65
@@ -1331,6 +1369,11 @@ func _build_ui() -> void:
 	_ui_button(lobby_box, "PERSONAGEM").pressed.connect(func(): _set_state("person"))
 	_ui_button(lobby_box, "CORRIDA").pressed.connect(func(): _start_drive(true))
 	_ui_button(lobby_box, "MAPA DA CIDADE").pressed.connect(func(): map_ui.visible = true)
+	_ui_button(lobby_box, "MISSOES / POLICIA", 24).pressed.connect(func(): _start_drive(false))
+	_ui_button(lobby_box, "ANDAR NA CIDADE", 24).pressed.connect(func(): _set_state("walk"))
+	_ui_button(lobby_box, "CHUVA ON/OFF", 24).pressed.connect(func(): _popup("CHUVA LIGADA" if life.toggle_rain() else "CHUVA DESLIGADA"))
+	_ui_button(lobby_box, "MODO FOTO", 24).pressed.connect(_photo_mode)
+	_ui_button(lobby_box, "REPLAY DO DRIFT", 24).pressed.connect(func(): _popup("REPLAY LIGADO" if life.toggle_replay() else "SEM REPLAY: DIRIJA PRIMEIRO"))
 	var chat := Label.new()
 	chat.text = "[BR] driftzeiro: bora pro encontro?"
 	chat.add_theme_font_size_override("font_size", 19)
@@ -1354,6 +1397,7 @@ func _build_ui() -> void:
 	_ui_button(garage_box, "ALIVIO DE PESO +", 24).pressed.connect(func(): _buy("weight"))
 	_ui_button(garage_box, "PNEUS DRIFT +", 24).pressed.connect(func(): _buy("tire"))
 	_ui_button(garage_box, "NITRO +", 24).pressed.connect(func(): _buy("nitro"))
+	_ui_button(garage_box, "COMPRAR / TROCAR CARRO", 24).pressed.connect(_cycle_car)
 	_ui_button(garage_box, "PARA A CIDADE", 28).pressed.connect(func(): _start_drive(false))
 	_ui_button(garage_box, "VOLTAR", 24).pressed.connect(func(): _set_state("lobby"))
 	_build_tuning_panel(garage_ui)
@@ -1456,10 +1500,20 @@ func _set_state(next: String) -> void:
 	lobby_ui.visible = next == "lobby"
 	garage_ui.visible = next == "garage"
 	person_ui.visible = next == "person"
-	hud.set_drive_visible(next == "drive")
+	hud.set_drive_visible(next == "drive" or next == "walk")
 	for k in touch.keys():
 		touch[k] = false
-	if next == "drive":
+	if next == "walk":
+		tuning.set_garage_camera_active(false)
+		car.set_drive_enabled(false)
+		car.freeze = true
+		camera.set_active(false)
+		audio_vfx.set_active(false)
+		if walker != null:
+			walker.visible = true
+			walker.global_position = car.global_position + Vector3(2.4, 0.14, 0)
+		_popup("ANDANDO: GAS ANDA, SETAS VIRAM")
+	elif next == "drive":
 		tuning.set_garage_camera_active(false)
 		car.freeze = false
 		car.sleeping = false
@@ -1468,6 +1522,8 @@ func _set_state(next: String) -> void:
 		camera.snap_to_target()
 		audio_vfx.set_active(true)
 	else:
+		if walker != null:
+			walker.visible = false
 		camera.set_active(false)
 		audio_vfx.set_active(false)
 		car.set_drive_enabled(false)
@@ -1477,6 +1533,7 @@ func _set_state(next: String) -> void:
 		velocity = Vector3.ZERO
 		if next == "lobby":
 			tuning.set_garage_camera_active(false)
+			_refresh_person()
 	_refresh_profile()
 	_refresh_garage()
 
@@ -1532,10 +1589,10 @@ func _refresh_profile() -> void:
 
 func _refresh_garage() -> void:
 	if garage_label != null and tuning != null:
-		garage_label.text = "Kaze Coupe 34  %s
+		garage_label.text = "%s  %s
 Motor %d Turbo %d Cambio %d
 Freio %d Peso %d Pneus %d Nitro %d
-Creditos $%s - sem paywall" % [tuning.drivetrain, tuning.engine_level, tuning.turbo_level, tuning.transmission_level, tuning.brake_level, tuning.weight_level, tuning.tire_level, tuning.nitro_level, _money(credits)]
+Creditos $%s - sem paywall" % [String(_car_entry(selected_car)["name"]), tuning.drivetrain, tuning.engine_level, tuning.turbo_level, tuning.transmission_level, tuning.brake_level, tuning.weight_level, tuning.tire_level, tuning.nitro_level, _money(credits)]
 	refreshing_sliders = true
 	for key in garage_sliders:
 		if tuning != null:
@@ -1556,6 +1613,19 @@ func _popup(text: String) -> void:
 		popup_label.modulate.a = 1.0
 
 func _load_save() -> void:
+	# Progresso offline em JSON (creditos, carros, personagem, nivel).
+	if FileAccess.file_exists("user://marginal-zero.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://marginal-zero.json"))
+		if parsed is Dictionary:
+			credits = int(parsed.get("creditos", credits))
+			xp = int(parsed.get("xp", xp))
+			level = int(parsed.get("nivel", level))
+			character_index = int(parsed.get("personagem", character_index))
+			selected_car = String(parsed.get("carro", selected_car))
+			var owned: Variant = parsed.get("carros", owned_cars)
+			if owned is Array and not owned.is_empty():
+				owned_cars = owned
+			return
 	var cfg := ConfigFile.new()
 	if cfg.load("user://marginal-zero.cfg") == OK:
 		credits = int(cfg.get_value("jogo", "creditos", credits))
@@ -1578,3 +1648,120 @@ func _save() -> void:
 	cfg.set_value("jogo", "neon", paint_index)
 	cfg.set_value("jogo", "personagem", character_index)
 	cfg.save("user://marginal-zero.cfg")
+	var data := {"creditos": credits, "xp": xp, "nivel": level, "personagem": character_index,
+		"carro": selected_car, "carros": owned_cars,
+		"missoes": life.missions_done if life != null else 0}
+	var file := FileAccess.open("user://marginal-zero.json", FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data))
+
+# ------------------------------------------------- vida na cidade (offline)
+func _on_life_reward(amount: int, text: String) -> void:
+	credits = maxi(0, credits + amount)
+	if amount > 0:
+		xp += 25
+	_popup(text)
+	_beep()
+	_refresh_profile()
+	_save()
+
+
+func _build_walker() -> void:
+	walker = _spawn_person(PEOPLE[character_index % PEOPLE.size()], Vector3(2.4, 0.14, 10), 0.0, "andar")
+	walker.visible = false
+
+
+func _update_walk(delta: float) -> void:
+	if walker == null:
+		return
+	var turn := 0.0
+	if touch.left or Input.is_action_pressed("mz_left"):
+		turn += 1.0
+	if touch.right or Input.is_action_pressed("mz_right"):
+		turn -= 1.0
+	walk_heading += turn * delta * 2.4
+	var move := 0.0
+	if touch.gas or Input.is_action_pressed("mz_gas"):
+		move += 1.0
+	if touch.brake or Input.is_action_pressed("mz_brake"):
+		move -= 0.55
+	var speed := 7.5 if touch.nitro else 4.2
+	var dir := Vector3(sin(walk_heading), 0, cos(walk_heading))
+	walker.global_position += dir * move * speed * delta
+	walker.global_position.x = clampf(walker.global_position.x, -124.0, 124.0)
+	walker.global_position.z = clampf(walker.global_position.z, -124.0, 124.0)
+	walker.global_position.y = 0.14
+	walker.rotation.y = walk_heading
+	var player := walker.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if player != null:
+		player.speed_scale = 1.6 if absf(move) > 0.05 else 0.25
+	var cam_target := walker.global_position + Vector3(0, 1.6, 0)
+	var cam_desired := walker.global_position - dir * 6.5 + Vector3(0, 3.0, 0)
+	camera.global_position = camera.global_position.lerp(cam_desired, clampf(delta * 4.0, 0.0, 1.0))
+	camera.look_at(cam_target, Vector3.UP)
+	if walker.global_position.distance_to(car.global_position) < 3.4:
+		objective_label.text = "PERTO DO CARRO: TOQUE EM PAUSA P/ VOLTAR AO LOBBY"
+	if Input.is_action_just_pressed("mz_camera"):
+		_set_state("drive")
+
+
+func _photo_mode() -> void:
+	lobby_ui.visible = false
+	garage_ui.visible = false
+	person_ui.visible = false
+	hud.set_drive_visible(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var path := life.capture_photo()
+	_set_state(state)
+	_popup("FOTO SALVA NO APARELHO" if path != "" else "FOTO FALHOU")
+
+
+func _car_entry(car_id: String) -> Dictionary:
+	for entry in CAR_CATALOG:
+		if String(entry["id"]) == car_id:
+			return entry
+	return CAR_CATALOG[0]
+
+
+func _cycle_car() -> void:
+	var ids: Array = []
+	for entry in CAR_CATALOG:
+		ids.append(String(entry["id"]))
+	var next_id := String(ids[(ids.find(selected_car) + 1) % ids.size()])
+	var entry := _car_entry(next_id)
+	if not owned_cars.has(next_id):
+		var price := int(entry["price"])
+		if credits < price:
+			_popup("%s: $%s (SEM CREDITOS)" % [String(entry["name"]), _money(price)])
+			return
+		credits -= price
+		owned_cars.append(next_id)
+		_popup("COMPROU %s" % String(entry["name"]))
+	else:
+		_popup("CARRO: %s" % String(entry["name"]))
+	selected_car = next_id
+	_apply_car_model(next_id)
+	_refresh_profile()
+	_refresh_garage()
+	_save()
+
+
+func _apply_car_model(car_id: String) -> void:
+	var entry := _car_entry(car_id)
+	var old := visual_root.get_node_or_null("CarModel")
+	if old != null:
+		visual_root.remove_child(old)
+		old.queue_free()
+	var scene := load(String(entry["path"])) as PackedScene
+	if scene == null:
+		return
+	var model := scene.instantiate() as Node3D
+	model.name = "CarModel"
+	model.scale = Vector3.ONE * float(entry["scale"])
+	model.position = Vector3(0, float(entry["y"]), 0)
+	model.rotation.y = PI
+	visual_root.add_child(model)
+	visual_root.move_child(model, 0)
+	if tuning != null:
+		tuning.refresh_paint_materials()
