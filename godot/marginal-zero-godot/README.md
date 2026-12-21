@@ -46,3 +46,6 @@ marginal-zero-godot/
 │   └── main.gd        <- todo o código do jogo
 └── README.md          <- este arquivo
 ```
+
+
+Cidade original inspirada em Los Angeles: centro alto, bairros baixos, palmeiras, orla/pier, colinas com letreiro MARGINAL, posto e avenidas largas. Padroes de jogos de corrida iOS, sem assets/nomes de outro jogo.

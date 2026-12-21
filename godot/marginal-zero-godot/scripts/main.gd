@@ -1,6 +1,6 @@
 extends Node3D
-## Marginal Zero - Godot. Noite molhada neon, lobby/garagem/personagem,
-## cidade aberta, drift, corrida, trafego e HUD touch. Sem paywall.
+## Marginal Zero - Godot. Cidade original inspirada em Los Angeles:
+## centro, palmeiras, orla/pier, colinas, drift, corrida e HUD touch. Sem paywall.
 
 class MiniMap:
 	extends Control
@@ -218,6 +218,8 @@ func _update_drive(delta: float) -> void:
 	car.global_position.x = clampf(car.global_position.x, -CITY_LIMIT, CITY_LIMIT)
 	car.global_position.z = clampf(car.global_position.z, -CITY_LIMIT, CITY_LIMIT)
 	car.rotation.y = heading
+	car.rotation.z = lerpf(car.rotation.z, clampf(-lat_speed * 0.012 - steer_current * speed_ratio * 0.035, -0.09, 0.09), clampf(delta * 7.0, 0.0, 1.0))
+	car.rotation.x = lerpf(car.rotation.x, clampf(-gas_value * 0.018 + brake_value * 0.028, -0.03, 0.045), clampf(delta * 6.0, 0.0, 1.0))
 	_resolve_collisions()
 	_update_traffic_collision(delta)
 
@@ -349,7 +351,7 @@ func _update_checkpoint(delta: float) -> void:
 				_popup("CORRIDA COMPLETA %.1fs +$5000" % race_time)
 				race_time = 0.0
 		_refresh_profile()
-	objective_label.text = "20:47  NEBLINA LEVE\nDRIFT NA CURVA  %d / 3" % objective_done
+	objective_label.text = "18:42  POR DO SOL\nDRIFT NA CURVA  %d / 3" % objective_done
 
 func _update_showcase_camera(delta: float) -> void:
 	var center := car.global_position + Vector3(1.2, 0.9, 0)
@@ -378,26 +380,26 @@ func _mat(color: Color, roughness := 0.8, emission := 0.0, metallic := 0.0) -> S
 func _facade_texture(base: Color, seed_value: int) -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var img := Image.create(512, 1024, false, Image.FORMAT_RGBA8)
+	var img := Image.create(1024, 1024, false, Image.FORMAT_RGBA8)
 	img.fill(base)
 	for y in range(0, 1024, 4):
 		var shade := 0.92 + 0.08 * sin(float(y) * 0.05)
-		img.fill_rect(Rect2i(0, y, 512, 2), Color(base.r * shade, base.g * shade, base.b * shade))
+		img.fill_rect(Rect2i(0, y, 1024, 2), Color(base.r * shade, base.g * shade, base.b * shade))
 	for row in range(14):
-		for col in range(7):
-			var x := 28 + col * 68
+		for col in range(12):
+			var x := 34 + col * 82
 			var y := 34 + row * 70
-			img.fill_rect(Rect2i(x - 4, y - 4, 48, 52), Color(0.05, 0.06, 0.09))
+			img.fill_rect(Rect2i(x - 4, y - 4, 58, 52), Color(0.05, 0.06, 0.09))
 			var lit := rng.randf()
 			var wc := Color(0.08, 0.13, 0.2)
 			if lit > 0.42:
 				wc = Color(1.0, rng.randf_range(0.62, 0.86), 0.34) if rng.randf() > 0.25 else Color(0.55, 0.82, 1.0)
-			img.fill_rect(Rect2i(x, y, 40, 44), wc)
-			img.fill_rect(Rect2i(x + 18, y, 3, 44), Color(0.04, 0.05, 0.08))
+			img.fill_rect(Rect2i(x, y, 50, 44), wc)
+			img.fill_rect(Rect2i(x + 23, y, 3, 44), Color(0.04, 0.05, 0.08))
 	return ImageTexture.create_from_image(img)
 
 func _make_materials() -> void:
-	var bases := [Color(0.16, 0.17, 0.22), Color(0.22, 0.18, 0.17), Color(0.13, 0.18, 0.24), Color(0.2, 0.2, 0.18)]
+	var bases := [Color(0.34, 0.36, 0.42), Color(0.48, 0.38, 0.32), Color(0.25, 0.34, 0.46), Color(0.52, 0.47, 0.4), Color(0.3, 0.3, 0.34)]
 	for i in bases.size():
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = _facade_texture(bases[i], 1000 + i * 77)
@@ -436,6 +438,8 @@ func _box(parent: Node, pos: Vector3, size: Vector3, mat: Material) -> MeshInsta
 	inst.mesh = mesh
 	inst.position = pos
 	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if maxf(size.x, maxf(size.y, size.z)) > 2.2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.visibility_range_end = 240.0
 	parent.add_child(inst)
 	return inst
 
@@ -449,6 +453,8 @@ func _cyl(parent: Node, pos: Vector3, radius: float, height: float, mat: Materia
 	inst.mesh = mesh
 	inst.position = pos
 	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if height > 2.4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.visibility_range_end = 220.0
 	parent.add_child(inst)
 	return inst
 
@@ -483,21 +489,21 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.015, 0.03, 0.09)
-	sky_mat.sky_horizon_color = Color(0.1, 0.16, 0.3)
-	sky_mat.ground_bottom_color = Color(0.01, 0.015, 0.04)
-	sky_mat.ground_horizon_color = Color(0.08, 0.1, 0.18)
+	sky_mat.sky_top_color = Color(0.08, 0.2, 0.48)
+	sky_mat.sky_horizon_color = Color(1.0, 0.48, 0.22)
+	sky_mat.ground_bottom_color = Color(0.08, 0.05, 0.05)
+	sky_mat.ground_horizon_color = Color(0.42, 0.2, 0.14)
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.72
+	env.ambient_light_energy = 0.92
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.07, 0.11, 0.2)
-	env.fog_density = 0.0045
+	env.fog_light_color = Color(0.62, 0.36, 0.28)
+	env.fog_density = 0.0028
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.18
+	env.tonemap_exposure = 1.08
 	env.glow_enabled = true
 	env.glow_intensity = 0.38
 	env.glow_strength = 0.95
@@ -509,17 +515,17 @@ func _build_environment() -> void:
 	world_env.environment = env
 	add_child(world_env)
 	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-42, -32, 0)
-	moon.light_color = Color(0.72, 0.82, 1.0)
-	moon.light_energy = 0.62
+	moon.rotation_degrees = Vector3(-24, -48, 0)
+	moon.light_color = Color(1.0, 0.62, 0.36)
+	moon.light_energy = 1.55
 	moon.shadow_enabled = true
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	moon.directional_shadow_max_distance = 150.0
+	moon.directional_shadow_max_distance = 190.0
 	add_child(moon)
 	camera = Camera3D.new()
 	camera.position = Vector3(-7, 3, 16)
 	camera.fov = 62.0
-	camera.far = 520.0
+	camera.far = 650.0
 	add_child(camera)
 
 func _build_city() -> void:
@@ -560,11 +566,17 @@ func _build_city() -> void:
 			var cz := float(gz) * 24.0 + 12.0
 			if absf(cx) < 15.0 and absf(cz) < 15.0:
 				continue
+			if cx < -66.0:
+				continue # orla/praia a oeste, sem predio na areia
+			if cx == 36.0 and cz == 36.0:
+				continue # lote do posto
 			var w := rng.randf_range(10.0, 13.5)
 			var d := rng.randf_range(10.0, 13.5)
-			var h := rng.randf_range(16.0, 48.0)
-			if absf(cx) < 40.0 and absf(cz) < 40.0:
-				h = rng.randf_range(26.0, 58.0)
+			var h := rng.randf_range(9.0, 24.0) # bairros baixos
+			if cz < -18.0 and absf(cx) < 55.0:
+				h = rng.randf_range(34.0, 72.0) # centro alto ao norte
+			elif absf(cx) < 40.0 and absf(cz) < 40.0:
+				h = rng.randf_range(20.0, 44.0)
 			_box(self, Vector3(cx, 0.12, cz), Vector3(16.5, 0.24, 16.5), sidewalk_mat)
 			_box(self, Vector3(cx, h * 0.5 + 0.2, cz), Vector3(w, h, d), facade_mats[rng.randi_range(0, facade_mats.size() - 1)])
 			_box(self, Vector3(cx, h + 0.45, cz), Vector3(w + 0.5, 0.5, d + 0.5), _mat(Color(0.08, 0.09, 0.12), 0.7))
@@ -579,9 +591,71 @@ func _build_city() -> void:
 				# Reflexo neon no asfalto molhado.
 				var pool := _box(self, Vector3(cx, 0.085, front_z - 3.2), Vector3(w * 0.75, 0.015, 5.5), _mat(Color(nc.r, nc.g, nc.b, 0.32), 0.1, 1.1, 0.5))
 				pool.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_build_la_landmarks(rng)
 	_build_garage_store()
 	_build_viaduct()
 	_build_street_props(rng)
+
+
+func _palm(pos: Vector3, scale_value := 1.0, lean := 0.08) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.z = lean
+	add_child(root)
+	var trunk_mat := _mat(Color(0.32, 0.22, 0.14), 0.95)
+	for i in range(5):
+		var seg := _cyl(root, Vector3(float(i) * lean * 2.2, 1.0 + float(i) * 1.55, 0), 0.17 - float(i) * 0.018, 1.7, trunk_mat)
+		seg.rotation.z = -lean * 1.6
+	var top := Vector3(lean * 9.0, 8.7, 0)
+	var leaf_mat := _mat(Color(0.04, 0.34, 0.13), 0.9)
+	for i in range(9):
+		var a := float(i) * TAU / 9.0
+		var leaf := _box(root, top + Vector3(cos(a) * 1.65, 0.22 - absf(sin(a)) * 0.18, sin(a) * 1.65), Vector3(3.5, 0.07, 0.42), leaf_mat)
+		leaf.rotation.y = -a
+		leaf.rotation.z = -0.28
+	_sphere(root, top + Vector3(0, -0.18, 0), 0.34, _mat(Color(0.2, 0.13, 0.07), 0.95))
+	root.scale = Vector3.ONE * scale_value
+
+func _build_la_landmarks(rng: RandomNumberGenerator) -> void:
+	# Orla oeste: areia, mar, calcadao e pier proprio.
+	_box(self, Vector3(-91, 0.08, 0), Vector3(34, 0.18, 228), _mat(Color(0.76, 0.62, 0.42), 0.95))
+	var sea := _box(self, Vector3(-128, 0.12, 0), Vector3(42, 0.16, 240), _mat(Color(0.03, 0.34, 0.55), 0.08, 0.18, 0.65))
+	sea.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_box(self, Vector3(-75.5, 0.22, 0), Vector3(3.2, 0.28, 228), _mat(Color(0.58, 0.5, 0.44), 0.7))
+	_box(self, Vector3(-98, 0.75, 24), Vector3(38, 0.55, 7), _mat(Color(0.42, 0.3, 0.2), 0.85))
+	for x in range(-114, -79, 7):
+		_cyl(self, Vector3(float(x), 0.25, 21.2), 0.28, 1.6, _mat(Color(0.25, 0.18, 0.12), 0.9))
+		_cyl(self, Vector3(float(x), 0.25, 26.8), 0.28, 1.6, _mat(Color(0.25, 0.18, 0.12), 0.9))
+	_sign(self, "PIER MARGINAL", Vector3(-91, 5.2, 24), Color(1, 0.62, 0.2), 104, PI / 2.0)
+	# Colinas ao norte com letreiro proprio.
+	for i in range(9):
+		var hill := _sphere(self, Vector3(-120.0 + float(i) * 30.0, -7.0, -148.0 - float(i % 3) * 10.0), rng.randf_range(30.0, 44.0), _mat(Color(0.16, 0.24, 0.13), 1.0))
+		hill.scale.y = 0.42
+	_sign(self, "M A R G I N A L", Vector3(0, 18.5, -132), Color(0.96, 0.94, 0.88), 150)
+	# Palmeiras nas avenidas e orla.
+	for z in range(-96, 97, 16):
+		_palm(Vector3(-72.5, 0.25, float(z)), rng.randf_range(0.9, 1.18), rng.randf_range(-0.05, 0.12))
+		if abs(z + 8) > 12:
+			_palm(Vector3(7.4, 0.2, float(z + 8)), rng.randf_range(0.82, 1.05), rng.randf_range(-0.08, 0.08))
+		_palm(Vector3(-7.4, 0.2, float(z)), rng.randf_range(0.82, 1.05), rng.randf_range(-0.08, 0.08))
+	for x in range(-48, 97, 16):
+		_palm(Vector3(float(x), 0.2, 7.4), rng.randf_range(0.8, 1.0), rng.randf_range(-0.07, 0.07))
+	# Posto e estacionamento de bairro, nomes proprios.
+	_box(self, Vector3(36, 0.14, 36), Vector3(19, 0.22, 19), asphalt_mat)
+	_box(self, Vector3(36, 5.4, 36), Vector3(15, 0.45, 11), _mat(Color(0.92, 0.9, 0.86), 0.45, 0.25))
+	_box(self, Vector3(36, 5.05, 30.35), Vector3(15.2, 0.5, 0.25), _mat(Color(1, 0.42, 0.08), 0.4, 1.4))
+	_sign(self, "POSTO ZERO 24H", Vector3(36, 6.35, 30.1), Color(1, 0.55, 0.12), 92)
+	for dx in [-4.5, 0.0, 4.5]:
+		_box(self, Vector3(36 + dx, 0.95, 36), Vector3(0.9, 1.7, 0.65), _mat(Color(0.88, 0.9, 0.92), 0.35, 0.35, 0.35))
+		_box(self, Vector3(36 + dx, 1.25, 35.62), Vector3(0.62, 0.62, 0.08), _mat(Color(0.1, 0.55, 0.9), 0.25, 0.9))
+	buildings.append(Rect2(29.5, 40.5, 13, 3))
+	# Outdoor original e predio icone do centro.
+	_cyl(self, Vector3(54, 5.0, -54), 0.28, 10.0, _mat(Color(0.18, 0.2, 0.24), 0.55, 0, 0.5))
+	_box(self, Vector3(54, 11.2, -54), Vector3(13, 4.6, 0.35), _mat(Color(0.05, 0.22, 0.48), 0.35, 0.75))
+	_sign(self, "MARGINAL ZERO\\nDRIFT NA CIDADE", Vector3(54, 11.2, -54.35), Color(0.85, 0.96, 1), 82)
+	_box(self, Vector3(12, 39, -60), Vector3(15, 78, 15), facade_mats[2])
+	_cyl(self, Vector3(12, 80.5, -60), 0.18, 5.0, _mat(Color(0.75, 0.8, 0.88), 0.35, 0.5, 0.7))
+	buildings.append(Rect2(4.5, -67.5, 15, 15))
 
 func _build_garage_store() -> void:
 	# Garagem/lobby a direita da rua principal, como na imagem conceitual.
