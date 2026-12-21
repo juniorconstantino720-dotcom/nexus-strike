@@ -124,17 +124,74 @@ public class MarginalBootstrap : MonoBehaviour
         tuneSuspension = PlayerPrefs.GetInt("MZ_TUNE_SUSP", 0);
         paintIndex = PlayerPrefs.GetInt("MZ_PAINT", 0);
         neonOn = PlayerPrefs.GetInt("MZ_NEON", 1) == 1;
-        BuildWorld();
-        BuildCar();
-        BuildDriver();
-        BuildTraffic();
-        ApplyCarSpec();
+        EnsureCameraAndSun();
+        try { BuildWorld(); } catch (Exception e) { Debug.LogException(e); }
+        try { BuildCar(); } catch (Exception e) { Debug.LogException(e); }
+        try { BuildDriver(); } catch (Exception e) { Debug.LogException(e); }
+        try { BuildTraffic(); } catch (Exception e) { Debug.LogException(e); }
+        try { ApplyCarSpec(); } catch (Exception e) { Debug.LogException(e); }
     }
+
+    private void EnsureCameraAndSun()
+    {
+        if (cam == null)
+        {
+            Camera existing = Camera.main;
+            if (existing != null) cam = existing;
+            else
+            {
+                GameObject camGo = new GameObject("Camera");
+                camGo.tag = "MainCamera";
+                cam = camGo.AddComponent<Camera>();
+                camGo.AddComponent<AudioListener>();
+            }
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.45f, 0.65f, 0.85f);
+            cam.fieldOfView = 62f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 650f;
+            cam.transform.position = new Vector3(3f, 3.7f, -30f);
+            cam.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, -0.18f, 1f), Vector3.up);
+        }
+        if (sun == null)
+        {
+            Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            for (int i = 0; i < lights.Length; i++)
+                if (lights[i].type == LightType.Directional) { sun = lights[i]; break; }
+        }
+        if (sun == null)
+        {
+            GameObject sunGo = new GameObject("Sol");
+            sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.25f;
+            sun.shadows = LightShadows.Soft;
+            sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+        }
+    }
+
+    private static Material standardTemplate;
 
     private static Material Mat(Color c, float metallic = 0f, float smooth = 0.25f, float emission = 0f)
     {
-        Shader sh = Shader.Find("Standard");
-        Material m = new Material(sh);
+        // Shader.Find("Standard") alone is stripped from the player when no
+        // material/scene references it (empty generated scene) -> black/pink.
+        // The build script ships a Standard material under Resources, which
+        // forces the shader (and its keyword variants) into the build.
+        if (standardTemplate == null)
+            standardTemplate = Resources.Load<Material>("MarginalShaders/Standard");
+        Material m;
+        if (standardTemplate != null) m = new Material(standardTemplate);
+        else
+        {
+            Shader sh = Shader.Find("Standard");
+            if (sh == null) sh = Shader.Find("Mobile/Diffuse");
+            if (sh == null) sh = Shader.Find("Unlit/Color");
+            if (sh == null) sh = Shader.Find("Sprites/Default");
+            if (sh == null) sh = Shader.Find("Hidden/InternalErrorShader");
+            m = new Material(sh);
+        }
         m.color = c;
         if (c.a < 0.99f)
         {
@@ -175,12 +232,7 @@ public class MarginalBootstrap : MonoBehaviour
         RenderSettings.fogEndDistance = 560f;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
 
-        GameObject sunGo = new GameObject("Sol");
-        sun = sunGo.AddComponent<Light>();
-        sun.type = LightType.Directional;
-        sun.intensity = 1.25f;
-        sun.shadows = LightShadows.Soft;
-        sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+        EnsureCameraAndSun();
 
         Material ground = Mat(new Color(0.23f, 0.30f, 0.22f));
         Material asphalt = Mat(new Color(0.13f, 0.13f, 0.15f), 0f, 0.35f);
@@ -298,13 +350,7 @@ public class MarginalBootstrap : MonoBehaviour
         Box("ArcoTopo", checkpointMarker, new Vector3(0f, 6.2f, 0f), new Vector3(12.5f, 0.5f, 0.5f), ring);
         MoveCheckpoint();
 
-        GameObject camGo = new GameObject("Camera");
-        cam = camGo.AddComponent<Camera>();
-        cam.fieldOfView = 62f;
-        cam.nearClipPlane = 0.1f;
-        cam.farClipPlane = 650f;
-        cam.backgroundColor = new Color(0.45f, 0.65f, 0.85f);
-        camGo.AddComponent<AudioListener>();
+        EnsureCameraAndSun();
     }
 
     private void MoveCheckpoint()
@@ -528,12 +574,24 @@ public class MarginalBootstrap : MonoBehaviour
             return;
         }
         GltfImport gltf = new GltfImport();
-        bool ok = await gltf.Load(bytes, new Uri("https://marginalzero.local/" + spec.Resource + ".glb"));
+        bool ok;
+        try { ok = await gltf.Load(bytes, new Uri("https://marginalzero.local/" + spec.Resource + ".glb")); }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Marginal Zero: GLB falhou " + spec.Resource + " " + e.Message);
+            return;
+        }
         if (!ok || token != visualLoadToken) return;
         carImports.Add(gltf);
         GameObject holder = new GameObject("Modelo_" + spec.Name);
         holder.transform.SetParent(visualRoot, false);
-        ok = await gltf.InstantiateMainSceneAsync(holder.transform);
+        try { ok = await gltf.InstantiateMainSceneAsync(holder.transform); }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Marginal Zero: GLB instanciar falhou " + spec.Resource + " " + e.Message);
+            Destroy(holder);
+            return;
+        }
         if (!ok || token != visualLoadToken)
         {
             Destroy(holder);
@@ -625,6 +683,7 @@ public class MarginalBootstrap : MonoBehaviour
 
     private void Update()
     {
+        if (cam == null || sun == null || carRoot == null || rb == null) return;
         throttle = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) || touchGas) ? 1f : 0f;
         brake = (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) || touchBrake) ? 1f : 0f;
         steerInput = 0f;
@@ -664,7 +723,7 @@ public class MarginalBootstrap : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (garageOpen) return;
+        if (garageOpen || rb == null || carRoot == null) return;
         CarSpec s = cars[selectedCar];
         float health = 1f - damage * 0.45f;
         float topSpeed = s.TopSpeed * (1f + tuneEngine * 0.04f) * health;
@@ -925,6 +984,12 @@ public class MarginalBootstrap : MonoBehaviour
     {
         EnsureStyles();
         float w = Screen.width, h = Screen.height;
+        if (rb == null || carRoot == null)
+        {
+            GUI.Label(new Rect(26f, 16f, 420f, 40f), "MARGINAL ZERO", titleStyle);
+            GUI.Label(new Rect(26f, 58f, 420f, 26f), "Carregando...", smallStyle);
+            return;
+        }
         float fSpeed = Vector3.Dot(rb.linearVelocity, carRoot.forward);
         int kmh = Mathf.RoundToInt(Mathf.Abs(fSpeed) * 3.6f);
         string gearText = fSpeed < -0.5f ? "R" : (Mathf.Abs(fSpeed) < 0.5f && throttle <= 0f ? "N" : gear.ToString());
