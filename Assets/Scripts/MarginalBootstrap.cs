@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using GLTFast;
 using UnityEngine;
 
@@ -2230,8 +2232,7 @@ private static Texture2D CircleTexture(bool dial)
         y += bh + 10f * u;
         if (GUI.Button(new Rect(x, y, bw, bh), "CAPTURA DE TELA", blueButtonStyle))
         {
-            ScreenCapture.CaptureScreenshot(Application.persistentDataPath + "/marginal-zero.png");
-            ShowToast("Captura salva no aparelho");
+            StartCoroutine(CapturePhoto());
         }
         y += bh + 10f * u;
         if (GUI.Button(new Rect(x, y, bw, bh), "AJUSTES", blueButtonStyle)) settingsOpen = true;
@@ -2266,6 +2267,21 @@ private static Texture2D CircleTexture(bool dial)
             "CORRIDA", darkButtonStyle))
             StartRace();
         if (dailyOpen) DrawDaily(w, h, u);
+    }
+
+    private IEnumerator CapturePhoto()
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D shot = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+        shot.ReadPixels(new Rect(0f, 0f, Screen.width, Screen.height), 0, 0);
+        shot.Apply();
+        try
+        {
+            File.WriteAllBytes(Application.persistentDataPath + "/marginal-zero.png", shot.EncodeToPNG());
+            ShowToast("Captura salva no aparelho");
+        }
+        catch (Exception e) { ShowToast("Nao foi possivel salvar a captura"); Debug.LogWarning(e.Message); }
+        Destroy(shot);
     }
 
     private void DrawDaily(float w, float h, float u)
