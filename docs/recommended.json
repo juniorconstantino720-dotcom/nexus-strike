@@ -16,6 +16,13 @@
       ]
     },
     {
+      "identifier": "com.junior9yz.marginalzero.source",
+      "sourceURL": "https://juniorconstantino720-dotcom.github.io/marginal-zero/source.json",
+      "bundleIDs": [
+        "com.junior9yz.marginalzero"
+      ]
+    },
+    {
       "identifier": "rec-apps.altstore.io",
       "sourceURL": "https://apps.altstore.io"
     },
@@ -34,10 +41,6 @@
     {
       "identifier": "rec-altstore.oatmealdome.me",
       "sourceURL": "https://altstore.oatmealdome.me"
-    },
-    {
-      "identifier": "rec-flyinghead.github.io",
-      "sourceURL": "https://flyinghead.github.io/flycast-builds/altstore.json"
     },
     {
       "identifier": "rec-pokemmo.com",
