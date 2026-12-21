@@ -13,6 +13,14 @@
       "tintColor": "7A1FD6",
       "versions": [
         {
+          "version": "0.1.6",
+          "buildVersion": "6",
+          "date": "2026-12-21T02:16:52Z",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/marginal-zero/releases/download/ios-build-6/com.junior9yz.marginalzero.ipa",
+          "size": 23498259,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.1.5",
           "buildVersion": "5",
           "date": "2026-12-21T02:01:30Z",
