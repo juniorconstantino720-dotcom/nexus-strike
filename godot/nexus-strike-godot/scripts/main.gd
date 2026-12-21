@@ -668,7 +668,7 @@ func _process(delta: float) -> void:
 	var troca_dip := 0.0
 	if troca_t > 0:
 		troca_t -= delta
-		var prog := 1.0 - max(troca_t, 0.0) / 0.34
+		var prog: float = 1.0 - max(troca_t, 0.0) / 0.34
 		troca_dip = sin(prog * PI) * 0.34
 		if prog >= 0.5 and troca_pendente >= 0:
 			_aplicar_arma(troca_pendente)
@@ -676,10 +676,10 @@ func _process(delta: float) -> void:
 	var rec_dip := 0.0
 	var rec_tilt := 0.0
 	if recarregando > 0:
-		var rp := 1.0 - recarregando / WEAPONS[arma_idx].recarga
+		var rp: float = 1.0 - recarregando / WEAPONS[arma_idx].recarga
 		rec_dip = sin(rp * PI) * 0.13
 		rec_tilt = sin(rp * PI) * 0.55
-	var swing := sin(clamp(1.0 - swing_t / 0.36, 0.0, 1.0) * PI) if swing_t > 0 else 0.0
+	var swing: float = sin(clamp(1.0 - swing_t / 0.36, 0.0, 1.0) * PI) if swing_t > 0 else 0.0
 	var base := Vector3(0.24, -0.24, -0.55).lerp(Vector3(0, -0.185, -0.5), ads_t)
 	viewmodel.position = base
 	viewmodel.position.y += sin(bob) * 0.014 * mv.length() * (1.0 - ads_t) + sin(tempo * 1.7) * 0.004 - troca_dip - rec_dip
@@ -698,7 +698,7 @@ func _bots(delta: float) -> void:
 		if b.morto > 0:
 			b.morto -= delta
 			# Morte: colapsa e afunda, sem girar o corpo inteiro.
-			var mp := clamp(1.0 - b.morto / 2.2, 0.0, 1.0)
+			var mp: float = clamp(1.0 - b.morto / 2.2, 0.0, 1.0)
 			b.corpo.scale = Vector3(1.0, max(1.0 - mp * 1.6, 0.12), 1.0)
 			b.node.position.y = -mp * 0.55
 			if b.morto <= 0:
