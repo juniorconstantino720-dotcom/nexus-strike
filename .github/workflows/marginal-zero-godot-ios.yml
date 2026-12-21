@@ -56,6 +56,14 @@ jobs:
           sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.1.${{ github.run_number }}\"/" "$PROJECT_DIR/export_presets.cfg"
           sed -i '' "s/application\/version=\".*\"/application\/version=\"${{ github.run_number }}\"/" "$PROJECT_DIR/export_presets.cfg"
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import
+          for script in "$PROJECT_DIR"/scripts/*.gd; do
+            "$GODOT_BIN" --headless --path "$PROJECT_DIR" --check-only --script "res://scripts/$(basename "$script")"
+          done
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --quit-after 180 2>&1 | tee "$RUNNER_TEMP/godot-smoke.log"
+          if grep -E "SCRIPT ERROR|Failed loading resource" "$RUNNER_TEMP/godot-smoke.log"; then
+            echo "::error::Smoke test Godot encontrou erro de script/recurso"
+            exit 1
+          fi
           mkdir -p build/ios
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "iOS" "$PWD/build/ios/MarginalZeroGodot.xcodeproj"
           test -d build/ios/MarginalZeroGodot.xcodeproj

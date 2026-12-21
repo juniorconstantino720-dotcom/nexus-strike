@@ -1,51 +1,41 @@
-# Marginal Zero Godot (teste)
+# Marginal Zero Godot
 
-Projeto Godot 4.x simples para abrir no **GoDoEditor** (Godot 4.8 no iPhone):
-cidade 3D noturna, carro dirigível com drift básico, câmera atrás do carro,
-faróis acesos e HUD touch.
+Jogo de corrida/drift em mundo aberto feito em **Godot 4.3+** (build atual com
+Godot 4.8), cidade original inspirada em Los Angeles, identidade própria e sem
+paywall. Bundle iOS: `com.junior9yz.marginalzero`.
 
-## Como abrir no GoDoEditor (passo a passo)
+## Sistemas
 
-1. Baixe o arquivo **marginal-zero-godot.zip**.
-2. Abra o app **Arquivos** do iPhone e ache o zip em **Downloads** (ou Recentes).
-3. Toque no zip para **descompactar**. Vai aparecer a pasta **marginal-zero-godot**.
-4. Abra o **GoDoEditor**.
-5. Toque em **Importar** (no topo da tela de Projetos).
-6. Escolha a pasta **marginal-zero-godot** — é a pasta que tem o arquivo
-   **project.godot** dentro. Se o app pedir um arquivo, escolha o
-   **project.godot**.
-7. O projeto **Marginal Zero Godot** aparece na lista. Toque nele e depois
-   em **Open** (ou **Abrir**).
-8. Com o projeto aberto, toque em **Executar** (botão de play) para jogar.
-   Vire o iPhone deitado (paisagem).
+- `scripts/car_physics_controller.gd` — `RigidBody3D` de 1350 kg, centro de
+  massa rebaixado, 4 `RayCast3D` de suspensão, transferência de peso, slip
+  longitudinal/lateral, RWD/FWD/AWD, diferencial, freio de mão, contraesterço,
+  curva de torque 1000–8500 RPM e câmbio automático/manual de 6 marchas.
+- `scripts/car_tuning_garage.gd` — upgrades, sliders de suspensão/cambagem/
+  aderência/offset/relação final, body kits, pintura metálica/perolizada,
+  rodas, faróis, neon, JSON em `user://car_setup.json` e câmera orbital.
+- `scripts/street_camera_rig.gd` — atraso angular no drift, FOV por
+  velocidade/nitro, shake e vistas externa/capô/para-choque.
+- `scripts/car_audio_vfx.gd` — motor, pneu, blow-off, estalos, fumaça
+  `GPUParticles3D` e marcas de pneu reutilizáveis.
+- `scripts/street_world_systems.gd` — streaming de chunks, `Area3D` de
+  checkpoint/drift/radar/posto e tráfego em `Path3D` com `RayCast3D`.
+- `scripts/mobile_racing_hud.gd` — minimapa circular, conta-giros, km/h,
+  marcha, boost/nitro, drift e `TouchScreenButton` multi-touch.
+- `scripts/main.gd` — monta cidade, lobby/garagem/personagem e conecta tudo.
+
+Guia de árvore de nós e Inspector: `docs/ARQUITETURA_GODOT.md`.
+Créditos e licenças: `assets/CREDITOS.md`.
 
 ## Controles
 
-- **ACELERA** — acelera
-- **FREIO** — freia; segurando parado, dá ré
-- **◀ ▶** — direção
-- **DRIFT** — segure junto com a direção para deslizar de lado
-- No teclado (se testar no PC): W/A/S/D ou setas, Espaço = drift
+- Touch: direção, GAS, FREIO/ré, DRIFT, NITRO, câmera, farol e pausa.
+- Teclado: W/A/S/D ou setas, Espaço = freio de mão, Shift = nitro,
+  Q/E = marchas no manual, G = câmbio, C = câmera, L = farol.
 
-## Como editar
+## Visual
 
-- A cena principal é **main.tscn** (só um nó `Main`).
-- Todo o jogo está em **scripts/main.gd**: cidade, carro, física de drift,
-  câmera e HUD são gerados por código; o carro é o GLB CC0 em `assets/` (ver `assets/CREDITOS.md`).
-- Para mudar a cor do carro, procure `var paint` em `_build_car()`.
-- Para deixar o carro mais rápido, mude `MAX_SPEED` e `ACCEL` no topo.
-- Para mudar o tamanho da cidade, mexa nos `range(-4, 5)` de `_build_city()`.
-
-## Estrutura
-
-```
-marginal-zero-godot/
-├── project.godot      <- arquivo do projeto (é ele que o Importar procura)
-├── main.tscn          <- cena principal
-├── scripts/
-│   └── main.gd        <- todo o código do jogo
-└── README.md          <- este arquivo
-```
-
-
-Cidade original inspirada em Los Angeles: centro alto, bairros baixos, palmeiras, orla/pier, colinas com letreiro MARGINAL, posto e avenidas largas. Padroes de jogos de corrida iOS, sem assets/nomes de outro jogo.
+Renderer Mobile, 1920×1080, escala 3D 100%, MSAA, anisotrópico, sombras 4096,
+`WorldEnvironment` com ACES, glow, neblina e céu de pôr do sol. Texturas PBR
+4K CC0 em asfalto/calçada/concreto/fachada, modelos Kenney CC0 e faixas viárias
+em `MultiMesh`. Chunks distantes são ocultados para mirar 60 FPS no iPhone;
+o FPS real só é confirmado no aparelho.
