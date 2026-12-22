@@ -13,6 +13,15 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.2.365",
+          "buildVersion": "365",
+          "date": "2026-12-22T02:37:55Z",
+          "localizedDescription": "Nexus Strike Godot 365: spawn/colisao corrigidos sem cair do mapa, lobby com operador de frente em pose armada, predios texturizados coloridos, viewmodel com grip fechado. Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-365/com.nexusstrike.game.ipa",
+          "size": 33489433,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.2.364",
           "buildVersion": "364",
           "date": "2026-12-22T01:46:38Z",
@@ -46,15 +55,6 @@
           "localizedDescription": "Nexus Strike Godot 361: faca, grip das maos por arma, animacoes de troca/recarga/ADS/recuo/idle/walk, municao guardada por arma, operador do lobby com arma na mao, bots com animacao de andar/atirar/morrer. Mesmo bundle do Unity.",
           "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-361/com.nexusstrike.game.ipa",
           "size": 33043080,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "0.2.360",
-          "buildVersion": "360",
-          "date": "2026-12-21T21:19:11Z",
-          "localizedDescription": "Nexus Strike Godot: FPS mobile, lobby com operador, arsenal SMG/AWP/pistola, bots armados, modos Mata-Mata/Defesa/Treino, mapa novo Patio Zero, multi-touch. Mesmo bundle do Unity.",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-360/com.nexusstrike.game.ipa",
-          "size": 33038529,
           "minOSVersion": "15.0"
         }
       ],
