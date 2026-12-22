@@ -96,9 +96,9 @@ func _ambiente() -> void:
 	var sky := Sky.new()
 	var psm := ProceduralSkyMaterial.new()
 	psm.sky_top_color = Color(0.16, 0.38, 0.75)
-	psm.sky_horizon_color = Color(0.85, 0.72, 0.55)
-	psm.ground_bottom_color = Color(0.25, 0.2, 0.15)
-	psm.ground_horizon_color = Color(0.85, 0.72, 0.55)
+	psm.sky_horizon_color = Color(0.62, 0.72, 0.85)
+	psm.ground_bottom_color = Color(0.12, 0.14, 0.18)
+	psm.ground_horizon_color = Color(0.5, 0.58, 0.68)
 	psm.sun_angle_max = 30.0
 	sky.sky_material = psm
 	env.sky = sky
@@ -108,7 +108,7 @@ func _ambiente() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.8, 0.72, 0.6)
+	env.fog_light_color = Color(0.62, 0.7, 0.82)
 	env.fog_density = 0.004
 	we.environment = env
 	add_child(we)
@@ -124,7 +124,7 @@ func _box(pai: Node, pos: Vector3, tam: Vector3, cor: Color, colide := true, rou
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = tam
-	bm.material = _pbr(cor.lightened(0.55), 1.6)
+	bm.material = _pbr(cor.lightened(0.25), 1.6)
 	mi.mesh = bm
 	mi.position = pos
 	pai.add_child(mi)
@@ -169,7 +169,7 @@ func _mapa() -> void:
 	gm.normal_texture = load("res://assets/asfalto-NormalGL.jpg")
 	gm.roughness_texture = load("res://assets/asfalto-Roughness.jpg")
 	gm.uv1_scale = Vector3(30, 30, 1)
-	gm.albedo_color = Color(0.75, 0.68, 0.58)
+	gm.albedo_color = Color(0.52, 0.55, 0.6)
 	pm.material = gm
 	chao.mesh = pm
 	mundo.add_child(chao)
@@ -330,15 +330,45 @@ func _faca() -> Node3D:
 func _lobby() -> void:
 	lobby_root = Node3D.new()
 	add_child(lobby_root)
-	operador = _glb("res://assets/soldado-fps.glb", 1.45)
-	operador.position = Vector3(3.4, 1.42, 35.5)
-	operador.rotation.y = PI + 0.4
+	# Fundo do lobby: conteineres + predios + neon (sem deserto/bloco cru)
+	_box(lobby_root, Vector3(2.6, 1.6, 31.5), Vector3(14, 3.2, 3), Color(0.16,0.3,0.42), false, 0.55)
+	_box(lobby_root, Vector3(-6, 1.6, 33), Vector3(3, 3.2, 10), Color(0.42,0.2,0.14), false, 0.55)
+	_box(lobby_root, Vector3(11, 1.6, 33), Vector3(3, 3.2, 10), Color(0.24,0.34,0.26), false, 0.55)
+	for i in 4:
+		var b := _glb("res://assets/kenney/building-a.glb", 7.0)
+		b.position = Vector3(-18 + i * 13, 0, 24)
+		lobby_root.add_child(b)
+	var neon := Label3D.new()
+	neon.text = "NEXUS STRIKE"
+	neon.font_size = 200
+	neon.modulate = Color(1, 0.5, 0.12)
+	neon.outline_size = 20
+	neon.position = Vector3(2.6, 5.2, 31.2)
+	lobby_root.add_child(neon)
+	# Operador animado grande, perto da camera, arma na mao (sem T-pose)
+	operador = _glb("res://assets/bot-animado.glb", 1.25)
+	operador.position = Vector3(2.6, 0.24, 36.8)
+	operador.rotation.y = PI - 0.35
 	lobby_root.add_child(operador)
-	var arma_lobby := _glb("res://assets/smg.glb", 0.40)
-	arma_lobby.position = Vector3(0.30, 0.38, -0.42)
+	var anim_op := _achar_anim(operador)
+	if anim_op:
+		for clip in ["parado", "idle", "correr"]:
+			if anim_op.has_animation(clip):
+				anim_op.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+				anim_op.play(clip)
+				break
+	var arma_lobby := _glb("res://assets/smg.glb", 0.42)
+	arma_lobby.position = Vector3(0.28, 1.28, -0.38)
 	arma_lobby.rotation_degrees = Vector3(0, 90, 0)
 	operador.add_child(arma_lobby)
-	_box(lobby_root, Vector3(3.4, 0.12, 35.5), Vector3(3.6, 0.24, 3.6), Color(0.1,0.13,0.2), false, 0.4)
+	_box(lobby_root, Vector3(2.6, 0.12, 36.8), Vector3(3.4, 0.24, 3.4), Color(0.08,0.11,0.18), false, 0.35)
+	var foco := SpotLight3D.new()
+	foco.position = Vector3(2.6, 6.5, 40.5)
+	foco.rotation_degrees = Vector3(-48, 180, 0)
+	foco.light_energy = 2.2
+	foco.light_color = Color(1, 0.85, 0.7)
+	foco.spot_range = 14.0
+	lobby_root.add_child(foco)
 
 func _label(txt: String, tam: int, cor := Color.WHITE) -> Label:
 	var l := Label.new()
@@ -677,8 +707,8 @@ func _process(delta: float) -> void:
 			tracers[i].node.queue_free()
 			tracers.remove_at(i)
 	if estado == "lobby":
-		operador.rotation.y += delta * 0.5
-		operador.position.y = 1.42 + sin(Time.get_ticks_msec() / 1000.0 * 1.8) * 0.02
+		operador.rotation.y = PI - 0.35 + sin(Time.get_ticks_msec() / 1000.0 * 0.45) * 0.22
+		operador.position.y = 0.24 + sin(Time.get_ticks_msec() / 1000.0 * 1.8) * 0.015
 		player.rotation.y = yaw
 		cam.rotation.x = pitch
 		_atualizar_ui()

@@ -25,7 +25,7 @@ jobs:
       GODOT_VERSION: 4.8-stable
       GODOT_TEMPLATES: 4.8.stable
       PROJECT_DIR: godot/nexus-strike-godot
-      BUILD_NUMBER: "363"
+      BUILD_NUMBER: "364"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -123,6 +123,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           APP_PATH="$(find build/NexusStrikeGodot.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$APP_PATH"
+          # O Xcode regenera o Info.plist e apaga a chave: gravar no .app final.
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsGameMode bool true" "$APP_PATH/Info.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :LSSupportsGameMode true" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :GCSupportsGameMode bool true" "$APP_PATH/Info.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :GCSupportsGameMode true" "$APP_PATH/Info.plist"
           ACTUAL_BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")"
           test "$ACTUAL_BUNDLE" = "$BUNDLE_ID" || { echo "::error::Bundle gerado $ACTUAL_BUNDLE != $BUNDLE_ID"; exit 1; }
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
@@ -151,6 +154,9 @@ jobs:
           echo "IPA interna: $ACTUAL_VERSION build $ACTUAL_BUILD"
           test "$ACTUAL_VERSION" = "0.2.${BUILD_NUMBER}" || { echo "::error::Versao interna $ACTUAL_VERSION != 0.2.${BUILD_NUMBER}"; exit 1; }
           test "$ACTUAL_BUILD" = "${BUILD_NUMBER}" || { echo "::error::Build interno $ACTUAL_BUILD != ${BUILD_NUMBER}"; exit 1; }
+          GAME_MODE="$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsGameMode' "$APP_CHECK/Info.plist" 2>/dev/null || echo MISSING)"
+          echo "LSSupportsGameMode na IPA final: $GAME_MODE"
+          test "$GAME_MODE" = "true" || { echo "::error::LSSupportsGameMode ausente na IPA final"; exit 1; }
           codesign --verify --deep --strict --verbose=2 "$APP_CHECK"
           test -s "$APP_CHECK/embedded.mobileprovision"
           ls -lh build/com.nexusstrike.game.ipa
