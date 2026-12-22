@@ -13,6 +13,15 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.2.363",
+          "buildVersion": "363",
+          "date": "2026-12-22T01:02:15Z",
+          "localizedDescription": "Nexus Strike Godot 363: versao interna corrigida (0.2.363/build 363) e audio refeito - pool de sons 16-bit por arma (SMG/AWP/pistola/faca), recarga, troca, hit/headshot, abate, passos, tiros dos bots por distancia e clique do lobby, sem cortar nem estourar. Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-363/com.nexusstrike.game.ipa",
+          "size": 33487128,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.2.362",
           "buildVersion": "362",
           "date": "2026-12-22T00:27:36Z",
@@ -46,15 +55,6 @@
           "localizedDescription": "Build 359",
           "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-359/NEXUS-STRIKE.ipa",
           "size": 251532441,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "0.1.358",
-          "buildVersion": "358",
-          "date": "2026-12-20T16:05:30Z",
-          "localizedDescription": "Build 358",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-358/NEXUS-STRIKE.ipa",
-          "size": 251528356,
           "minOSVersion": "15.0"
         }
       ],
