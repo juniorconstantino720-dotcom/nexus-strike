@@ -25,6 +25,7 @@ jobs:
       GODOT_VERSION: 4.8-stable
       GODOT_TEMPLATES: 4.8.stable
       PROJECT_DIR: godot/nexus-strike-godot
+      BUILD_NUMBER: "363"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -53,8 +54,8 @@ jobs:
       - name: Importar projeto e exportar Xcode
         run: |
           set -euo pipefail
-          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.2.362\"/" "$PROJECT_DIR/export_presets.cfg"
-          sed -i '' "s/application\/version=\".*\"/application\/version=\"361\"/" "$PROJECT_DIR/export_presets.cfg"
+          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.2.${BUILD_NUMBER}\"/" "$PROJECT_DIR/export_presets.cfg"
+          sed -i '' "s/application\/version=\".*\"/application\/version=\"${BUILD_NUMBER}\"/" "$PROJECT_DIR/export_presets.cfg"
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import
           for script in "$PROJECT_DIR"/scripts/*.gd; do
             "$GODOT_BIN" --headless --path "$PROJECT_DIR" --check-only --script "res://scripts/$(basename "$script")"
@@ -145,6 +146,11 @@ jobs:
           rm -rf "$RUNNER_TEMP/ipa-check" && mkdir -p "$RUNNER_TEMP/ipa-check"
           ditto -x -k build/com.nexusstrike.game.ipa "$RUNNER_TEMP/ipa-check"
           APP_CHECK="$(find "$RUNNER_TEMP/ipa-check/Payload" -maxdepth 1 -name '*.app' | head -n 1)"
+          ACTUAL_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_CHECK/Info.plist")"
+          ACTUAL_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_CHECK/Info.plist")"
+          echo "IPA interna: $ACTUAL_VERSION build $ACTUAL_BUILD"
+          test "$ACTUAL_VERSION" = "0.2.${BUILD_NUMBER}" || { echo "::error::Versao interna $ACTUAL_VERSION != 0.2.${BUILD_NUMBER}"; exit 1; }
+          test "$ACTUAL_BUILD" = "${BUILD_NUMBER}" || { echo "::error::Build interno $ACTUAL_BUILD != ${BUILD_NUMBER}"; exit 1; }
           codesign --verify --deep --strict --verbose=2 "$APP_CHECK"
           test -s "$APP_CHECK/embedded.mobileprovision"
           ls -lh build/com.nexusstrike.game.ipa
@@ -160,13 +166,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="nexus-godot-build-362"
+          TAG="nexus-godot-build-${BUILD_NUMBER}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" build/com.nexusstrike.game.ipa build/NEXUS-STRIKE.ipa --clobber
           else
             gh release create "$TAG" build/com.nexusstrike.game.ipa build/NEXUS-STRIKE.ipa \
               --target "$GITHUB_SHA" \
-              --title "Nexus Strike Godot 0.2.362" \
-              --notes "Nexus Strike Godot 0.2.362. Bundle com.nexusstrike.game (mesmo do Unity). Instalar pelo Junior IPAS."
+              --title "Nexus Strike Godot 0.2.${BUILD_NUMBER}" \
+              --notes "Nexus Strike Godot 0.2.${BUILD_NUMBER}. Bundle com.nexusstrike.game (mesmo do Unity). Instalar pelo Junior IPAS."
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes"'
