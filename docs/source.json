@@ -13,6 +13,15 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.2.364",
+          "buildVersion": "364",
+          "date": "2026-12-22T01:46:38Z",
+          "localizedDescription": "Nexus Strike Godot 364: debug fora da tela (LSSupportsGameMode na IPA), lobby com operador animado armado e fundo texturizado sem deserto.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-364/com.nexusstrike.game.ipa",
+          "size": 33488108,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.2.363",
           "buildVersion": "363",
           "date": "2026-12-22T01:02:15Z",
@@ -46,15 +55,6 @@
           "localizedDescription": "Nexus Strike Godot: FPS mobile, lobby com operador, arsenal SMG/AWP/pistola, bots armados, modos Mata-Mata/Defesa/Treino, mapa novo Patio Zero, multi-touch. Mesmo bundle do Unity.",
           "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-360/com.nexusstrike.game.ipa",
           "size": 33038529,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "0.1.359",
-          "buildVersion": "359",
-          "date": "2026-12-20T20:43:34Z",
-          "localizedDescription": "Build 359",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-359/NEXUS-STRIKE.ipa",
-          "size": 251532441,
           "minOSVersion": "15.0"
         }
       ],
