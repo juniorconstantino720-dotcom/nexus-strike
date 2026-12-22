@@ -63,7 +63,10 @@ var toques := {} # index -> {pos, tipo}
 var joy_vec := Vector2.ZERO
 var joy_centro := Vector2.ZERO
 var atirando := false
-var audio: AudioStreamPlayer
+var audio_pool: Array = []
+var audio_idx := 0
+var passo_t := 0.0
+var sons_cache := {}
 
 func _ready() -> void:
 	rng.randomize()
@@ -73,8 +76,11 @@ func _ready() -> void:
 	_jogador()
 	_lobby()
 	_ui()
-	audio = AudioStreamPlayer.new()
-	add_child(audio)
+	for i in 16:
+		var ap := AudioStreamPlayer.new()
+		ap.bus = "Master"
+		add_child(ap)
+		audio_pool.append(ap)
 	_mostrar_lobby()
 
 func _mat(c: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
@@ -509,7 +515,9 @@ func _toque_drag(idx: int, pos: Vector2, rel: Vector2) -> void:
 
 func _acao(id: String, down: bool) -> void:
 	if estado == "lobby" and down:
-		if id in ["mata","defesa","treino"]: _iniciar(id)
+		if id in ["mata","defesa","treino"]:
+			_sfx("clique", 0.6)
+			_iniciar(id)
 		elif id == "arma":
 			_aplicar_arma((arma_idx + 1) % WEAPONS.size())
 			_desenhar_botoes()
@@ -521,35 +529,59 @@ func _acao(id: String, down: bool) -> void:
 			"ads": if down: ads = not ads
 			"pulo": if down and player.is_on_floor(): player.velocity.y = 6.2
 			"recarga": if down: _recarregar()
-			"arma": if down: _trocar_arma((arma_idx + 1) % WEAPONS.size())
+			"arma":
+				if down:
+					_sfx("troca", 0.6)
+					_trocar_arma((arma_idx + 1) % WEAPONS.size())
 			"pausa": if down: _mostrar_lobby()
 
 func _recarregar() -> void:
 	var w = WEAPONS[arma_idx]
 	if w.file == "" or recarregando > 0 or municao >= w.pente or reserva <= 0: return
 	recarregando = w.recarga
+	_sfx("recarga_ini", 0.6)
 	msg = "RECARREGANDO..."; msg_t = w.recarga
 
-func _som(freq: float, dur: float, vol := 0.5) -> void:
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_8_BITS
-	wav.mix_rate = 22050
-	var data := PackedByteArray()
-	var n := int(22050 * dur)
+func _sfx(tipo: String, vol := 0.7, pitch_var := 1.0) -> void:
+	if audio_pool.is_empty(): return
+	if not sons_cache.has(tipo): sons_cache[tipo] = _gerar_som(tipo)
+	var ap: AudioStreamPlayer = audio_pool[audio_idx]
+	audio_idx = (audio_idx + 1) % audio_pool.size()
+	ap.stream = sons_cache[tipo]
+	ap.volume_db = linear_to_db(clamp(vol, 0.01, 0.9))
+	ap.pitch_scale = pitch_var * rng.randf_range(0.97, 1.03)
+	ap.play()
+
+func _gerar_som(tipo: String) -> AudioStreamWAV:
+	# Sintese 16-bit normalizada (sem estourar), envelope suave, por tipo.
+	var cfg := {"smg":[0.16,190.0,0.75],"awp":[0.42,95.0,0.9],"pistola":[0.20,260.0,0.8],"faca":[0.14,700.0,0.35],"recarga_ini":[0.22,420.0,0.4],"recarga_fim":[0.18,650.0,0.45],"troca":[0.16,520.0,0.35],"hit":[0.07,1250.0,0.35],"headshot":[0.12,1700.0,0.45],"abate":[0.25,880.0,0.45],"vazio":[0.06,900.0,0.3],"passo":[0.09,130.0,0.22],"bot_tiro":[0.18,170.0,0.5],"clique":[0.07,800.0,0.3],"dano":[0.15,220.0,0.4],"pulo":[0.12,300.0,0.25]}
+	var c: Array = cfg.get(tipo, [0.12, 440.0, 0.4])
+	var dur: float = c[0]; var freq: float = c[1]; var amp: float = c[2]
+	var rate := 44100
+	var n := int(rate * dur)
+	var data := PackedByteArray(); data.resize(n * 2)
+	var ruido := 0.0
 	for i in n:
-		var t := float(i) / 22050.0
-		var env := 1.0 - float(i) / n
-		data.append(int(128 + 110 * vol * env * (sin(TAU*freq*t) * 0.6 + rng.randf_range(-0.7, 0.7))))
+		var t := float(i) / rate
+		var u := float(i) / max(n - 1, 1)
+		var env := pow(1.0 - u, 1.6) * min(u * 40.0, 1.0)
+		ruido = ruido * 0.72 + rng.randf_range(-1.0, 1.0) * 0.28
+		var corpo := sin(TAU * freq * t) * 0.55 + sin(TAU * freq * 0.5 * t) * 0.3
+		var v := clamp((corpo + ruido * 0.65) * env * amp, -0.92, 0.92)
+		data.encode_s16(i * 2, int(v * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
 	wav.data = data
-	audio.stream = wav
-	audio.play()
+	return wav
 
 func _atirar() -> void:
 	var w = WEAPONS[arma_idx]
 	if w.file == "":
 		tiro_cd = 60.0 / w.rpm
 		swing_t = 0.36
-		_som(600, 0.08, 0.3)
+		_sfx("faca", 0.55)
 		var dir_f := -cam.global_transform.basis.z
 		for b in bots:
 			if b.morto > 0: continue
@@ -562,6 +594,7 @@ func _atirar() -> void:
 				break
 		return
 	if municao <= 0:
+		_sfx("vazio", 0.55)
 		_recarregar()
 		tiro_cd = 0.3
 		return
@@ -570,7 +603,7 @@ func _atirar() -> void:
 	recoil = min(recoil + 0.035, 0.12)
 	kick = min(kick + 0.05, 0.11)
 	muzzle.light_energy = 3.0
-	_som(140.0 if arma_idx == 1 else 220.0, 0.14, 0.8)
+	_sfx(["smg","awp","pistola"][arma_idx], 0.85)
 	var origem := cam.global_position
 	var dir := -cam.global_transform.basis.z
 	# Parede bloqueia?
@@ -597,11 +630,12 @@ func _atirar() -> void:
 		melhor.vida -= w.dano * (2.0 if headshot else 1.0)
 		melhor.flinch = 0.28
 		hitmark = 0.22
-		_som(900, 0.06, 0.4)
+		_sfx("headshot" if headshot else "hit", 0.6)
 		if melhor.vida <= 0:
 			_matar_bot(melhor, headshot)
 
 func _matar_bot(b, headshot: bool) -> void:
+	_sfx("abate", 0.65)
 	b.morto = 2.2
 	pontos += 1
 	msg = "ABATE! +" + str(pontos) + ("  HEADSHOT!" if headshot else "")
@@ -661,6 +695,7 @@ func _process(delta: float) -> void:
 			var falta: int = min(w.pente - municao, reserva)
 			municao += falta
 			reserva -= falta
+			_sfx("recarga_fim", 0.65)
 	if atirando and tiro_cd <= 0:
 		_atirar()
 		if not WEAPONS[arma_idx].auto: atirando = false
@@ -684,6 +719,10 @@ func _process(delta: float) -> void:
 	if not player.is_on_floor():
 		player.velocity.y -= 18.0 * delta
 	player.move_and_slide()
+	passo_t -= delta
+	if mv.length() > 0.25 and player.is_on_floor() and passo_t <= 0:
+		passo_t = 0.36
+		_sfx("passo", 0.4)
 	player.position.x = clamp(player.position.x, -52, 52)
 	player.position.z = clamp(player.position.z, -52, 52)
 	player.rotation.y = yaw
@@ -780,7 +819,7 @@ func _bots(delta: float) -> void:
 				var q := PhysicsRayQueryParameters3D.create(origem, destino)
 				var hit := get_world_3d().direct_space_state.intersect_ray(q)
 				_tracer(origem, destino, Color(1,0.35,0.25))
-				_som(180, 0.1, 0.25)
+				_sfx("bot_tiro", clamp(14.0 / max(player.position.distance_to(b.node.position), 4.0), 0.08, 0.55))
 				if not hit or hit.collider == player:
 					if rng.randf() < clamp(1.15 - dist / 60.0, 0.25, 0.85):
 						vida -= rng.randf_range(6, 13)
