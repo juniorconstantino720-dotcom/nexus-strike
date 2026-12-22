@@ -563,8 +563,8 @@ func _gerar_som(tipo: String) -> AudioStreamWAV:
 	var ruido := 0.0
 	for i in n:
 		var t := float(i) / rate
-		var u := float(i) / max(n - 1, 1)
-		var env := pow(1.0 - u, 1.6) * min(u * 40.0, 1.0)
+		var u: float = float(i) / max(n - 1, 1)
+		var env: float = pow(1.0 - u, 1.6) * min(u * 40.0, 1.0)
 		ruido = ruido * 0.72 + rng.randf_range(-1.0, 1.0) * 0.28
 		var corpo := sin(TAU * freq * t) * 0.55 + sin(TAU * freq * 0.5 * t) * 0.3
 		var v := clamp((corpo + ruido * 0.65) * env * amp, -0.92, 0.92)
