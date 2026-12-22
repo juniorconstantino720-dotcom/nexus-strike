@@ -53,7 +53,7 @@ jobs:
       - name: Importar projeto e exportar Xcode
         run: |
           set -euo pipefail
-          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.2.361\"/" "$PROJECT_DIR/export_presets.cfg"
+          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.2.362\"/" "$PROJECT_DIR/export_presets.cfg"
           sed -i '' "s/application\/version=\".*\"/application\/version=\"361\"/" "$PROJECT_DIR/export_presets.cfg"
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import
           for script in "$PROJECT_DIR"/scripts/*.gd; do
@@ -66,10 +66,10 @@ jobs:
           fi
           mkdir -p build/ios
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "iOS" "$PWD/build/ios/NexusStrikeGodot.xcodeproj"
-          # Sem overlay de debug/Game Mode na tela do aparelho.
+          # Chave Game Mode presente: sem aviso "key not found" na tela.
           find build/ios -name "Info.plist" -print0 | while IFS= read -r -d '' plist; do
-            /usr/libexec/PlistBuddy -c "Delete :LSSupportsGameMode" "$plist" 2>/dev/null || true
-            /usr/libexec/PlistBuddy -c "Delete :GCSupportsGameMode" "$plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :LSSupportsGameMode bool true" "$plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :LSSupportsGameMode true" "$plist"
+            /usr/libexec/PlistBuddy -c "Add :GCSupportsGameMode bool true" "$plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :GCSupportsGameMode true" "$plist"
           done
           test -d build/ios/NexusStrikeGodot.xcodeproj
           xcodebuild -list -project build/ios/NexusStrikeGodot.xcodeproj
@@ -160,13 +160,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="nexus-godot-build-361"
+          TAG="nexus-godot-build-362"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" build/com.nexusstrike.game.ipa build/NEXUS-STRIKE.ipa --clobber
           else
             gh release create "$TAG" build/com.nexusstrike.game.ipa build/NEXUS-STRIKE.ipa \
               --target "$GITHUB_SHA" \
-              --title "Nexus Strike Godot 0.2.361" \
-              --notes "Nexus Strike Godot 0.2.361. Bundle com.nexusstrike.game (mesmo do Unity). Instalar pelo Junior IPAS."
+              --title "Nexus Strike Godot 0.2.362" \
+              --notes "Nexus Strike Godot 0.2.362. Bundle com.nexusstrike.game (mesmo do Unity). Instalar pelo Junior IPAS."
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes"'

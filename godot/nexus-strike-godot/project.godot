@@ -33,4 +33,6 @@ common/max_physics_steps_per_frame=4
 
 [debug]
 settings/stdout/print_fps=false
+settings/stdout/verbose_stdout=false
+settings/run/disable_stdout=true
 gdscript/warnings/enable=false
