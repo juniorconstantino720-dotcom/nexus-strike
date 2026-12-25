@@ -6,6 +6,8 @@ on:
     branches:
       - main
       - agents/main
+    paths-ignore:
+      - 'docs/**'
 
 concurrency:
   group: nexus-strike-ios-${{ github.ref }}
