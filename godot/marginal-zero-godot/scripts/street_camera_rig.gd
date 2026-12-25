@@ -29,8 +29,8 @@ enum View { CHASE, HOOD, BUMPER }
 
 @export_group("Vistas internas")
 ## Posições no referencial do carro (frente = -Z).
-@export var hood_offset: Vector3 = Vector3(0.0, 1.02, -1.15)
-@export var bumper_offset: Vector3 = Vector3(0.0, 0.42, -2.30)
+@export var hood_offset: Vector3 = Vector3(0.0, 1.08, -1.55)
+@export var bumper_offset: Vector3 = Vector3(0.0, 0.45, -2.42)
 
 @export_group("FOV e shake")
 @export var base_fov: float = 68.0
@@ -59,7 +59,7 @@ var view_name: String:
 
 func _ready() -> void:
 	near = 0.08
-	far = 1400.0
+	far = 720.0 # cidade inteira + colinas; alem disso so custa fill-rate
 	fov = base_fov
 	# Quem liga a câmera é set_active(); até lá ela não disputa o `current`.
 	current = false
@@ -165,6 +165,9 @@ func _place_chase(delta: float, snap: bool) -> void:
 		var vel: Vector3 = (_target as RigidBody3D).linear_velocity
 		vel.y = 0.0
 		desired_pos += vel * 0.10
+	# Anti-clip: se um predio/parede estiver entre o carro e a posicao
+	# desejada, a camera para antes da parede em vez de entrar nela.
+	desired_pos = _avoid_wall_clip(target_pos + Vector3.UP * 1.1, desired_pos)
 	if snap:
 		global_position = desired_pos
 	else:
@@ -179,6 +182,27 @@ func _place_chase(delta: float, snap: bool) -> void:
 	var look_point: Vector3 = target_pos + Vector3.UP * look_height \
 		+ forward * (look_ahead + speed_kmh * 0.012)
 	_look_at_safe(look_point)
+
+
+## Raio carro -> camera desejada (so mundo estatico, camada 1). Se bater,
+## devolve o ponto a 0,35 m antes da parede, sem colar dentro do carro.
+func _avoid_wall_clip(from_pos: Vector3, desired_pos: Vector3) -> Vector3:
+	if not is_inside_tree():
+		return desired_pos
+	var query := PhysicsRayQueryParameters3D.create(from_pos, desired_pos, 1)
+	if _target is CollisionObject3D:
+		query.exclude = [(_target as CollisionObject3D).get_rid()]
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return desired_pos
+	var hit_pos: Vector3 = hit["position"]
+	var segment: Vector3 = desired_pos - from_pos
+	var total: float = segment.length()
+	if total < 0.01:
+		return desired_pos
+	var hit_dist: float = from_pos.distance_to(hit_pos)
+	var safe_dist: float = clampf(hit_dist - 0.35, total * 0.18, total)
+	return from_pos + segment / total * safe_dist
 
 
 func _place_fixed(offset: Vector3) -> void:

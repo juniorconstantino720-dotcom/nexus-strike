@@ -871,8 +871,8 @@ func _measure_bounds() -> void:
 	var min_point := Vector3.INF
 	var max_point := -Vector3.INF
 	for mesh_instance in _all_mesh_instances(_visual_root):
-		if _is_under_wheel_pivot(mesh_instance):
-			continue
+		if _is_under_wheel_pivot(mesh_instance) or _is_under_bodykit(mesh_instance):
+			continue # body kit nao pode inflar a propria medida a cada troca
 		var world_aabb := mesh_instance.global_transform * mesh_instance.get_aabb()
 		for corner_index in 8:
 			var corner := world_aabb.position + Vector3(

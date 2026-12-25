@@ -79,6 +79,25 @@ func _ready() -> void:
 		_check(bool(hud._pressed.get(action, false)), action + " responde na 2a partida")
 		_touch(hud, 8, (rects[action] as Rect2).get_center(), false)
 
+	# Arrastar o dedo do GAS ate a PAUSA nao pode pausar (dedo escorregando).
+	hud.set_drive_visible(true)
+	hud._layout()
+	rects = hud._button_rects
+	var pauses_before: int = pause_count[0]
+	_touch(hud, 9, (rects["gas"] as Rect2).get_center(), true)
+	_drag(hud, 9, (rects["pause"] as Rect2).get_center())
+	_check(pause_count[0] == pauses_before, "arrastar GAS->PAUSA nao pausa")
+	_check(not bool(hud._pressed.get("gas", false)), "gas solto ao arrastar p/ pausa")
+	_touch(hud, 9, (rects["pause"] as Rect2).get_center(), false)
+
+	# Index reutilizado sem release nao deixa botao preso.
+	_touch(hud, 10, (rects["gas"] as Rect2).get_center(), true)
+	_touch(hud, 10, (rects["brake"] as Rect2).get_center(), true)
+	_check(not bool(hud._pressed.get("gas", false)), "index reutilizado solta o gas")
+	_check(bool(hud._pressed.get("brake", false)), "index reutilizado aperta o freio")
+	_touch(hud, 10, (rects["brake"] as Rect2).get_center(), false)
+	_check(not bool(hud._pressed.get("brake", false)), "freio solto no fim")
+
 	print("EVENTOS: ", _events)
 	if _failures.is_empty():
 		print("MULTITOUCH QA: PASS")

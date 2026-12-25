@@ -429,9 +429,11 @@ func _update_smoke_and_skids(dt: float) -> void:
 	var car_yaw := 0.0
 	if _source != null and _source.is_inside_tree():
 		car_yaw = _source.global_rotation.y
-	var ground_base_y := 0.0
+	var ground_base_y := 0.055
 	if _source != null and _source.is_inside_tree():
-		ground_base_y = _source.global_position.y + ground_offset_y
+		# Origem do carro fica ~0,12 m acima do asfalto com a suspensao
+		# assentada; a marca vai no asfalto, nao flutuando na altura da origem.
+		ground_base_y = _source.global_position.y - 0.065 + ground_offset_y
 
 	for index in 2:
 		var wheel_pos := _rear_wheel_world_position(index)

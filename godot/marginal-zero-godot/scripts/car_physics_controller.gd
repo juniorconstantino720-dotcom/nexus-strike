@@ -218,6 +218,9 @@ func reset_car(xform: Transform3D) -> void:
 	brake_value = 0.0
 	steer_value = 0.0
 	rpm = idle_rpm
+	_reverse_armed = false
+	_shift_cut_timer = 0.0
+	_manual_override_timer = 0.0
 	_body_lean = Vector2.ZERO
 	_prev_world_velocity = Vector3.ZERO
 	_set_gear(1)
@@ -432,6 +435,10 @@ func _update_smoothed_inputs(delta: float) -> void:
 	brake_value = move_toward(brake_value, brake_target, delta * 10.0)
 	# Direção suavizada, com retorno ao centro mais rápido que o esterço.
 	var steer_rate: float = steer_response * (1.6 if absf(steer_target) < absf(steer_value) else 1.0)
+	# Em alta velocidade o esterço entra mais devagar (sem tranco na reta);
+	# o retorno ao centro continua rápido em qualquer velocidade.
+	if absf(steer_target) >= absf(steer_value):
+		steer_rate *= lerpf(1.0, 0.6, clampf(absf(forward_speed) / 30.0, 0.0, 1.0))
 	steer_value = move_toward(steer_value, steer_target, delta * steer_rate)
 
 
@@ -484,7 +491,9 @@ func _sample_wheel(i: int, basis: Basis, steer_angle: float, delta: float) -> vo
 	var compression_len: float = clampf(
 		suspension_rest_length - (distance - wheel_radius), 0.0, suspension_rest_length + 0.12)
 	_compression[i] = clampf(compression_len / maxf(suspension_rest_length, 0.01), 0.0, 1.25)
-	var compression_speed: float = (compression_len - _prev_compression_len[i]) / delta
+	# Limita o pico do amortecedor no primeiro contato apos voo/queda.
+	var compression_speed: float = clampf(
+		(compression_len - _prev_compression_len[i]) / delta, -2.5, 2.5)
 	_prev_compression_len[i] = compression_len
 
 	_compression_len[i] = compression_len
@@ -719,7 +728,9 @@ func _update_engine(delta: float) -> void:
 	if _nitro_active:
 		boost_target = 1.15
 	elif throttle_value > 0.5 and _turbo_multiplier > 1.01:
-		boost_target = 0.55 * (_turbo_multiplier - 1.0) / 0.15
+		# Teto 1.15: sem ele o turbo nivel 5 passava de 2.7 e o HUD lia
+		# como porcentagem, mostrando a barra de boost quase vazia.
+		boost_target = clampf(0.55 * (_turbo_multiplier - 1.0) / 0.15, 0.0, 1.15)
 	boost_pressure = lerpf(boost_pressure, boost_target, 1.0 - exp(-6.0 * delta))
 
 

@@ -61,7 +61,7 @@ const COL_RED := Color(1.0, 0.28, 0.25)
 const COL_YELLOW := Color(1.0, 0.85, 0.3)
 
 const DRIVE_ACTIONS: Array[String] = ["left", "right", "gas", "brake", "drift", "nitro"]
-const BUTTON_TEXTURE_SIZE: int = 256
+const BUTTON_TEXTURE_SIZE: int = 128
 
 
 # --------------------------------------------------------------- minimapa
@@ -81,9 +81,9 @@ class MinimapControl:
 		draw_circle(c, r, Color(0.015, 0.06, 0.14, 0.85))
 		var scale: float = r / maxf(world_radius, 1.0)
 
-		# Grade de ruas (quarteirões de 48 m) rolando com o carro, recortada
+		# Grade de ruas (quarteirões de 24 m) rolando com o carro, recortada
 		# ao círculo desenhando só o trecho dentro do raio em cada linha.
-		var block: float = 48.0
+		var block: float = 24.0 # ruas da cidade a cada 24 m
 		var grid_col := Color(0.45, 0.65, 0.9, 0.4)
 		var start_x: float = floorf((car_pos.x - world_radius) / block) * block
 		var x: float = start_x
@@ -91,7 +91,7 @@ class MinimapControl:
 			var dx: float = (x - car_pos.x) * scale
 			var half: float = sqrt(maxf(r * r - dx * dx, 0.0))
 			if half > 2.0:
-				draw_line(c + Vector2(dx, -half), c + Vector2(dx, half), grid_col, 3.0)
+				draw_line(c + Vector2(dx, -half), c + Vector2(dx, half), grid_col, 2.0)
 			x += block
 		var start_y: float = floorf((car_pos.y - world_radius) / block) * block
 		var y: float = start_y
@@ -99,7 +99,7 @@ class MinimapControl:
 			var dy: float = (y - car_pos.y) * scale
 			var half2: float = sqrt(maxf(r * r - dy * dy, 0.0))
 			if half2 > 2.0:
-				draw_line(c + Vector2(-half2, dy), c + Vector2(half2, dy), grid_col, 3.0)
+				draw_line(c + Vector2(-half2, dy), c + Vector2(half2, dy), grid_col, 2.0)
 			y += block
 
 		# Tráfego.
@@ -346,6 +346,8 @@ func update_minimap(car_pos: Vector2, heading: float, checkpoint: Vector2, traff
 ## Texto de drift animado (ex.: "DRIFT +1.250"). Vazio esconde.
 func set_drift_text(text: String) -> void:
 	_ensure_built()
+	if text == _drift_label.text and _drift_label.visible == (not text.is_empty()):
+		return # mesmo texto: nao redesenha o label todo frame
 	if text.is_empty():
 		_drift_label.visible = false
 		return
@@ -358,6 +360,8 @@ func set_drift_text(text: String) -> void:
 ## Texto de corrida no topo (ex.: "Volta 2/3 · 01:23.4"). Vazio esconde.
 func set_race_text(text: String) -> void:
 	_ensure_built()
+	if text == _race_label.text and _race_label.visible == (not text.is_empty()):
+		return
 	_race_label.text = text
 	_race_label.visible = not text.is_empty()
 
@@ -399,6 +403,7 @@ func _ensure_built() -> void:
 
 	_race_label = _make_label(30, COL_TEXT)
 	_race_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_race_label.visible = false
 	_root.add_child(_race_label)
 
 	_drift_label = _make_label(44, COL_NEON)
@@ -481,8 +486,8 @@ func _button_texture(fill: Color, border: Color, pressed_state: bool) -> ImageTe
 	var size: int = BUTTON_TEXTURE_SIZE
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	var half: float = size * 0.5
-	var corner: float = 52.0
-	var border_w: float = 9.0
+	var corner: float = size * 0.2
+	var border_w: float = size * 0.035
 	for y: int in size:
 		for x: int in size:
 			# Distância assinada ao retângulo arredondado (SDF).
@@ -638,6 +643,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed and _drive_visible:
+			# Index reutilizado sem release (cancel perdido): solta o dono
+			# antigo antes, senao a contagem dele fica presa p/ sempre.
+			_release_touch(touch.index)
 			var action: String = _hit_action(touch.position)
 			if action != "":
 				_touch_owner[touch.index] = action
@@ -649,10 +657,13 @@ func _input(event: InputEvent) -> void:
 		var current: String = String(_touch_owner.get(drag.index, ""))
 		var action: String = _hit_action(drag.position)
 		if action != "" and action != current:
-			# Deslizou para outro botão: transfere sem soltar o dedo.
+			# Deslizou para outro botão de direção: transfere sem soltar o
+			# dedo. Arrastar para pausa/camera/farol NAO dispara o botão
+			# (dedo escorregando do GAS nao pode pausar o jogo): só solta.
 			_release_touch(drag.index)
-			_touch_owner[drag.index] = action
-			_press_action(action)
+			if DRIVE_ACTIONS.has(action):
+				_touch_owner[drag.index] = action
+				_press_action(action)
 		elif current != "" and action == "":
 			var rect: Rect2 = _button_rects.get(current, Rect2())
 			if not rect.grow(HIT_PADDING + DRAG_RELEASE_MARGIN).has_point(drag.position):

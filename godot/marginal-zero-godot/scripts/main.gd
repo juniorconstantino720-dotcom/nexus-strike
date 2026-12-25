@@ -92,6 +92,14 @@ var touch := {"gas": false, "brake": false, "left": false, "right": false, "drif
 var lobby_ui: Control
 var garage_ui: Control
 var person_ui: Control
+var pause_ui: Control
+var pre_pause_state := "drive"
+var pause_velocity := Vector3.ZERO
+var meet_cooldown := 0.0
+var car_addon_nodes: Array = [] ## placa/neon/farois do Kaze (somem em outro modelo)
+var walker_player: AnimationPlayer
+var last_objective_text := ""
+var last_interact_text := ""
 var profile_label: Label
 var objective_label: Label
 var popup_label: Label
@@ -100,9 +108,14 @@ var checkpoint_node: Node3D
 var beep_player: AudioStreamPlayer
 var mat_cache := {}
 var facade_mats: Array = []
+var facade_mats_mid: Array = []
+var facade_mats_tall: Array = []
 var asphalt_mat: StandardMaterial3D
+var asphalt_mat_v: StandardMaterial3D
+var asphalt_mat_h: StandardMaterial3D
 var sidewalk_mat: StandardMaterial3D
-var concrete_mat: StandardMaterial3D
+var sidewalk_ground_mat: StandardMaterial3D
+var curb_mat: StandardMaterial3D
 var facade_pbr_mat: StandardMaterial3D
 
 const CITY_LIMIT := 128.0
@@ -116,10 +129,10 @@ const PEOPLE := [
 ]
 const CAR_CATALOG := [
 	{"id": "kaze", "name": "Kaze Coupe 34", "price": 0, "path": "res://assets/kaze-coupe-34.glb", "scale": 2.3, "y": 0.76},
-	{"id": "hatch", "name": "Hatch Sports MZ", "price": 38000, "path": "res://assets/kenney/car-kit/hatchback-sports.glb", "scale": 1.55, "y": 0.0},
-	{"id": "sedan", "name": "Sedan Sports MZ", "price": 45000, "path": "res://assets/kenney/car-kit/sedan-sports.glb", "scale": 1.55, "y": 0.0},
-	{"id": "suv", "name": "SUV Luxo MZ", "price": 72000, "path": "res://assets/kenney/car-kit/suv-luxury.glb", "scale": 1.55, "y": 0.0},
-	{"id": "taxi", "name": "Taxi Marginal", "price": 25000, "path": "res://assets/kenney/car-kit/taxi.glb", "scale": 1.55, "y": 0.0},
+	{"id": "hatch", "name": "Hatch Sports MZ", "price": 38000, "path": "res://assets/kenney/car-kit/hatchback-sports.glb", "scale": 1.55, "y": -0.1},
+	{"id": "sedan", "name": "Sedan Sports MZ", "price": 45000, "path": "res://assets/kenney/car-kit/sedan-sports.glb", "scale": 1.55, "y": -0.1},
+	{"id": "suv", "name": "SUV Luxo MZ", "price": 72000, "path": "res://assets/kenney/car-kit/suv-luxury.glb", "scale": 1.55, "y": -0.1},
+	{"id": "taxi", "name": "Taxi Marginal", "price": 25000, "path": "res://assets/kenney/car-kit/taxi.glb", "scale": 1.55, "y": -0.1},
 ]
 const PAINTS := [Color(0.1, 0.85, 1), Color(1, 0.2, 0.75), Color(1, 0.55, 0.1), Color(0.45, 1, 0.35), Color(0.65, 0.35, 1)]
 
@@ -131,7 +144,6 @@ func _ready() -> void:
 	_build_chunks()
 	_build_city()
 	_build_marking_multimeshes()
-	_build_static_colliders()
 	_build_car()
 	_build_people()
 	_build_systems()
@@ -139,6 +151,9 @@ func _ready() -> void:
 	_build_showcase_cars()
 	_build_parked_cars()
 	_build_interiors_and_zones()
+	# Colisores por ultimo: loja, carros estacionados/vitrine e props
+	# registrados depois da cidade tambem precisam entrar no corpo estatico.
+	_build_static_colliders()
 	_build_checkpoint()
 	_build_audio()
 	_build_damage_visual()
@@ -176,7 +191,11 @@ func _process(delta: float) -> void:
 		if state == "garage" or state == "person":
 			life.update_garage_walk(person_anchor, delta)
 		if objective_label != null:
-			objective_label.text = life.objective_text()
+			var objective_now := life.objective_text()
+			if objective_now != last_objective_text:
+				last_objective_text = objective_now
+				objective_label.text = objective_now
+	meet_cooldown = maxf(0.0, meet_cooldown - delta)
 	if world_systems != null:
 		world_systems.update_systems(delta)
 	if state == "drive":
@@ -246,16 +265,17 @@ func _update_drive(delta: float) -> void:
 x%.1f MULTIPLICADOR" % [int(drift_score), drift_combo])
 	else:
 		drift_grace -= delta
-		if drift_grace <= 0.0 and drift_score > 50.0:
-			var reward := int(drift_score)
-			credits += reward
-			objective_done = mini(3, objective_done + 1)
-			_popup("DRIFT +$%d" % reward)
+		if drift_grace <= 0.0:
+			if drift_score > 50.0:
+				var reward := int(drift_score)
+				credits += reward
+				objective_done = mini(3, objective_done + 1)
+				_popup("DRIFT +$%d" % reward)
+				_refresh_profile()
+			# Zera sempre: placar pequeno nao fica guardado p/ somar depois
+			# nem o multiplicador fica alto sem estar driftando.
 			drift_score = 0.0
 			drift_combo = 1.0
-			hud.set_drift_text("")
-			_refresh_profile()
-		elif drift_score <= 50.0:
 			hud.set_drift_text("")
 
 	hud_update_timer -= delta
@@ -267,9 +287,7 @@ x%.1f MULTIPLICADOR" % [int(drift_score), drift_combo])
 			hud_traffic_positions.append(Vector2(t.node.global_position.x, t.node.global_position.z))
 		for o in opponents:
 			hud_traffic_positions.append(Vector2(o.node.global_position.x, o.node.global_position.z))
-		for z in interact_zones:
-			hud_traffic_positions.append(Vector2(z["pos"].x, z["pos"].z))
-		var cp: Vector3 = CHECKPOINTS[checkpoint_index]
+		var cp: Vector3 = CHECKPOINTS[clampi(checkpoint_index, 0, CHECKPOINTS.size() - 1)]
 		hud.update_minimap(Vector2(car.global_position.x, car.global_position.z), heading, Vector2(cp.x, cp.z), hud_traffic_positions)
 	_update_checkpoint(delta)
 
@@ -323,12 +341,17 @@ func _on_checkpoint_reached(index: int) -> void:
 		_popup("CHECKPOINT +$800")
 	_beep()
 	checkpoint_index = world_systems.active_checkpoint
-	if race_mode and index == CHECKPOINTS.size() - 1:
-		var premio := maxi(2000, 9000 - race_position * 1200)
-		credits += premio
-		xp += 120
-		_popup("CHEGOU EM %d  %.1fs  +$%d" % [race_position, race_time, premio])
-		race_time = 0.0
+	if index == CHECKPOINTS.size() - 1:
+		if race_mode:
+			var premio := maxi(2000, 9000 - race_position * 1200)
+			credits += premio
+			xp += 120
+			_popup("CHEGOU EM %d  %.1fs  +$%d" % [race_position, race_time, premio])
+			race_time = 0.0
+			race_mode = false
+		# Circuito recomeca no checkpoint 1 (mundo aberto segue pontuando).
+		checkpoint_index = 0
+		world_systems.set_active_checkpoint(0)
 	_refresh_profile()
 	_save()
 
@@ -342,7 +365,7 @@ func _on_radar_triggered(kmh: float, reward: int) -> void:
 	_refresh_profile()
 
 func _on_service_station_used() -> void:
-	_popup("POSTO ZERO: TANQUE CHEIO E CARRO REPARADO")
+	_popup("POSTO ZERO: PARE E USE O BOTAO DE ACAO P/ REPARAR")
 	_beep()
 
 func _on_car_impact(strength: float) -> void:
@@ -410,11 +433,17 @@ func _make_materials() -> void:
 		m.roughness = 0.72
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		facade_mats.append(m)
-	asphalt_mat = _pbr_material("asphalt", Color(0.36, 0.39, 0.46), 0.38, 0.12, Vector3(16, 16, 16))
-	sidewalk_mat = _pbr_material("sidewalk", Color(0.58, 0.59, 0.62), 0.72, 0.04, Vector3(10, 10, 10))
-	concrete_mat = _pbr_material("concrete", Color(0.56, 0.56, 0.58), 0.78, 0.03, Vector3(6, 6, 6))
-	facade_pbr_mat = _pbr_material("facade", Color(0.55, 0.55, 0.57), 0.68, 0.05, Vector3(3, 3, 3))
+	# Repeticao ~1 textura a cada 8 m em cada eixo: rua vertical/horizontal
+	# tem material proprio, senao o asfalto estica 20x num sentido so.
+	asphalt_mat = _pbr_material("asphalt", Color(0.36, 0.39, 0.46), 0.38, 0.12, Vector3(2.4, 2.4, 1))
+	asphalt_mat_v = _pbr_material("asphalt", Color(0.36, 0.39, 0.46), 0.38, 0.12, Vector3(1.4, 32, 1))
+	asphalt_mat_h = _pbr_material("asphalt", Color(0.36, 0.39, 0.46), 0.38, 0.12, Vector3(32, 1.4, 1))
+	sidewalk_mat = _pbr_material("sidewalk", Color(0.58, 0.59, 0.62), 0.72, 0.04, Vector3(2, 2, 1))
+	sidewalk_ground_mat = _pbr_material("sidewalk", Color(0.5, 0.51, 0.55), 0.78, 0.03, Vector3(34, 34, 1))
+	curb_mat = _mat(Color(0.52, 0.54, 0.58), 0.8)
+	facade_pbr_mat = _pbr_material("facade", Color(0.55, 0.55, 0.57), 0.68, 0.05, Vector3(3, 3, 1))
 	# Fachadas geradas mantêm janelas acesas; roughness/normal 4K entram por cima.
+	# Tres alturas de repeticao: predio alto nao estica a janela p/ 5 m.
 	var facade_rough := _load_texture_4k("facade", "roughness")
 	var facade_normal := _load_texture_4k("facade", "normal_gl")
 	for m in facade_mats:
@@ -422,13 +451,19 @@ func _make_materials() -> void:
 		m.emission_enabled = true
 		m.emission = Color(1, 0.85, 0.6)
 		m.emission_texture = m.albedo_texture
-		m.emission_energy_multiplier = 0.38
+		m.emission_energy_multiplier = 0.3
 		if facade_rough != null:
 			m.roughness_texture = facade_rough
 		if facade_normal != null:
 			m.normal_enabled = true
 			m.normal_texture = facade_normal
 			m.normal_scale = 0.35
+		var mid: StandardMaterial3D = m.duplicate()
+		mid.uv1_scale = Vector3(1, 2.2, 1)
+		facade_mats_mid.append(mid)
+		var tall: StandardMaterial3D = m.duplicate()
+		tall.uv1_scale = Vector3(1, 4.0, 1)
+		facade_mats_tall.append(tall)
 
 func _load_texture_4k(kind: String, map_name: String) -> Texture2D:
 	var base := "res://assets/textures_4k/%s_4k_%s" % [kind, map_name]
@@ -538,7 +573,16 @@ func _build_static_colliders() -> void:
 		var r: Rect2 = rect
 		_add_static_box(body, Vector3(r.get_center().x, 7.0, r.get_center().y), Vector3(r.size.x, 14.0, r.size.y))
 	for entry in prop_colliders:
-		_add_static_box(body, entry[0], entry[1])
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = entry[1]
+		shape.shape = box
+		shape.position = entry[0]
+		body.add_child(shape)
+		if entry.size() < 3:
+			entry.append(shape)
+		else:
+			entry[2] = shape
 	for pole in breakable_poles:
 		var shape := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
@@ -549,8 +593,42 @@ func _build_static_colliders() -> void:
 		body.add_child(shape)
 		pole["shape"] = shape
 
-func _add_prop_collider(pos: Vector3, size: Vector3) -> void:
+func _add_prop_collider(pos: Vector3, size: Vector3) -> int:
 	prop_colliders.append([pos, size])
+	return prop_colliders.size() - 1
+
+func _inside_building(x: float, z: float, margin := 0.8) -> bool:
+	# True se o ponto cai dentro de algum predio (props nao nascem la dentro).
+	for rect in buildings:
+		var r: Rect2 = rect
+		if r.grow(margin).has_point(Vector2(x, z)):
+			return true
+	# Loja 24h entra em buildings depois dos props; confere na mao.
+	if Rect2(-23, -14, 11, 12).grow(margin).has_point(Vector2(x, z)):
+		return true
+	return false
+
+func _model_aabb(node: Node3D) -> AABB:
+	# AABB local medido do modelo (transforms acumulados na mao, sem
+	# depender de estar na arvore): base p/ colisor justo e farol alinhado.
+	var min_point := Vector3.INF
+	var max_point := -Vector3.INF
+	var stack: Array = [[node, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var current: Node = item[0]
+		var xf: Transform3D = item[1]
+		if current is Node3D and current != node:
+			xf = xf * (current as Node3D).transform
+		if current is MeshInstance3D:
+			var aabb := xf * (current as MeshInstance3D).get_aabb()
+			min_point = min_point.min(aabb.position)
+			max_point = max_point.max(aabb.position + aabb.size)
+		for child in current.get_children():
+			stack.append([child, xf])
+	if min_point.x == INF:
+		return AABB(Vector3(-1, 0, -2), Vector3(2, 1.5, 4))
+	return AABB(min_point, max_point - min_point)
 
 func _register_breakable(root_node: Node3D, pos: Vector3, radius := 0.32, height := 6.0) -> void:
 	breakable_poles.append({"root": root_node, "pos": pos, "radius": radius,
@@ -623,9 +701,9 @@ func _box(parent: Node, pos: Vector3, size: Vector3, mat: Material) -> MeshInsta
 	_static_parent(parent, pos, size).add_child(inst)
 	return inst
 
-func _cyl(parent: Node, pos: Vector3, radius: float, height: float, mat: Material) -> MeshInstance3D:
+func _cyl(parent: Node, pos: Vector3, radius: float, height: float, mat: Material, top_radius := -1.0) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
+	mesh.top_radius = radius if top_radius < 0.0 else top_radius
 	mesh.bottom_radius = radius
 	mesh.height = height
 	mesh.radial_segments = 14
@@ -651,7 +729,7 @@ func _sphere(parent: Node, pos: Vector3, radius: float, mat: Material) -> MeshIn
 	_static_parent(parent, pos, Vector3.ONE * radius * 2.0).add_child(inst)
 	return inst
 
-func _sign(parent: Node, text: String, pos: Vector3, color: Color, size := 96, rot_y := 0.0) -> void:
+func _sign(parent: Node, text: String, pos: Vector3, color: Color, size := 96, rot_y := 0.0) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = size
@@ -663,16 +741,17 @@ func _sign(parent: Node, text: String, pos: Vector3, color: Color, size := 96, r
 	label.pixel_size = 0.012
 	label.no_depth_test = false
 	_static_parent(parent, pos, Vector3.ONE).add_child(label)
+	return label
 
 func _build_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.08, 0.2, 0.48)
-	sky_mat.sky_horizon_color = Color(1.0, 0.48, 0.22)
-	sky_mat.ground_bottom_color = Color(0.08, 0.05, 0.05)
-	sky_mat.ground_horizon_color = Color(0.42, 0.2, 0.14)
+	sky_mat.sky_top_color = Color(0.05, 0.1, 0.3)
+	sky_mat.sky_horizon_color = Color(0.85, 0.38, 0.24)
+	sky_mat.ground_bottom_color = Color(0.05, 0.04, 0.08)
+	sky_mat.ground_horizon_color = Color(0.3, 0.16, 0.18)
 	sky.sky_material = sky_mat
 	sky_material_res = sky_mat
 	world_environment_res = env
@@ -683,14 +762,14 @@ func _build_environment() -> void:
 	env.ambient_light_energy = 0.95
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.62, 0.36, 0.28)
-	env.fog_density = 0.0028
+	env.fog_light_color = Color(0.3, 0.24, 0.38)
+	env.fog_density = 0.0022
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.08
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
+	env.glow_intensity = 0.65
 	env.glow_strength = 1.05
-	env.glow_bloom = 0.08
+	env.glow_bloom = 0.06
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.05
 	env.adjustment_contrast = 1.1
@@ -713,15 +792,15 @@ func _build_environment() -> void:
 	add_child(camera)
 
 func _build_city() -> void:
-	_box(self, Vector3(0, -0.16, 0), Vector3(272, 0.3, 272), sidewalk_mat)
+	_box(self, Vector3(0, -0.16, 0), Vector3(272, 0.3, 272), sidewalk_ground_mat)
 	# Ruas molhadas em grade, calcadas elevadas e faixas.
 	for i in range(-4, 5):
 		var o := float(i) * 24.0
-		_box(self, Vector3(o, 0.015, 0), Vector3(11, 0.05, 256), asphalt_mat)
-		_box(self, Vector3(0, 0.02, o), Vector3(256, 0.05, 11), asphalt_mat)
+		_box(self, Vector3(o, 0.015, 0), Vector3(11, 0.05, 256), asphalt_mat_v)
+		_box(self, Vector3(0, 0.02, o), Vector3(256, 0.05, 11), asphalt_mat_h)
 		for s in [-5.85, 5.85]:
-			_box(self, Vector3(o + s, 0.1, 0), Vector3(0.7, 0.2, 256), concrete_mat)
-			_box(self, Vector3(0, 0.1, o + s), Vector3(256, 0.2, 0.7), concrete_mat)
+			_box(self, Vector3(o + s, 0.1, 0), Vector3(0.7, 0.2, 256), curb_mat)
+			_box(self, Vector3(0, 0.1, o + s), Vector3(256, 0.2, 0.7), curb_mat)
 		for d in range(-12, 13):
 			if d % 2 == 0:
 				continue
@@ -754,15 +833,18 @@ func _build_city() -> void:
 				continue # orla/praia a oeste, sem predio na areia
 			if cx == 36.0 and cz == 36.0:
 				continue # lote do posto
-			var w := rng.randf_range(10.0, 13.5)
-			var d := rng.randf_range(10.0, 13.5)
+			# Teto 11,5: entre as bordas das ruas cabem 13 m; maior que
+			# isso o predio invade a pista e engole poste/arvore da calcada.
+			var w := rng.randf_range(9.5, 11.5)
+			var d := rng.randf_range(9.5, 11.5)
 			var h := rng.randf_range(9.0, 24.0) # bairros baixos
 			if cz < -18.0 and absf(cx) < 55.0:
 				h = rng.randf_range(34.0, 72.0) # centro alto ao norte
 			elif absf(cx) < 40.0 and absf(cz) < 40.0:
 				h = rng.randf_range(20.0, 44.0)
 			_box(self, Vector3(cx, 0.12, cz), Vector3(16.5, 0.24, 16.5), sidewalk_mat)
-			_box(self, Vector3(cx, h * 0.5 + 0.2, cz), Vector3(w, h, d), facade_mats[rng.randi_range(0, facade_mats.size() - 1)])
+			var facade_set: Array = facade_mats if h < 18.0 else (facade_mats_mid if h < 38.0 else facade_mats_tall)
+			_box(self, Vector3(cx, h * 0.5 + 0.2, cz), Vector3(w, h, d), facade_set[rng.randi_range(0, facade_set.size() - 1)])
 			_box(self, Vector3(cx, h + 0.45, cz), Vector3(w + 0.5, 0.5, d + 0.5), _mat(Color(0.08, 0.09, 0.12), 0.7))
 			buildings.append(Rect2(cx - w * 0.5, cz - d * 0.5, w, d))
 			# Loja no terreo: vitrine acesa, toldo e letreiro neon.
@@ -776,9 +858,9 @@ func _build_city() -> void:
 				var pool := _box(self, Vector3(cx, 0.085, front_z - 3.2), Vector3(w * 0.75, 0.015, 5.5), _mat(Color(nc.r, nc.g, nc.b, 0.32), 0.1, 1.1, 0.5))
 				pool.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# Avenida anelar nova: leste industrial, sul residencial e norte do centro.
-	_box(self, Vector3(120, 0.03, 0), Vector3(12, 0.05, 256), asphalt_mat)
-	_box(self, Vector3(0, 0.03, 120), Vector3(256, 0.05, 12), asphalt_mat)
-	_box(self, Vector3(24, 0.03, -120), Vector3(192, 0.05, 12), asphalt_mat)
+	_box(self, Vector3(120, 0.03, 0), Vector3(12, 0.05, 256), asphalt_mat_v)
+	_box(self, Vector3(0, 0.03, 120), Vector3(256, 0.05, 12), asphalt_mat_h)
+	_box(self, Vector3(24, 0.03, -120), Vector3(192, 0.05, 12), asphalt_mat_h)
 	for d in range(-12, 13):
 		if d % 2 == 0:
 			continue
@@ -816,23 +898,24 @@ func _build_districts(rng: RandomNumberGenerator) -> void:
 	var cont := [Color(0.75, 0.25, 0.12), Color(0.1, 0.4, 0.75), Color(0.12, 0.6, 0.35), Color(0.9, 0.55, 0.1), Color(0.45, 0.3, 0.7)]
 	for i in range(14):
 		var cz := -84.0 + float(i) * 12.0
-		var lvl := 1.3 if i % 3 == 0 else 3.9
-		_box(self, Vector3(108, lvl, cz), Vector3(5.5, 2.6, 10.5), _mat(cont[i % cont.size()], 0.55, 0.08, 0.35))
-		if lvl < 2.0:
-			_add_prop_collider(Vector3(108, 1.3, cz), Vector3(5.5, 2.6, 10.5))
+		_box(self, Vector3(108, 1.3, cz), Vector3(5.5, 2.6, 10.5), _mat(cont[i % cont.size()], 0.55, 0.08, 0.35))
+		_add_prop_collider(Vector3(108, 1.3, cz), Vector3(5.5, 2.6, 10.5))
+		if i % 3 == 0:
+			# Segundo andar apoiado no de baixo (antes 2/3 flutuavam no ar).
+			_box(self, Vector3(108, 3.9, cz), Vector3(5.5, 2.6, 10.5), _mat(cont[(i + 2) % cont.size()], 0.55, 0.08, 0.35))
 		if i % 2 == 0:
 			_place_kenney("res://assets/kenney/city-kit-roads/electricity-pole.glb", Vector3(102.6, 0, cz + 5.0), 9.0, PI / 2.0)
 			_place_kenney("res://assets/kenney/city-kit-roads/construction-light.glb", Vector3(113.5, 0, cz - 4.0), 7.0)
 	# Bairro sul: casas Kenney, arvores e placas de pare/aviso.
 	for i in range(8):
 		var hx := -84.0 + float(i) * 24.0
-		_place_kenney("res://assets/kenney/city-kit-suburban/building-type-%s.glb" % ["a", "c", "h", "j", "m", "t", "a", "c"][i], Vector3(hx, 0, 108), 9.0, PI)
+		_place_kenney("res://assets/kenney/city-kit-suburban/building-type-%s.glb" % ["a", "c", "h", "j", "m", "t", "a", "c"][i], Vector3(hx, 0, 108), 8.0, PI)
 		_place_kenney("res://assets/kenney/city-kit-suburban/tree-small.glb", Vector3(hx + 8.0, 0, 104), 7.0)
-		_place_kenney("res://assets/kenney/city-kit-roads/road-sign-stop.glb", Vector3(hx + 6.2, 0, 113.8), 7.0, PI)
+		_place_kenney("res://assets/kenney/city-kit-roads/road-sign-stop.glb", Vector3(hx + 6.2, 0, 112.5), 7.0, PI)
 	# Centro norte: torres extras e placas de aviso.
 	for i in range(7):
 		var tx := -72.0 + float(i) * 24.0
-		_place_kenney("res://assets/kenney/city-kit-commercial/%s.glb" % ["building-c", "building-e", "low-detail-building-wide-a", "building-skyscraper-c", "building-a", "building-g", "low-detail-building-a"][i], Vector3(tx, 0, -108), 11.0)
+		_place_kenney("res://assets/kenney/city-kit-commercial/%s.glb" % ["building-c", "building-e", "low-detail-building-wide-a", "building-skyscraper-c", "building-a", "building-g", "low-detail-building-a"][i], Vector3(tx, 0, -108), 8.5)
 		_place_kenney("res://assets/kenney/city-kit-roads/light-curved-double.glb", Vector3(tx + 6.3, 0, -113.5), 9.0)
 	# Guard-rail da avenida costeira e cones da anelar.
 	for z in range(-96, 97, 12):
@@ -852,20 +935,36 @@ func _place_kenney(path: String, pos: Vector3, scale_value: float, rot_y := 0.0)
 	node.rotation.y = rot_y
 	node.scale = Vector3.ONE * scale_value
 	_chunk_for(pos, Vector3.ONE * scale_value).add_child(node)
-	# Colisao justa por tipo: predio/casa caixa, arvore tronco, poste quebravel.
-	if path.contains("building") or path.contains("skyscraper"):
+	# Colisao justa medida do modelo real (escala+rotacao aplicadas):
+	# predio/casa/dumpster/barreira caixa do tamanho visual, arvore tronco,
+	# poste quebravel. Caixa fixa antiga deixava entrar 2-3 m na fachada.
+	if path.contains("building") or path.contains("skyscraper") or path.contains("dumpster") or path.contains("barrier"):
 		if absf(pos.x) < 128.0 and absf(pos.z) < 128.0:
-			_add_prop_collider(Vector3(pos.x, 5.0, pos.z), Vector3(8.0, 10.0, 8.0))
+			var local := _model_aabb(node)
+			var corners: Array[Vector3] = []
+			for cx in [local.position.x, local.position.x + local.size.x]:
+				for cz in [local.position.z, local.position.z + local.size.z]:
+					corners.append(Vector3(cx, 0, cz).rotated(Vector3.UP, rot_y) * scale_value)
+			var min_x := INF
+			var max_x := -INF
+			var min_z := INF
+			var max_z := -INF
+			for c in corners:
+				min_x = minf(min_x, c.x)
+				max_x = maxf(max_x, c.x)
+				min_z = minf(min_z, c.z)
+				max_z = maxf(max_z, c.z)
+			var height := clampf(local.size.y * scale_value, 0.5, 14.0)
+			_add_prop_collider(
+				Vector3(pos.x + (min_x + max_x) * 0.5, height * 0.5, pos.z + (min_z + max_z) * 0.5),
+				Vector3(maxf(max_x - min_x, 0.4), height, maxf(max_z - min_z, 0.4)))
 	elif path.contains("tree"):
 		_add_prop_collider(Vector3(pos.x, 1.6, pos.z), Vector3(0.7, 3.2, 0.7))
 	elif path.contains("pole") or path.contains("light-curved") or path.contains("traffic-light"):
 		_register_breakable(node, pos, 0.34, 6.5)
-	elif path.contains("dumpster"):
-		_add_prop_collider(Vector3(pos.x, 0.7, pos.z), Vector3(1.8, 1.4, 1.2))
-	elif path.contains("barrier"):
-		_add_prop_collider(Vector3(pos.x, 0.55, pos.z), Vector3(1.8, 1.1, 0.5))
-	elif path.contains("sign"):
+	elif path.contains("sign") and not path.contains("sign-highway"):
 		_register_breakable(node, pos, 0.3, 5.0)
+	# sign-highway e portico sobre a rua: sem colisor invisivel no meio dela.
 	return node
 
 func _build_kenney_district(rng: RandomNumberGenerator) -> void:
@@ -874,24 +973,28 @@ func _build_kenney_district(rng: RandomNumberGenerator) -> void:
 	var towers := ["building-skyscraper-a", "building-skyscraper-c", "building-skyscraper-e", "building-g", "building-a", "building-b"]
 	for i in range(11):
 		var x := -72.0 + float(i) * 15.0
-		_place_kenney("res://assets/kenney/city-kit-commercial/%s.glb" % towers[i % towers.size()], Vector3(x, 0, -133), rng.randf_range(11.0, 14.0), rng.randf_range(-0.08, 0.08))
+		_place_kenney("res://assets/kenney/city-kit-commercial/%s.glb" % towers[i % towers.size()], Vector3(x, 0, -136), rng.randf_range(10.0, 12.0), rng.randf_range(-0.08, 0.08))
 	var houses := ["building-type-a", "building-type-c", "building-type-h", "building-type-j", "building-type-m", "building-type-t"]
 	for i in range(9):
 		var x := -72.0 + float(i) * 18.0
-		_place_kenney("res://assets/kenney/city-kit-suburban/%s.glb" % houses[i % houses.size()], Vector3(x, 0, 132), 9.0, PI)
-		_place_kenney("res://assets/kenney/city-kit-suburban/tree-large.glb", Vector3(x + 7.5, 0, 116), 8.0)
+		_place_kenney("res://assets/kenney/city-kit-suburban/%s.glb" % houses[i % houses.size()], Vector3(x, 0, 135), 8.0, PI)
+		_place_kenney("res://assets/kenney/city-kit-suburban/tree-large.glb", Vector3(x + 7.5, 0, 112), 8.0)
 	for i in range(7):
 		var z := -72.0 + float(i) * 24.0
-		_place_kenney("res://assets/kenney/city-kit-commercial/%s.glb" % towers[(i + 2) % towers.size()], Vector3(133, 0, z), 11.0, -PI / 2.0)
-	# Props Roads nos cantos dos cruzamentos centrais.
+		_place_kenney("res://assets/kenney/city-kit-commercial/%s.glb" % towers[(i + 2) % towers.size()], Vector3(136, 0, z), 10.0, -PI / 2.0)
+	# Props Roads nos cantos dos cruzamentos centrais (calcada, fora do predio).
 	for gx in [-48.0, 0.0, 48.0]:
 		for gz in [-48.0, 0.0, 48.0]:
-			_place_kenney("res://assets/kenney/city-kit-roads/traffic-light.glb", Vector3(gx + 6.3, 0, gz - 6.3), 9.0, PI)
-			_place_kenney("res://assets/kenney/city-kit-roads/light-curved.glb", Vector3(gx - 6.3, 0, gz + 6.3), 9.0, PI / 2.0)
+			_place_kenney("res://assets/kenney/city-kit-roads/traffic-light.glb", Vector3(gx + 6.0, 0, gz - 6.0), 9.0, PI)
+			_place_kenney("res://assets/kenney/city-kit-roads/light-curved.glb", Vector3(gx - 6.0, 0, gz + 6.0), 9.0, PI / 2.0)
 			_place_kenney("res://assets/kenney/city-kit-roads/construction-cone.glb", Vector3(gx + 5.9, 0, gz + 5.9), 8.0)
-			_place_kenney("res://assets/kenney/city-kit-roads/dumpster.glb", Vector3(gx + 8.2, 0.25, gz - 8.2), 6.0, rng.randf_range(0, TAU))
-	_place_kenney("res://assets/kenney/city-kit-roads/sign-highway.glb", Vector3(8.5, 0, -62), 10.0, PI)
-	_place_kenney("res://assets/kenney/city-kit-roads/sign-highway.glb", Vector3(-8.5, 0, 62), 10.0, 0.0)
+	# Dumpsters no lote industrial, encostados no chao (antes flutuavam
+	# 0,25 m e nasciam dentro do predio da esquina).
+	for dz in [-60.0, -12.0, 36.0, 84.0]:
+		_place_kenney("res://assets/kenney/city-kit-roads/dumpster.glb", Vector3(103.8, 0, dz), 6.0, 0.0)
+	# Porticos sobre a rua principal, painel de frente p/ o transito.
+	_place_kenney("res://assets/kenney/city-kit-roads/sign-highway.glb", Vector3(0, 0, -62), 10.0, PI / 2.0)
+	_place_kenney("res://assets/kenney/city-kit-roads/sign-highway.glb", Vector3(0, 0, 62), 10.0, PI / 2.0)
 	for i in range(8):
 		_place_kenney("res://assets/kenney/city-kit-roads/construction-barrier.glb", Vector3(30.0 + float(i) * 1.8, 0, 41.6), 8.0, PI / 2.0)
 
@@ -934,12 +1037,12 @@ func _build_la_landmarks(rng: RandomNumberGenerator) -> void:
 	# Palmeiras nas avenidas e orla.
 	for z in range(-96, 97, 16):
 		_palm(Vector3(-79.6, 0.25, float(z)), rng.randf_range(0.9, 1.18), rng.randf_range(-0.05, 0.12))
-		if _road_clear(7.4, float(z + 8)):
+		if _road_clear(7.4, float(z + 8)) and not _inside_building(7.4, float(z + 8), 1.0):
 			_palm(Vector3(7.4, 0.2, float(z + 8)), rng.randf_range(0.82, 1.05), rng.randf_range(-0.08, 0.08))
-		if _road_clear(-7.4, float(z)):
+		if _road_clear(-7.4, float(z)) and not _inside_building(-7.4, float(z), 1.0):
 			_palm(Vector3(-7.4, 0.2, float(z)), rng.randf_range(0.82, 1.05), rng.randf_range(-0.08, 0.08))
 	for x in range(-48, 97, 16):
-		if _road_clear(float(x), 7.4):
+		if _road_clear(float(x), 7.4) and not _inside_building(float(x), 7.4, 1.0):
 			_palm(Vector3(float(x), 0.2, 7.4), rng.randf_range(0.8, 1.0), rng.randf_range(-0.07, 0.07))
 	# Posto e estacionamento de bairro, nomes proprios.
 	_box(self, Vector3(36, 0.14, 36), Vector3(19, 0.22, 19), asphalt_mat)
@@ -954,8 +1057,8 @@ func _build_la_landmarks(rng: RandomNumberGenerator) -> void:
 	# Outdoor original e predio icone do centro.
 	_cyl(self, Vector3(54, 5.0, -54), 0.28, 10.0, _mat(Color(0.18, 0.2, 0.24), 0.55, 0, 0.5))
 	_box(self, Vector3(54, 11.2, -54), Vector3(13, 4.6, 0.35), _mat(Color(0.05, 0.22, 0.48), 0.35, 0.75))
-	_sign(self, "MARGINAL ZERO\\nDRIFT NA CIDADE", Vector3(54, 11.2, -54.35), Color(0.85, 0.96, 1), 82)
-	_box(self, Vector3(12, 39, -60), Vector3(15, 78, 15), facade_mats[2])
+	_sign(self, "MARGINAL ZERO\nDRIFT NA CIDADE", Vector3(54, 11.2, -53.72), Color(0.85, 0.96, 1), 82)
+	_box(self, Vector3(12, 39, -60), Vector3(15, 78, 15), facade_mats_tall[2])
 	_cyl(self, Vector3(12, 80.5, -60), 0.18, 5.0, _mat(Color(0.75, 0.8, 0.88), 0.35, 0.5, 0.7))
 	buildings.append(Rect2(4.5, -67.5, 15, 15))
 
@@ -993,7 +1096,7 @@ func _build_street_props(rng: RandomNumberGenerator) -> void:
 		for j in range(-4, 5):
 			if (i + j) % 2 != 0:
 				continue
-			var pos := Vector3(float(i) * 24.0 + 6.4, 0, float(j) * 24.0 + 6.4)
+			var pos := Vector3(float(i) * 24.0 + 6.0, 0, float(j) * 24.0 + 6.0)
 			# Poste com raiz propria na base: quebra e cai ao bater forte.
 			var pole_root := Node3D.new()
 			pole_root.position = pos
@@ -1018,13 +1121,13 @@ func _build_street_props(rng: RandomNumberGenerator) -> void:
 			pos = Vector3(rng.randf_range(-96, 96), 0, side * rng.randf_range(7.4, 8.2))
 		# Nunca no meio da via/cruzamento: empurra p/ o meio do quarteirao.
 		var guard := 0
-		while not _road_clear(pos.x, pos.z) and guard < 8:
+		while (not _road_clear(pos.x, pos.z) or _inside_building(pos.x, pos.z, 1.2)) and guard < 12:
 			if i % 3 == 0:
 				pos.x += 8.0
 			else:
 				pos.z += 8.0
 			guard += 1
-		if not _road_clear(pos.x, pos.z):
+		if not _road_clear(pos.x, pos.z) or _inside_building(pos.x, pos.z, 1.2):
 			continue
 		_box(self, pos + Vector3(0, 0.32, 0), Vector3(1.5, 0.64, 1.5), _mat(Color(0.22, 0.23, 0.26), 0.6))
 		_cyl(self, pos + Vector3(0, 1.65, 0), 0.14, 2.1, _mat(Color(0.16, 0.1, 0.06), 0.9))
@@ -1036,21 +1139,22 @@ func _build_street_props(rng: RandomNumberGenerator) -> void:
 		var cx := float(rng.randi_range(-3, 3)) * 24.0 + (6.1 if i % 2 == 0 else -6.1)
 		var cz := float(rng.randi_range(-3, 3)) * 24.0 + rng.randf_range(7.5, 10.5) * (1.0 if i % 3 else -1.0)
 		var pos := Vector3(cx, 0, cz)
-		var cone := _cyl(self, pos + Vector3(0, 0.42, 0), 0.3, 0.84, _mat(Color(1, 0.42, 0.08), 0.55, 0.25))
-		cone.scale = Vector3(1, 1, 1)
-		_box(self, pos + Vector3(0, 0.48, 0), Vector3(0.46, 0.14, 0.46), _mat(Color(1, 1, 1), 0.4, 0.35))
-	# Semaforos.
+		_cyl(self, pos + Vector3(0, 0.42, 0), 0.3, 0.84, _mat(Color(1, 0.42, 0.08), 0.55, 0.25), 0.07)
+		_cyl(self, pos + Vector3(0, 0.48, 0), 0.21, 0.16, _mat(Color(1, 1, 1), 0.4, 0.35), 0.16)
+		_box(self, pos + Vector3(0, 0.03, 0), Vector3(0.62, 0.06, 0.62), _mat(Color(0.85, 0.35, 0.06), 0.6))
+	# Semaforos no canto livre do cruzamento, verde aceso e os outros
+	# apagados (antes os tres acesos ao mesmo tempo).
 	for gx in [-48.0, 0.0, 48.0]:
 		for gz in [-48.0, 0.0, 48.0]:
-			var pos := Vector3(gx + 6.2, 0, gz + 6.2)
+			var pos := Vector3(gx - 6.0, 0, gz - 6.0)
 			var tl_root := Node3D.new()
 			tl_root.position = pos
 			add_child(tl_root)
 			_cyl(tl_root, Vector3(0, 2.5, 0), 0.1, 5.0, _mat(Color(0.08, 0.09, 0.11), 0.5))
 			_box(tl_root, Vector3(0, 5.15, 0), Vector3(0.42, 1.15, 0.42), _mat(Color(0.03, 0.04, 0.06), 0.5))
-			_sphere(tl_root, Vector3(0, 5.5, -0.24), 0.13, _mat(Color(1, 0.12, 0.1), 0.3, 1.8))
-			_sphere(tl_root, Vector3(0, 5.15, -0.24), 0.13, _mat(Color(1, 0.75, 0.15), 0.3, 0.7))
-			_sphere(tl_root, Vector3(0, 4.8, -0.24), 0.13, _mat(Color(0.15, 1, 0.4), 0.3, 2.2))
+			_sphere(tl_root, Vector3(0, 5.5, -0.24), 0.13, _mat(Color(0.28, 0.04, 0.04), 0.35, 0.12))
+			_sphere(tl_root, Vector3(0, 5.15, -0.24), 0.13, _mat(Color(0.3, 0.2, 0.04), 0.35, 0.12))
+			_sphere(tl_root, Vector3(0, 4.8, -0.24), 0.13, _mat(Color(0.15, 1, 0.4), 0.3, 2.4))
 			_register_breakable(tl_root, pos, 0.3, 5.4)
 
 # ------------------------------------------------------------------ carro/pessoas
@@ -1075,13 +1179,15 @@ func _build_car() -> void:
 	else:
 		_box(visual_root, Vector3(0, 0.48, 0), Vector3(1.85, 0.52, 4.45), _mat(Color(0.05, 0.16, 0.85), 0.25, 0, 0.6))
 		_box(visual_root, Vector3(0, 0.82, 0.2), Vector3(1.6, 0.48, 2.0), _mat(Color(0.04, 0.07, 0.13), 0.15, 0, 0.4))
-	# Placa propria, neon lateral e underglow.
-	_box(visual_root, Vector3(0, 0.52, 2.31), Vector3(0.72, 0.24, 0.04), _mat(Color(0.92, 0.94, 0.96), 0.35, 0.35))
-	_sign(visual_root, "MZ 0-199X", Vector3(0, 0.52, 2.35), Color(0.05, 0.08, 0.16), 42)
+	# Placa propria, neon lateral e underglow. Placa/neon/caixas de farol
+	# sao dimensionados p/ o Kaze: ficam registrados e somem se o jogador
+	# trocar p/ um modelo Kenney (senao flutuam fora da carroceria).
+	car_addon_nodes.append(_box(visual_root, Vector3(0, 0.52, 2.31), Vector3(0.72, 0.24, 0.04), _mat(Color(0.92, 0.94, 0.96), 0.35, 0.35)))
+	car_addon_nodes.append(_sign(visual_root, "MZ 0-199X", Vector3(0, 0.52, 2.35), Color(0.05, 0.08, 0.16), 42))
 	for side in [-0.96, 0.96]:
 		var strip_mat := _mat(PAINTS[paint_index], 0.3, 1.7)
 		neon_mats.append(strip_mat)
-		_box(visual_root, Vector3(side, 0.34, 0), Vector3(0.045, 0.1, 3.65), strip_mat)
+		car_addon_nodes.append(_box(visual_root, Vector3(side, 0.34, 0), Vector3(0.045, 0.1, 3.65), strip_mat))
 	underglow = OmniLight3D.new()
 	underglow.position = Vector3(0, 0.28, 0)
 	underglow.light_color = PAINTS[paint_index]
@@ -1089,10 +1195,10 @@ func _build_car() -> void:
 	underglow.omni_range = 5.5
 	visual_root.add_child(underglow)
 	for side in [-0.62, 0.62]:
-		_box(visual_root, Vector3(side, 0.58, -2.29), Vector3(0.5, 0.19, 0.07), _mat(Color(1, 0.95, 0.8), 0.25, 2.0))
+		car_addon_nodes.append(_box(visual_root, Vector3(side, 0.58, -2.29), Vector3(0.5, 0.19, 0.07), _mat(Color(1, 0.95, 0.8), 0.25, 2.0)))
 		var tail := _mat(Color(1, 0.07, 0.12), 0.3, 2.2).duplicate() as StandardMaterial3D
 		tail_mats.append(tail)
-		_box(visual_root, Vector3(side, 0.63, 2.29), Vector3(0.56, 0.2, 0.07), tail)
+		car_addon_nodes.append(_box(visual_root, Vector3(side, 0.63, 2.29), Vector3(0.56, 0.2, 0.07), tail))
 		var head := SpotLight3D.new()
 		head.position = Vector3(side, 0.62, -2.24)
 		head.rotation_degrees = Vector3(-5, 0, 0)
@@ -1152,7 +1258,10 @@ func _build_systems() -> void:
 	hud.name = "MobileRacingHud"
 	add_child(hud)
 	hud.touch_input.connect(_set_touch)
-	hud.pause_requested.connect(func() -> void: _set_state("lobby"))
+	hud.pause_requested.connect(func() -> void:
+		if state == "drive" or state == "walk":
+			pre_pause_state = state
+			_set_state("pause"))
 	hud.camera_requested.connect(func() -> void: _popup("CAMERA: " + camera.cycle_view()))
 	hud.light_requested.connect(func() -> void: _popup("FAROL LIGADO" if tuning.toggle_headlights() else "FAROL DESLIGADO"))
 	camera.setup(car)
@@ -1350,18 +1459,25 @@ func _build_traffic() -> void:
 		var vertical := i % 2 == 0
 		var road := float(rng.randi_range(-3, 3)) * 24.0
 		var dir := 1.0 if i % 4 < 2 else -1.0
-		var lane := road + (2.7 if dir > 0.0 else -2.7)
 		var start := rng.randf_range(-92, 92)
 		var points: Array = []
+		# Mao direita em circuito fechado: vai por uma faixa e volta pela
+		# outra (antes voltava de re na mesma faixa, na contramao).
 		if vertical:
+			# Norte (-Z) na faixa leste (+2,7); sul (+Z) na faixa oeste.
+			var lane := road + (2.7 if dir < 0.0 else -2.7)
 			node.position = Vector3(lane, 0, start)
-			points = [Vector3(lane, 0, -108.0 * dir), Vector3(lane, 0, 108.0 * dir)]
+			points = [Vector3(road + 2.7, 0, 108), Vector3(road + 2.7, 0, -108),
+				Vector3(road - 2.7, 0, -108), Vector3(road - 2.7, 0, 108)]
 		else:
+			# Leste (+X) na faixa sul (+2,7); oeste (-X) na faixa norte.
+			var lane := road + (2.7 if dir > 0.0 else -2.7)
 			node.position = Vector3(start, 0, lane)
-			points = [Vector3(-108.0 * dir, 0, lane), Vector3(108.0 * dir, 0, lane)]
+			points = [Vector3(-108, 0, road + 2.7), Vector3(108, 0, road + 2.7),
+				Vector3(108, 0, road - 2.7), Vector3(-108, 0, road - 2.7)]
 		add_child(node)
 		traffic.append({"node": node, "vertical": vertical, "dir": dir, "speed": rng.randf_range(7.0, 12.0)})
-		world_systems.register_traffic_agent(node, points, traffic[-1].speed, false)
+		world_systems.register_traffic_agent(node, points, traffic[-1].speed, true)
 	# Oponentes em circuito retangular fechado via Path3D.
 	var circuit := [Vector3(74.7, 0, -72), Vector3(74.7, 0, 72), Vector3(-69.3, 0, 72), Vector3(-69.3, 0, -72)]
 	for i in range(5):
@@ -1379,8 +1495,16 @@ func _build_showcase_cars() -> void:
 		node.position = spot[1]
 		node.rotation.y = float(spot[2])
 		add_child(node)
-		parked_cars.append({"node": node, "name": "Carro da vitrine", "stolen": false})
+		var collider := _parked_collider(node.position, float(spot[2]))
+		parked_cars.append({"node": node, "name": "Carro da vitrine", "stolen": false, "collider": collider})
 	_sign(self, "VITRINE MZ", Vector3(0, 4.6, 24.5), Color(0.35, 0.9, 1), 84, PI)
+
+func _parked_collider(pos: Vector3, rot_y: float) -> int:
+	# Caixa aproximada do carro parado; entrar nele desliga a shape.
+	var size := Vector3(2.3, 1.4, 4.4)
+	if absf(sin(rot_y)) > 0.7:
+		size = Vector3(4.4, 1.4, 2.3)
+	return _add_prop_collider(Vector3(pos.x, 0.7, pos.z), size)
 
 func _traffic_car(index: int, color: Color) -> Node3D:
 	# Modelos Kenney CC0 entram quando presentes; fallback procedural mantém
@@ -1407,6 +1531,14 @@ func _traffic_car(index: int, color: Color) -> Node3D:
 			model.rotation.y = PI
 			root.add_child(model)
 			root.set_meta("model_path", path)
+			# Farol/lanterna acesos na medida do modelo: frente do GLB e
+			# +Z, girado PI a frente cai em -Z na ponta medida do AABB.
+			var aabb := _model_aabb(model)
+			var front_z := -(aabb.position.z + aabb.size.z) * 1.55
+			var rear_z := -aabb.position.z * 1.55
+			var strip_w := clampf(aabb.size.x * 1.55 * 0.72, 0.9, 1.6)
+			_box(root, Vector3(0, 0.62, front_z - 0.02), Vector3(strip_w, 0.17, 0.06), _mat(Color(1, 0.94, 0.76), 0.3, 2.6))
+			_box(root, Vector3(0, 0.66, rear_z + 0.02), Vector3(strip_w, 0.17, 0.06), _mat(Color(1, 0.08, 0.12), 0.3, 2.6))
 			return root
 	return _simple_car(color)
 
@@ -1415,10 +1547,10 @@ func _build_parked_cars() -> void:
 	# Carros estacionados fora das faixas de rolamento: da p/ entrar e dirigir.
 	var spots := [
 		[0, Vector3(30.5, 0, 31.5), 0.4, "Sedan do posto"], [2, Vector3(41.5, 0, 31.5), -0.3, "Taxi estacionado"],
-		[4, Vector3(-79.0, 0, -14.0), 0.0, "SUV da orla"], [1, Vector3(-79.0, 0, 38.0), 0.0, "Hatch da orla"],
-		[6, Vector3(102.5, 0, -30.0), 0.0, "Sedan industrial"], [8, Vector3(102.5, 0, 18.0), 0.0, "Van de entrega"],
-		[3, Vector3(-30.0, 0, 102.5), PI / 2.0, "Van do bairro"], [5, Vector3(54.0, 0, 102.5), PI / 2.0, "Caminhao leve"],
-		[7, Vector3(18.0, 0, -102.5), PI / 2.0, "SUV do centro"], [9, Vector3(-54.0, 0, -102.5), PI / 2.0, "Ambulancia"],
+		[4, Vector3(-76.0, 0, -14.0), 0.0, "SUV da orla"], [1, Vector3(-76.0, 0, 38.0), 0.0, "Hatch da orla"],
+		[6, Vector3(103.5, 0, -30.0), 0.0, "Sedan industrial"], [8, Vector3(103.5, 0, 18.0), 0.0, "Van de entrega"],
+		[3, Vector3(-30.0, 0, 103.5), PI / 2.0, "Van do bairro"], [5, Vector3(54.0, 0, 103.5), PI / 2.0, "Caminhao leve"],
+		[7, Vector3(18.0, 0, -103.5), PI / 2.0, "SUV do centro"], [9, Vector3(-54.0, 0, -103.5), PI / 2.0, "Ambulancia"],
 		[0, Vector3(8.6, 0, -20.0), 0.0, "Sedan da loja"], [1, Vector3(-8.6, 0, 44.0), PI, "Hatch da esquina"],
 	]
 	var colors := [Color(0.8, 0.82, 0.86), Color(0.15, 0.15, 0.2), Color(0.75, 0.12, 0.15), Color(0.12, 0.35, 0.8)]
@@ -1428,7 +1560,8 @@ func _build_parked_cars() -> void:
 		node.position = spot[1]
 		node.rotation.y = float(spot[2])
 		add_child(node)
-		parked_cars.append({"node": node, "name": String(spot[3]), "stolen": false})
+		var collider := _parked_collider(node.position, float(spot[2]))
+		parked_cars.append({"node": node, "name": String(spot[3]), "stolen": false, "collider": collider})
 
 func _build_interiors_and_zones() -> void:
 	# Interior simples da garagem/oficina (visivel pela vitrine) + loja 24h.
@@ -1509,7 +1642,8 @@ func _update_context(_delta: float) -> void:
 				label = String(z["name"])
 				break
 	interact_button.visible = label != ""
-	if label != "":
+	if label != "" and label != last_interact_text:
+		last_interact_text = label
 		interact_button.text = label
 	if label != "" and Input.is_action_just_pressed("mz_interact"):
 		_do_interact()
@@ -1539,7 +1673,11 @@ func _enter_other_car(entry: Dictionary, from_traffic: bool) -> void:
 	var path := String(node.get_meta("model_path", ""))
 	car.reset_car(Transform3D(Basis(Vector3.UP, node.rotation.y), node.global_position + Vector3(0, 0.14, 0)))
 	if path != "":
-		_apply_car_model_path(path, 1.55, 0.0)
+		_apply_car_model_path(path, 1.55, -0.1)
+	if entry.has("collider"):
+		var idx := int(entry["collider"])
+		if idx >= 0 and idx < prop_colliders.size() and prop_colliders[idx].size() >= 3:
+			(prop_colliders[idx][2] as CollisionShape3D).set_deferred("disabled", true)
 	if from_traffic:
 		traffic.erase(entry)
 		if world_systems != null and world_systems.has_method("remove_traffic_agent"):
@@ -1582,6 +1720,10 @@ func _use_zone(z: Dictionary) -> void:
 			car.refill_nitro()
 			_popup("LANCHE + NITRO CHEIO")
 		"meet":
+			if meet_cooldown > 0.0:
+				_popup("ENCONTRO JA PREMIADO: VOLTE DEPOIS")
+				return
+			meet_cooldown = 90.0
 			credits += 400
 			xp += 20
 			_popup("ENCONTRO DO PIER +$400")
@@ -1604,8 +1746,22 @@ func _apply_car_model_path(path: String, scale_value: float, y: float) -> void:
 	model.rotation.y = PI
 	visual_root.add_child(model)
 	visual_root.move_child(model, 0)
+	_sync_car_addons(path)
 	if tuning != null:
 		tuning.refresh_paint_materials()
+
+func _sync_car_addons(path: String) -> void:
+	# Placa/neon/farois em caixa e rodas procedurais sao do Kaze. Modelo
+	# Kenney ja tem rodas proprias: mostrar os dois duplicava as rodas e
+	# deixava placa/farol flutuando fora da carroceria.
+	var is_kaze := path.contains("kaze")
+	for node in car_addon_nodes:
+		if is_instance_valid(node):
+			(node as Node3D).visible = is_kaze
+	for spinner in wheel_spinners:
+		var pivot := (spinner as Node).get_parent() as Node3D
+		if pivot != null:
+			pivot.visible = is_kaze
 
 func _update_damage_visual(_delta: float) -> void:
 	if damage_smoke == null or world_systems == null:
@@ -1715,6 +1871,12 @@ func _make_radio_wav(station: int) -> AudioStreamWAV:
 	var roots := [55.0, 65.41, 49.0]
 	var root_f: float = roots[(station - 1) % roots.size()]
 	var chords := [[0, 3, 7], [0, 4, 7], [0, 3, 10], [0, 5, 7]]
+	var chord_freqs: Array = []
+	for chord in chords:
+		var freqs: Array[float] = []
+		for semi in chord:
+			freqs.append(root_f * 4.0 * pow(2.0, float(semi) / 12.0))
+		chord_freqs.append(freqs)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1000 + station
 	for i in frames:
@@ -1725,9 +1887,8 @@ func _make_radio_wav(station: int) -> AudioStreamWAV:
 		# Baixo pulsante.
 		v += sin(TAU * root_f * t) * 0.42 * exp(-beat * 3.0)
 		v += sin(TAU * root_f * 2.0 * t) * 0.16
-		# Acorde suave.
-		for semi in chords[bar]:
-			var f := root_f * 4.0 * pow(2.0, float(semi) / 12.0)
+		# Acorde suave (frequencias pre-calculadas fora do loop).
+		for f in chord_freqs[bar]:
 			v += sin(TAU * f * t) * 0.11
 		# Bumbo e chimbal sinteticos.
 		if beat < 0.12:
@@ -1776,7 +1937,7 @@ func _style(bg: Color, border: Color, radius := 14, width := 2) -> StyleBoxFlat:
 func _ui_button(parent: Control, text: String, font_size := 28) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 54)
+	b.custom_minimum_size = Vector2(0, 50)
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", Color.WHITE)
 	b.add_theme_stylebox_override("normal", _style(Color(0.015, 0.12, 0.3, 0.88), Color(0.15, 0.75, 1, 0.95)))
@@ -1788,10 +1949,10 @@ func _ui_button(parent: Control, text: String, font_size := 28) -> Button:
 func _panel(parent: Control, title: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _style(Color(0.01, 0.05, 0.13, 0.9), Color(0.15, 0.7, 1, 0.9), 18, 2))
-	_place(panel, 0, 0.5, 0, 0.5, 28, -430, 392, 430)
+	_place(panel, 0, 0.5, 0, 0.5, 28, -492, 392, 492)
 	parent.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 9)
 	panel.add_child(box)
 	var label := Label.new()
 	label.text = title
@@ -1815,7 +1976,7 @@ func _build_ui() -> void:
 	profile_label.add_theme_color_override("font_color", Color.WHITE)
 	profile_label.add_theme_color_override("font_outline_color", Color(0.01, 0.04, 0.1, 0.95))
 	profile_label.add_theme_constant_override("outline_size", 8)
-	_place(profile_label, 1, 0, 1, 0, -430, 96, -28, 182)
+	_place(profile_label, 1, 0, 1, 0, -430, 128, -28, 214)
 	root.add_child(profile_label)
 	objective_label = Label.new()
 	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1824,14 +1985,14 @@ func _build_ui() -> void:
 	objective_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1))
 	objective_label.add_theme_color_override("font_outline_color", Color(0.01, 0.04, 0.1, 0.95))
 	objective_label.add_theme_constant_override("outline_size", 8)
-	_place(objective_label, 0.5, 0, 0.5, 0, -390, 10, 390, 88)
+	_place(objective_label, 0.5, 0, 0.5, 0, -460, 10, 460, 88)
 	root.add_child(objective_label)
 	popup_label = Label.new()
 	popup_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	popup_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	popup_label.add_theme_font_size_override("font_size", 46)
 	popup_label.add_theme_color_override("font_color", Color(1, 0.78, 0.25))
-	_place(popup_label, 0.5, 0.28, 0.5, 0.28, -420, 0, 420, 70)
+	_place(popup_label, 0.5, 0.6, 0.5, 0.6, -420, 0, 420, 70)
 	root.add_child(popup_label)
 	interact_button = Button.new()
 	interact_button.visible = false
@@ -1933,6 +2094,28 @@ func _build_ui() -> void:
 	map_text.add_theme_color_override("font_color", Color(0.88, 0.95, 1))
 	map_box.add_child(map_text)
 	_ui_button(map_box, "FECHAR MAPA", 28).pressed.connect(func(): map_ui.visible = false)
+	# Pausa: continua de onde parou, sem teleportar o carro p/ o lobby.
+	pause_ui = Control.new()
+	pause_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pause_ui.visible = false
+	root.add_child(pause_ui)
+	var pause_panel := PanelContainer.new()
+	pause_panel.add_theme_stylebox_override("panel", _style(Color(0.01, 0.05, 0.13, 0.94), Color(0.15, 0.7, 1, 0.95), 18, 2))
+	_place(pause_panel, 0.5, 0.5, 0.5, 0.5, -260, -240, 260, 240)
+	pause_ui.add_child(pause_panel)
+	var pause_box := VBoxContainer.new()
+	pause_box.add_theme_constant_override("separation", 12)
+	pause_panel.add_child(pause_box)
+	var pause_title := Label.new()
+	pause_title.text = "PAUSADO"
+	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_title.add_theme_font_size_override("font_size", 40)
+	pause_title.add_theme_color_override("font_color", Color(0.75, 0.94, 1))
+	pause_box.add_child(pause_title)
+	_ui_button(pause_box, ">  CONTINUAR", 32).pressed.connect(func(): _set_state(pre_pause_state))
+	_ui_button(pause_box, "GARAGEM", 26).pressed.connect(func(): _set_state("garage"))
+	_ui_button(pause_box, "LOBBY", 26).pressed.connect(func(): _set_state("lobby"))
 	_refresh_profile()
 	_refresh_garage()
 
@@ -1985,30 +2168,46 @@ func _set_touch(action: String, pressed: bool) -> void:
 		touch[action] = pressed
 
 func _set_state(next: String) -> void:
+	var previous := state
 	state = next
 	if map_ui != null:
 		map_ui.visible = false
 	lobby_ui.visible = next == "lobby"
 	garage_ui.visible = next == "garage"
 	person_ui.visible = next == "person"
+	if pause_ui != null:
+		pause_ui.visible = next == "pause"
 	hud.set_drive_visible(next == "drive" or next == "walk")
 	for k in touch.keys():
 		touch[k] = false
-	if next == "walk":
+	if next == "pause":
+		# Congela sem mover o carro; CONTINUAR devolve a velocidade.
+		pause_velocity = car.linear_velocity
+		car.set_drive_enabled(false)
+		car.freeze = true
+		audio_vfx.set_active(false)
+		camera.set_active(false)
+		camera.current = true # quadro parado atras do painel
+	elif next == "walk":
 		tuning.set_garage_camera_active(false)
 		car.set_drive_enabled(false)
 		car.freeze = true
 		camera.set_active(false)
+		camera.current = true
 		audio_vfx.set_active(false)
 		if walker != null:
 			walker.visible = true
-			walker.global_position = car.global_position + Vector3(2.4, 0.14, 0)
+			if previous != "pause": # voltar da pausa nao teleporta o piloto
+				walker.global_position = car.global_position + Vector3(2.4, 0.14, 0)
 		_popup("ANDANDO: GAS ANDA, SETAS VIRAM")
 	elif next == "drive":
 		tuning.set_garage_camera_active(false)
+		var resuming := previous == "pause"
 		car.freeze = false
 		car.sleeping = false
 		car.set_drive_enabled(true)
+		if resuming:
+			car.linear_velocity = pause_velocity
 		camera.reset_view()
 		camera.set_active(true)
 		camera.snap_to_target()
@@ -2017,6 +2216,7 @@ func _set_state(next: String) -> void:
 		if walker != null:
 			walker.visible = false
 		camera.set_active(false)
+		camera.current = true # camera manual do lobby/garagem segue ativa
 		audio_vfx.set_active(false)
 		car.set_drive_enabled(false)
 		car.reset_car(Transform3D(Basis.IDENTITY, Vector3(0, 0.14, 10)))
@@ -2032,8 +2232,9 @@ func _set_state(next: String) -> void:
 func _start_drive(race: bool) -> void:
 	race_mode = race
 	race_time = 0.0
-	checkpoint_index = 0
-	world_systems.set_active_checkpoint(0)
+	if race:
+		checkpoint_index = 0
+		world_systems.set_active_checkpoint(0)
 	_set_state("drive")
 	_popup("CORRIDA: SIGA OS CHECKPOINTS" if race else "MUNDO ABERTO")
 
@@ -2092,12 +2293,13 @@ Creditos $%s - sem paywall" % [String(_car_entry(selected_car)["name"]), tuning.
 	refreshing_sliders = false
 
 func _money(value: int) -> String:
-	var s := str(value)
+	var sign_text := "-" if value < 0 else ""
+	var s := str(absi(value))
 	var out := ""
 	while s.length() > 3:
 		out = "." + s.right(3) + out
 		s = s.left(s.length() - 3)
-	return s + out
+	return sign_text + s + out
 
 func _popup(text: String) -> void:
 	if popup_label != null:
@@ -2112,10 +2314,12 @@ func _load_save() -> void:
 			credits = int(parsed.get("creditos", credits))
 			xp = int(parsed.get("xp", xp))
 			level = int(parsed.get("nivel", level))
-			character_index = int(parsed.get("personagem", character_index))
+			character_index = clampi(int(parsed.get("personagem", character_index)), 0, PEOPLE.size() - 1)
 			selected_car = String(parsed.get("carro", selected_car))
-			radio_station = int(parsed.get("radio", 0))
-			outfit_index = int(parsed.get("estilo", 0))
+			if _car_entry(selected_car)["id"] != selected_car:
+				selected_car = "kaze"
+			radio_station = clampi(int(parsed.get("radio", 0)), 0, RADIO_NAMES.size() - 1)
+			outfit_index = clampi(int(parsed.get("estilo", 0)), 0, 3)
 			var owned: Variant = parsed.get("carros", owned_cars)
 			if owned is Array and not owned.is_empty():
 				owned_cars = owned
@@ -2164,6 +2368,7 @@ func _on_life_reward(amount: int, text: String) -> void:
 func _build_walker() -> void:
 	walker = _spawn_person(PEOPLE[character_index % PEOPLE.size()], Vector3(2.4, 0.14, 10), 0.0, "andar")
 	walker.visible = false
+	walker_player = walker.find_child("AnimationPlayer", true, false) as AnimationPlayer
 
 
 func _update_walk(delta: float) -> void:
@@ -2197,9 +2402,8 @@ func _update_walk(delta: float) -> void:
 				walker.global_position.z = c.y + signf(dz if dz != 0.0 else 1.0) * (r.size.y * 0.5 + 0.45)
 	walker.global_position.y = 0.14
 	walker.rotation.y = walk_heading
-	var player := walker.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if player != null:
-		player.speed_scale = 1.6 if absf(move) > 0.05 else 0.25
+	if walker_player != null and is_instance_valid(walker_player):
+		walker_player.speed_scale = 1.6 if absf(move) > 0.05 else 0.25
 	var cam_target := walker.global_position + Vector3(0, 1.6, 0)
 	var cam_desired := walker.global_position - dir * 6.5 + Vector3(0, 3.0, 0)
 	camera.global_position = camera.global_position.lerp(cam_desired, clampf(delta * 4.0, 0.0, 1.0))
@@ -2219,7 +2423,7 @@ func _photo_mode() -> void:
 	await get_tree().process_frame
 	var path := life.capture_photo()
 	_set_state(state)
-	_popup("FOTO SALVA NO APARELHO" if path != "" else "FOTO FALHOU")
+	_popup("FOTO SALVA NO JOGO" if path != "" else "FOTO FALHOU")
 
 
 func _car_entry(car_id: String) -> Dictionary:
@@ -2268,5 +2472,6 @@ func _apply_car_model(car_id: String) -> void:
 	model.rotation.y = PI
 	visual_root.add_child(model)
 	visual_root.move_child(model, 0)
+	_sync_car_addons(String(entry["path"]))
 	if tuning != null:
 		tuning.refresh_paint_materials()

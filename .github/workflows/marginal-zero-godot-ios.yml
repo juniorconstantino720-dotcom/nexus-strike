@@ -22,6 +22,10 @@ jobs:
     timeout-minutes: 60
     env:
       BUNDLE_ID: com.junior9yz.marginalzero
+      # Fonte unica do numero da build: gera versao 0.1.N, build N,
+      # tag godot-build-N e a source pareada. Subir +1 a cada build nova
+      # (retry da mesma build mantem o numero, sem desencontrar a source).
+      BUILD_NUMBER: "24"
       GODOT_VERSION: 4.8-stable
       GODOT_TEMPLATES: 4.8.stable
       PROJECT_DIR: godot/marginal-zero-godot
@@ -53,8 +57,10 @@ jobs:
       - name: Importar projeto e exportar Xcode
         run: |
           set -euo pipefail
-          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.1.${{ github.run_number }}\"/" "$PROJECT_DIR/export_presets.cfg"
-          sed -i '' "s/application\/version=\".*\"/application\/version=\"${{ github.run_number }}\"/" "$PROJECT_DIR/export_presets.cfg"
+          sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.1.$BUILD_NUMBER\"/" "$PROJECT_DIR/export_presets.cfg"
+          sed -i '' "s/application\/version=\".*\"/application\/version=\"$BUILD_NUMBER\"/" "$PROJECT_DIR/export_presets.cfg"
+          grep -q "application/short_version=\"0.1.$BUILD_NUMBER\"" "$PROJECT_DIR/export_presets.cfg" || { echo "::error::short_version nao virou 0.1.$BUILD_NUMBER"; exit 1; }
+          grep -q "application/version=\"$BUILD_NUMBER\"" "$PROJECT_DIR/export_presets.cfg" || { echo "::error::version nao virou $BUILD_NUMBER"; exit 1; }
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import
           for script in "$PROJECT_DIR"/scripts/*.gd; do
             "$GODOT_BIN" --headless --path "$PROJECT_DIR" --check-only --script "res://scripts/$(basename "$script")"
@@ -64,13 +70,15 @@ jobs:
             echo "::error::Smoke test Godot encontrou erro de script/recurso"
             exit 1
           fi
+          # Testes de regressao: multi-touch do HUD e re no 2o toque do freio.
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" res://tests/multitouch_test.tscn
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" res://tests/reverse_test.tscn
           mkdir -p build/ios
           "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "iOS" "$PWD/build/ios/MarginalZeroGodot.xcodeproj"
-          # Sem overlay de debug/Game Mode na tela do aparelho.
-          find build/ios -name "Info.plist" -print0 | while IFS= read -r -d '' plist; do
-            /usr/libexec/PlistBuddy -c "Delete :LSSupportsGameMode" "$plist" 2>/dev/null || true
-            /usr/libexec/PlistBuddy -c "Delete :GCSupportsGameMode" "$plist" 2>/dev/null || true
-          done
+          # NAO apagar LSSupportsGameMode/GCSupportsGameMode: sem a chave o
+          # iOS mostra texto de debug/Game Mode sobre o jogo. A chave e
+          # gravada como true no .app final antes de assinar (passo abaixo)
+          # e conferida na IPA pronta; se sumir, a build falha.
           test -d build/ios/MarginalZeroGodot.xcodeproj
           xcodebuild -list -project build/ios/MarginalZeroGodot.xcodeproj
 
@@ -124,6 +132,11 @@ jobs:
           test -n "$APP_PATH"
           ACTUAL_BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")"
           test "$ACTUAL_BUNDLE" = "$BUNDLE_ID" || { echo "::error::Bundle gerado $ACTUAL_BUNDLE != $BUNDLE_ID"; exit 1; }
+          # Game Mode ligado no .app final, antes da assinatura do export.
+          /usr/libexec/PlistBuddy -c "Set :LSSupportsGameMode true" "$APP_PATH/Info.plist" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :LSSupportsGameMode bool true" "$APP_PATH/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsGameMode' "$APP_PATH/Info.plist")" = "true" \
+            || { echo "::error::LSSupportsGameMode nao ficou true no .app"; exit 1; }
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -146,7 +159,20 @@ jobs:
           APP_CHECK="$(find "$RUNNER_TEMP/ipa-check/Payload" -maxdepth 1 -name '*.app' | head -n 1)"
           codesign --verify --deep --strict --verbose=2 "$APP_CHECK"
           test -s "$APP_CHECK/embedded.mobileprovision"
+          # Conferencia final da IPA: bundle, versao/build internos e Game
+          # Mode tem que bater com a source que sera publicada. Divergiu,
+          # a build falha aqui e nada e publicado desencontrado.
+          IPA_BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_CHECK/Info.plist")"
+          IPA_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_CHECK/Info.plist")"
+          IPA_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_CHECK/Info.plist")"
+          IPA_GAMEMODE="$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsGameMode' "$APP_CHECK/Info.plist" 2>/dev/null || echo MISSING)"
+          echo "IPA: bundle=$IPA_BUNDLE versao=$IPA_VERSION build=$IPA_BUILD LSSupportsGameMode=$IPA_GAMEMODE"
+          test "$IPA_BUNDLE" = "$BUNDLE_ID" || { echo "::error::Bundle da IPA $IPA_BUNDLE != $BUNDLE_ID"; exit 1; }
+          test "$IPA_VERSION" = "0.1.$BUILD_NUMBER" || { echo "::error::Versao interna $IPA_VERSION != 0.1.$BUILD_NUMBER"; exit 1; }
+          test "$IPA_BUILD" = "$BUILD_NUMBER" || { echo "::error::Build interno $IPA_BUILD != $BUILD_NUMBER"; exit 1; }
+          test "$IPA_GAMEMODE" = "true" || { echo "::error::LSSupportsGameMode=$IPA_GAMEMODE na IPA final (debug na tela)"; exit 1; }
           ls -lh build/com.junior9yz.marginalzero.ipa
+          stat -f "IPA bytes: %z" build/com.junior9yz.marginalzero.ipa
 
       - name: Limpar material de assinatura
         if: always()
@@ -159,13 +185,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="godot-build-${{ github.run_number }}"
+          TAG="godot-build-$BUILD_NUMBER"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" build/com.junior9yz.marginalzero.ipa --clobber
           else
             gh release create "$TAG" build/com.junior9yz.marginalzero.ipa \
               --target "$GITHUB_SHA" \
-              --title "Marginal Zero: Noite Sem Lei ${{ github.run_number }}" \
+              --title "Marginal Zero: Noite Sem Lei $BUILD_NUMBER" \
               --notes "Marginal Zero: Noite Sem Lei (Godot, offline). Bundle com.junior9yz.marginalzero. Instalar pelo Junior IPAS."
           fi
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) bytes"'

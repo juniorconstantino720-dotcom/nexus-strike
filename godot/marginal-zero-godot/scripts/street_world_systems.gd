@@ -68,7 +68,7 @@ signal service_station_used
 @export var traffic_accel: float = 3.2 ## m/s² acelerando até a velocidade de cruzeiro.
 @export var traffic_brake: float = 9.0 ## m/s² freando por obstáculo à frente.
 ## Máscara de colisão do RayCast3D frontal dos agentes (corpos).
-@export_flags_3d_physics var traffic_ray_mask: int = 1
+@export_flags_3d_physics var traffic_ray_mask: int = 3 # mundo (1) + jogador (2)
 
 @export_group("Jogador")
 ## Se true, atualiza sozinho no _physics_process quando o main não chama
@@ -205,7 +205,8 @@ func create_event_areas(checkpoints: Array, drift_center: Vector3, radar_pos: Ve
 	_drift_inside = false
 	_drift_pending_points = 0.0
 	if drift_center.is_finite():
-		_make_area(drift_center, drift_zone_radius, _mat_drift, "DriftZone", "DRIFT")
+		# Disco visual menor que o raio de pontuacao (38 m cobria a rua toda).
+		_make_area(drift_center, 16.0, _mat_drift, "DriftZone", "DRIFT")
 
 	_radar_pos = radar_pos
 	_radar_inside = false
@@ -247,15 +248,36 @@ func register_traffic_agent(agent: Node3D, points: Array, speed: float, loop_rou
 
 	var curve := Curve3D.new()
 	curve.bake_interval = 2.0
+	var local_points: Array[Vector3] = []
 	for item: Variant in points:
 		var pos: Variant = _as_vector3(item)
 		if pos != null:
-			curve.add_point(_to_local(pos))
-	if curve.point_count < 2:
+			local_points.append(_to_local(pos))
+	if local_points.size() < 2:
 		return
-	if loop_route:
-		# Fecha o circuito ligando o último ponto de volta ao primeiro.
-		curve.add_point(curve.get_point_position(0))
+	if loop_route and local_points.size() >= 3:
+		# Cantos arredondados: handle de entrada/saida na direcao dos
+		# vizinhos, senao o PathFollow gira 90 graus de uma vez na esquina.
+		var count := local_points.size()
+		for i in count:
+			var prev: Vector3 = local_points[(i - 1 + count) % count]
+			var next: Vector3 = local_points[(i + 1) % count]
+			var here: Vector3 = local_points[i]
+			# Teto no handle: sem ele, esquina de circuito longo cortava
+			# dezenas de metros por dentro do quarteirao/predio.
+			var handle_len := minf(minf(here.distance_to(prev), here.distance_to(next)) * 0.28, 7.0)
+			curve.add_point(here, (prev - here).normalized() * handle_len,
+				(next - here).normalized() * handle_len)
+		var close_len := minf(minf(local_points[0].distance_to(local_points[count - 1]),
+			local_points[0].distance_to(local_points[1])) * 0.28, 7.0)
+		curve.add_point(local_points[0],
+			(local_points[count - 1] - local_points[0]).normalized() * close_len,
+			(local_points[1] - local_points[0]).normalized() * close_len)
+	else:
+		for p in local_points:
+			curve.add_point(p)
+		if loop_route:
+			curve.add_point(curve.get_point_position(0))
 
 	var path := Path3D.new()
 	path.name = "TrafficPath%d" % _traffic.size()
@@ -476,9 +498,9 @@ func _update_service(pos: Vector3) -> void:
 		return
 	var inside: bool = _horizontal_distance(pos, _service_pos) <= service_radius
 	if inside and not _service_inside:
-		# Só "usa" o posto se houver o que reparar/abastecer.
+		# So avisa que chegou ao posto. Reparar/abastecer e acao paga do
+		# jogador no botao de interacao; passar perto nao conserta de graca.
 		if fuel < max_fuel - 0.5 or damage > 0.5:
-			repair_and_refuel()
 			service_station_used.emit()
 	_service_inside = inside
 
@@ -523,11 +545,16 @@ func _update_traffic(delta: float) -> void:
 		if ray != null and ray.enabled:
 			ray.force_raycast_update()
 			if ray.is_colliding():
-				var hit_dist: float = _global_pos(ray).distance_to(ray.get_collision_point())
-				if hit_dist < 4.5:
-					target_speed = 0.0
-				elif hit_dist < 9.0:
-					target_speed = minf(target_speed, cruise * 0.35)
+				# So freia pelo jogador (camada 2). Parede/guard-rail da
+				# propria rota (camada 1) nao pode travar o agente p/ sempre
+				# no meio da curva de retorno.
+				var collider := ray.get_collider() as CollisionObject3D
+				if collider != null and (collider.collision_layer & 2) != 0:
+					var hit_dist: float = _global_pos(ray).distance_to(ray.get_collision_point())
+					if hit_dist < 4.5:
+						target_speed = 0.0
+					elif hit_dist < 9.0:
+						target_speed = minf(target_speed, cruise * 0.35)
 
 		# Rede de segurança: jogador bem à frente mesmo sem corpo no ray.
 		if _player != null:
@@ -539,6 +566,30 @@ func _update_traffic(delta: float) -> void:
 				fwd.y = 0.0
 				if fwd.length_squared() > 0.001 and fwd.normalized().dot(to_player / dist) > 0.72:
 					target_speed = 0.0 if dist < 5.0 else minf(target_speed, cruise * 0.3)
+
+		# Nao atravessa outro agente: se ha carro logo a frente na mesma
+		# faixa, acompanha a velocidade dele (ou para, se colado).
+		var my_pos: Vector3 = _global_pos(agent)
+		var my_fwd: Vector3 = -_global_basis(agent).z
+		my_fwd.y = 0.0
+		if my_fwd.length_squared() > 0.001:
+			my_fwd = my_fwd.normalized()
+			for other in _traffic:
+				if other == entry:
+					continue
+				var other_agent: Node3D = other["agent"]
+				if other_agent == null or not is_instance_valid(other_agent) or not other_agent.visible:
+					continue
+				var to_other: Vector3 = _global_pos(other_agent) - my_pos
+				to_other.y = 0.0
+				var ahead: float = to_other.dot(my_fwd)
+				if ahead > 0.5 and ahead < 8.0:
+					var lateral: float = absf(to_other.dot(Vector3(-my_fwd.z, 0.0, my_fwd.x)))
+					if lateral < 1.7:
+						if ahead < 4.6:
+							target_speed = 0.0
+						else:
+							target_speed = minf(target_speed, float(other["speed"]) * 0.92 + 0.4)
 
 		var speed: float = entry["speed"]
 		var step: float = (traffic_brake if target_speed < speed else traffic_accel) * delta
@@ -720,7 +771,7 @@ func _make_label(text: String, mat: Material) -> Label3D:
 	label.outline_size = 12
 	label.outline_modulate = Color(0.02, 0.05, 0.12, 0.9)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
+	label.no_depth_test = false # nao atravessa predio: le ao se aproximar
 	label.position.y = 7.5
 	if mat is StandardMaterial3D:
 		label.modulate = (mat as StandardMaterial3D).albedo_color.lightened(0.35)
