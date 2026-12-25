@@ -25,7 +25,7 @@ jobs:
       GODOT_VERSION: 4.8-stable
       GODOT_TEMPLATES: 4.8.stable
       PROJECT_DIR: godot/nexus-strike-godot
-      BUILD_NUMBER: "365"
+      BUILD_NUMBER: "366"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -56,7 +56,11 @@ jobs:
           set -euo pipefail
           sed -i '' "s/application\/short_version=\".*\"/application\/short_version=\"0.2.${BUILD_NUMBER}\"/" "$PROJECT_DIR/export_presets.cfg"
           sed -i '' "s/application\/version=\".*\"/application\/version=\"${BUILD_NUMBER}\"/" "$PROJECT_DIR/export_presets.cfg"
-          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --import 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          if grep -E "SCRIPT ERROR|Failed loading resource|Can't open file" "$RUNNER_TEMP/godot-import.log"; then
+            echo "::error::Import Godot encontrou erro de script/recurso"
+            exit 1
+          fi
           for script in "$PROJECT_DIR"/scripts/*.gd; do
             "$GODOT_BIN" --headless --path "$PROJECT_DIR" --check-only --script "res://scripts/$(basename "$script")"
           done
@@ -92,6 +96,17 @@ jobs:
           TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
           PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
           test "${PROFILE_APP_ID#*.}" = "$BUNDLE_ID" || { echo "::error::Profile de outro bundle: $PROFILE_APP_ID"; exit 1; }
+          python3 - "$RUNNER_TEMP/profile.plist" <<'PYEOF'
+          import plistlib, sys
+          from datetime import datetime, timezone
+          with open(sys.argv[1], "rb") as f:
+              profile = plistlib.load(f)
+          expira = profile["ExpirationDate"].replace(tzinfo=timezone.utc)
+          print(f"Profile expira em: {expira.isoformat()}")
+          if expira <= datetime.now(timezone.utc):
+              print("::error::Provisioning profile EXPIRADO. Gerar .p12 + .mobileprovision novos e atualizar os secrets IOS_P12_BASE64 / IOS_PROVISIONING_PROFILE_BASE64 / IOS_P12_PASSWORD antes de buildar.")
+              sys.exit(1)
+          PYEOF
           security create-keychain -p "nexus-godot-ci" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "nexus-godot-ci" "$KEYCHAIN_PATH"

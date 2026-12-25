@@ -2,14 +2,19 @@ extends Node3D
 # NEXUS STRIKE (Godot) - FPS mobile, identidade propria.
 # Bundle sempre com.nexusstrike.game. Sem haptics. Login nao alterado (perfil local).
 
-# Grip medido dos bounds dos GLBs (eixo longo X ~1.9u, sem rig/clips: animacao procedural).
+# Bounds medidos dos GLBs (comprimento X ~1.90u em todas; alturas SMG 0.77, AWP 0.38,
+# pistola 1.27). Boca: SMG em +X (cano fino x +0.47..+0.71); AWP e pistola em -X
+# (cano fino x -0.95..-0.47 / grip descendo em x +0.47..+0.95). Por isso rot_y difere:
+# com 90 graus para todas, AWP/pistola apontavam para a camera. Escala menor que a 365
+# (SMG tinha 0.48m de altura, pistola 0.53m) mantendo o grip no mesmo ponto das maos:
+# centro_z = grip_z - 0.55 * escala. Sem rig/clips nas armas: animacao procedural.
 const WEAPONS := [
-	{"nome":"SMG NEXUS","file":"res://assets/smg.glb","dano":18,"rpm":720.0,"pente":32,"reserva":128,"recarga":1.6,"zoom":55.0,"escala":0.62,"auto":true,"pos":Vector3(0,-0.01,-0.30),"maos_pos":Vector3(-0.03,-0.17,0.06),"maos_esc":0.165},
-	{"nome":"AWP NEXUS","file":"res://assets/awp.glb","dano":95,"rpm":42.0,"pente":5,"reserva":25,"recarga":2.6,"zoom":32.0,"escala":0.72,"auto":false,"pos":Vector3(0,0.01,-0.36),"maos_pos":Vector3(-0.04,-0.16,0.05),"maos_esc":0.165},
-	{"nome":"PISTOLA NEXUS","file":"res://assets/pistola.glb","dano":30,"rpm":380.0,"pente":12,"reserva":60,"recarga":1.3,"zoom":58.0,"escala":0.42,"auto":false,"pos":Vector3(0,-0.02,-0.24),"maos_pos":Vector3(-0.02,-0.14,0.05),"maos_esc":0.15},
-	{"nome":"FACA NEXUS","file":"","dano":55,"rpm":110.0,"pente":0,"reserva":0,"recarga":0.0,"zoom":70.0,"escala":1.0,"auto":false,"pos":Vector3(0.02,-0.04,-0.30),"maos_pos":Vector3(-0.01,-0.13,0.05),"maos_esc":0.14},
+	{"nome":"SMG NEXUS","file":"res://assets/smg.glb","dano":18,"rpm":720.0,"pente":32,"reserva":128,"recarga":1.6,"zoom":55.0,"escala":0.46,"rot_y":90.0,"dispersao":0.014,"auto":true,"pos":Vector3(0,-0.01,-0.21),"maos_pos":Vector3(-0.03,-0.15,0.06),"maos_esc":0.145},
+	{"nome":"AWP NEXUS","file":"res://assets/awp.glb","dano":95,"rpm":42.0,"pente":5,"reserva":25,"recarga":2.6,"zoom":32.0,"escala":0.56,"rot_y":-90.0,"dispersao":0.022,"auto":false,"pos":Vector3(0,0.01,-0.27),"maos_pos":Vector3(-0.04,-0.14,0.05),"maos_esc":0.145},
+	{"nome":"PISTOLA NEXUS","file":"res://assets/pistola.glb","dano":30,"rpm":380.0,"pente":12,"reserva":60,"recarga":1.3,"zoom":58.0,"escala":0.32,"rot_y":-90.0,"dispersao":0.011,"auto":false,"pos":Vector3(0,-0.02,-0.19),"maos_pos":Vector3(-0.02,-0.13,0.05),"maos_esc":0.135},
+	{"nome":"FACA NEXUS","file":"","dano":55,"rpm":110.0,"pente":0,"reserva":0,"recarga":0.0,"zoom":70.0,"escala":1.0,"rot_y":0.0,"dispersao":0.0,"auto":false,"pos":Vector3(0.02,-0.04,-0.30),"maos_pos":Vector3(-0.01,-0.13,0.05),"maos_esc":0.13},
 ]
-var estado := "lobby" # lobby | partida | fim
+var estado := "lobby" # lobby | partida | pausa | fim
 var modo := "mata" # mata | defesa | treino
 var arma_idx := 0
 var municao := 32
@@ -47,7 +52,14 @@ var muzzle: OmniLight3D
 var lobby_root: Node3D
 var mundo: Node3D
 var operador: Node3D
+var arma_lobby: Node3D
 var bots: Array = []
+var obstaculos: Array = [] # Rect2 no plano XZ (conteineres), p/ spawn sem nascer dentro
+var _mat_cache := {}
+var _box_mesh: BoxMesh
+var _tracer_mat: StandardMaterial3D
+var _ui_cache := {}
+var _mira_estado := ""
 var tracers: Array = []
 var rng := RandomNumberGenerator.new()
 
@@ -62,6 +74,11 @@ var botoes_hud: Array = [] # {rect, id, label}
 var toques := {} # index -> {pos, tipo}
 var joy_vec := Vector2.ZERO
 var joy_centro := Vector2.ZERO
+var joy_ativo := false
+var joy_base: Label
+var joy_knob: Label
+var dano_rect: ColorRect
+var scope_rect: ColorRect
 var atirando := false
 var audio_pool: Array = []
 var audio_idx := 0
@@ -81,6 +98,9 @@ func _ready() -> void:
 		ap.bus = "Master"
 		add_child(ap)
 		audio_pool.append(ap)
+	for tipo in ["smg","awp","pistola","faca","recarga_ini","recarga_fim","troca","hit","headshot","abate","vazio","passo","bot_tiro","clique","dano","pulo","vitoria","derrota"]:
+		sons_cache[tipo] = _gerar_som(tipo)
+	get_viewport().size_changed.connect(_desenhar_botoes)
 	_mostrar_lobby()
 
 func _mat(c: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
@@ -106,7 +126,7 @@ func _ambiente() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.glow_enabled = true
+	env.glow_enabled = false # glow custa caro no mobile; emissao continua visivel
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.7, 0.82)
 	env.fog_density = 0.004
@@ -117,29 +137,41 @@ func _ambiente() -> void:
 	sol.light_energy = 1.35
 	sol.light_color = Color(1, 0.93, 0.82)
 	sol.shadow_enabled = true
-	sol.directional_shadow_max_distance = 140.0
+	sol.directional_shadow_max_distance = 90.0
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sol)
 
 func _box(pai: Node, pos: Vector3, tam: Vector3, cor: Color, colide := true, rough := 0.85) -> MeshInstance3D:
+	# Mesh unitaria e material em cache: antes cada caixa criava BoxMesh + material
+	# novos (~150 materiais), trocando estado de render a cada draw call.
+	if _box_mesh == null:
+		_box_mesh = BoxMesh.new()
+		_box_mesh.size = Vector3.ONE
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = tam
-	bm.material = _pbr(cor.lightened(0.25), 1.6)
-	mi.mesh = bm
+	mi.mesh = _box_mesh
+	mi.material_override = _pbr(cor.lightened(0.25), 1.6)
+	mi.scale = tam
 	mi.position = pos
 	pai.add_child(mi)
 	if colide:
-		var sb := StaticBody3D.new()
-		sb.position = pos
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = tam
-		cs.shape = bs
-		sb.add_child(cs)
-		pai.add_child(sb)
+		_colisao(pai, pos, tam)
 	return mi
 
+func _colisao(pai: Node, pos: Vector3, tam: Vector3, rot_y := 0.0) -> void:
+	var sb := StaticBody3D.new()
+	sb.position = pos
+	sb.rotation.y = rot_y
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = tam
+	cs.shape = bs
+	sb.add_child(cs)
+	pai.add_child(sb)
+
 func _pbr(cor: Color, uv := 2.0) -> StandardMaterial3D:
+	var chave := str(cor) + "|" + str(uv)
+	if _mat_cache.has(chave):
+		return _mat_cache[chave]
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load("res://assets/asfalto-Color.jpg")
 	m.normal_enabled = true
@@ -148,7 +180,16 @@ func _pbr(cor: Color, uv := 2.0) -> StandardMaterial3D:
 	m.uv1_scale = Vector3(uv, uv, 1)
 	m.albedo_color = cor
 	m.roughness = 0.92
+	_mat_cache[chave] = m
 	return m
+
+func _pos_livre(p: Vector3, margem: float) -> bool:
+	if abs(p.x) > 50.0 or abs(p.z) > 50.0:
+		return false
+	for r in obstaculos:
+		if r.grow(margem).has_point(Vector2(p.x, p.z)):
+			return false
+	return true
 
 func _tingir(n: Node, cor: Color) -> void:
 	if n is MeshInstance3D:
@@ -165,6 +206,10 @@ func _tingir(n: Node, cor: Color) -> void:
 
 func _glb(path: String, escala: float) -> Node3D:
 	var ps: PackedScene = load(path)
+	if ps == null:
+		# Asset faltando nao pode derrubar o jogo inteiro em cascata de Nil.
+		push_error("Asset nao carregou: " + path)
+		return Node3D.new()
 	var n: Node3D = ps.instantiate()
 	n.scale = Vector3.ONE * escala
 	return n
@@ -203,6 +248,7 @@ func _mapa() -> void:
 	for i in conts.size():
 		var c = conts[i]
 		var tam := Vector3(12, 3.2, 3) if c[2] == 0 else Vector3(3, 3.2, 12)
+		obstaculos.append(Rect2(c[0] - tam.x / 2.0, c[1] - tam.z / 2.0, tam.x, tam.z))
 		_box(mundo, Vector3(c[0], 1.6, c[1]), tam, cores[i % cores.size()], true, 0.6)
 		_box(mundo, Vector3(c[0], 3.35, c[1]), tam + Vector3(0.2, 0.15, 0.2), cores[i % cores.size()].darkened(0.3), false, 0.6)
 		for r in 7:
@@ -210,13 +256,18 @@ func _mapa() -> void:
 			var rp := Vector3(c[0] + off, 1.6, c[1] + 1.53) if c[2] == 0 else Vector3(c[0] + 1.53, 1.6, c[1] + off)
 			var rt := Vector3(0.18, 3.0, 0.08) if c[2] == 0 else Vector3(0.08, 3.0, 0.18)
 			_box(mundo, rp, rt, cores[i % cores.size()].darkened(0.35), false, 0.55)
-	# Caixas e barreiras
+	# Caixas: nunca dentro de conteiner nem em cima do spawn (antes nasciam dentro)
 	for i in 26:
-		var x := rng.randf_range(-48, 48)
-		var z := rng.randf_range(-48, 48)
-		if abs(x) < 5 and z > 30: continue
+		var pos := Vector3.ZERO
+		var ok := false
+		for tentativa in 10:
+			pos = Vector3(rng.randf_range(-48, 48), 0, rng.randf_range(-48, 48))
+			if _pos_livre(pos, 1.6) and pos.distance_to(Vector3(0, 0, 42)) > 8.0:
+				ok = true
+				break
+		if not ok: continue
 		var s := rng.randf_range(1.2, 2.4)
-		_box(mundo, Vector3(x, s/2, z), Vector3(s, s, s), Color(0.55,0.45,0.3).darkened(rng.randf()*0.25))
+		_box(mundo, Vector3(pos.x, s / 2.0, pos.z), Vector3(s, s, s), Color(0.55,0.45,0.3).darkened(rng.randf()*0.25))
 	# Torres de vigia
 	for tp in [Vector3(-40,0,-40), Vector3(40,0,-40), Vector3(-40,0,36), Vector3(40,0,36)]:
 		_box(mundo, tp + Vector3(0,3,0), Vector3(1,6,1), Color(0.35,0.3,0.28))
@@ -227,19 +278,37 @@ func _mapa() -> void:
 		var b := _glb("res://assets/kenney/building-a.glb", 6.0)
 		b.position = Vector3(-60 + i*24, 0, -72)
 		b.rotation.y = rng.randf_range(-0.2, 0.2)
-		_tingir(b, [Color(0.55,0.62,0.75), Color(0.72,0.58,0.48), Color(0.5,0.6,0.55)][i % 3])
+		# Tinta clara: multiplica a paleta colormap sem apagar janela/parede.
+		_tingir(b, [Color(0.82,0.9,1.0), Color(1.0,0.88,0.78), Color(0.84,0.98,0.9)][i % 3])
 		mundo.add_child(b)
+	# Props Kenney medidos: arvore 0.77u, cone 0.094u, dumpster 0.25u, barreira 0.13u.
+	# Nas escalas da 365 viravam miniatura (cone de 15cm, dumpster de 50cm).
 	for i in 8:
-		var t := _glb("res://assets/kenney/tree-large.glb", 2.2)
-		t.position = Vector3(rng.randf_range(-50,50), 0, rng.randf_range(-50,50))
+		var pos := Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50))
+		if not _pos_livre(pos, 1.8) or pos.distance_to(Vector3(0, 0, 42)) < 9.0: continue
+		var t := _glb("res://assets/kenney/tree-large.glb", 4.4) # ~3.4m
+		t.position = pos
+		t.rotation.y = rng.randf_range(0, TAU)
 		mundo.add_child(t)
+		_colisao(mundo, pos + Vector3(0, 1.1, 0), Vector3(0.45, 2.2, 0.45))
 	for i in 10:
-		var cone := _glb("res://assets/kenney/construction-cone.glb", 1.6)
-		cone.position = Vector3(rng.randf_range(-45,45), 0, rng.randf_range(-45,45))
+		var pos := Vector3(rng.randf_range(-45, 45), 0, rng.randf_range(-45, 45))
+		if not _pos_livre(pos, 0.6): continue
+		var cone := _glb("res://assets/kenney/construction-cone.glb", 4.0) # ~0.38m
+		cone.position = pos
 		mundo.add_child(cone)
-	var dump := _glb("res://assets/kenney/dumpster.glb", 2.0)
-	dump.position = Vector3(-24, 0, -34)
+	for i in 6:
+		var pos := Vector3(rng.randf_range(-44, 44), 0, rng.randf_range(-44, 30))
+		if not _pos_livre(pos, 2.0) or pos.distance_to(Vector3(0, 0, 42)) < 10.0: continue
+		var bar := _glb("res://assets/kenney/construction-barrier.glb", 7.0) # ~0.95x0.91x1.58m
+		bar.position = pos
+		bar.rotation.y = rng.randf_range(0, TAU)
+		mundo.add_child(bar)
+		_colisao(mundo, pos + Vector3(0, 0.45, 0), Vector3(0.95, 0.91, 1.58), bar.rotation.y)
+	var dump := _glb("res://assets/kenney/dumpster.glb", 4.2) # ~1.6x1.05x1.55m
+	dump.position = Vector3(-24, 0.19, -34) # min.y do GLB e -0.045: compensa p/ nao afundar
 	mundo.add_child(dump)
+	_colisao(mundo, Vector3(-24, 0.52, -34), Vector3(1.6, 1.05, 1.55))
 	# Letreiro
 	var letreiro := Label3D.new()
 	letreiro.text = "NEXUS STRIKE"
@@ -266,10 +335,13 @@ func _jogador() -> void:
 	add_child(player)
 	# Viewmodel: maos + arma reaproveitados
 	viewmodel = Node3D.new()
-	viewmodel.position = Vector3(0.27, -0.27, -0.62)
+	viewmodel.position = Vector3(0.24, -0.25, -0.58)
 	cam.add_child(viewmodel)
-	maos_node = _glb("res://assets/maos-fps.glb", 0.15)
-	maos_node.rotation_degrees = Vector3(0, 180, 0)
+	# Maos medidas: dedos no centro em z -0.92..-0.40, antebracos nas laterais ate
+	# z +0.93. Ou seja, ja vem em convencao FPS (dedos p/ frente, antebraco p/ a
+	# camera); a rotacao Y 180 da 365 invertia isso. Sem rotacao Y.
+	maos_node = _glb("res://assets/maos-fps.glb", 0.145)
+	maos_node.rotation_degrees = Vector3(-8, 0, 0)
 	viewmodel.add_child(maos_node)
 	muzzle = OmniLight3D.new()
 	muzzle.light_color = Color(1, 0.7, 0.3)
@@ -288,6 +360,9 @@ func _trocar_arma(idx: int) -> void:
 	troca_t = 0.34
 	ads = false
 	atirando = false
+	recarregando = 0.0 # trocar cancela a recarga sem perder municao guardada
+	if msg == "RECARREGANDO...":
+		msg_t = 0.0
 
 func _aplicar_arma(idx: int) -> void:
 	arma_idx = idx
@@ -297,7 +372,7 @@ func _aplicar_arma(idx: int) -> void:
 		arma_node = _faca()
 	else:
 		arma_node = _glb(w.file, w.escala)
-		arma_node.rotation_degrees = Vector3(0, 90, 0)
+		arma_node.rotation_degrees = Vector3(0, w.rot_y, 0)
 	arma_node.position = w.pos
 	viewmodel.add_child(arma_node)
 	maos_node.position = w.maos_pos
@@ -351,19 +426,19 @@ func _lobby() -> void:
 	for i in 4:
 		var b := _glb("res://assets/kenney/building-a.glb", 7.0)
 		b.position = Vector3(-18 + i * 13, 0, 24)
-		_tingir(b, [Color(0.5,0.6,0.78), Color(0.75,0.6,0.5), Color(0.48,0.62,0.58), Color(0.65,0.62,0.7)][i % 4])
+		_tingir(b, [Color(0.82,0.9,1.0), Color(1.0,0.88,0.78), Color(0.84,0.98,0.9), Color(0.92,0.9,1.0)][i % 4])
 		lobby_root.add_child(b)
+	var jm := BoxMesh.new()
+	jm.size = Vector3(0.9, 0.55, 0.06)
+	var jmat := StandardMaterial3D.new()
+	jmat.albedo_color = Color(1, 0.78, 0.42)
+	jmat.emission_enabled = true
+	jmat.emission = Color(1, 0.68, 0.3)
+	jmat.emission_energy_multiplier = 1.6
+	jm.material = jmat
 	for jx in 9:
 		for jy in 2:
 			var jan := MeshInstance3D.new()
-			var jm := BoxMesh.new()
-			jm.size = Vector3(0.9, 0.55, 0.06)
-			var jmat := StandardMaterial3D.new()
-			jmat.albedo_color = Color(1, 0.78, 0.42)
-			jmat.emission_enabled = true
-			jmat.emission = Color(1, 0.68, 0.3)
-			jmat.emission_energy_multiplier = 1.6
-			jm.material = jmat
 			jan.mesh = jm
 			jan.position = Vector3(-3.4 + jx * 1.5, 2.1 + jy * 0.95, 33.05)
 			lobby_root.add_child(jan)
@@ -386,10 +461,7 @@ func _lobby() -> void:
 				anim_op.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 				anim_op.play(clip)
 				break
-	var arma_lobby := _glb("res://assets/smg.glb", 0.42)
-	arma_lobby.position = Vector3(0.22, 1.05, 0.34)
-	arma_lobby.rotation_degrees = Vector3(0, 90, 0)
-	operador.add_child(arma_lobby)
+	_atualizar_arma_lobby()
 	_box(lobby_root, Vector3(2.6, 0.12, 36.8), Vector3(3.4, 0.24, 3.4), Color(0.08,0.11,0.18), false, 0.35)
 	var foco := SpotLight3D.new()
 	foco.position = Vector3(2.6, 6.5, 40.5)
@@ -398,6 +470,28 @@ func _lobby() -> void:
 	foco.light_color = Color(1, 0.85, 0.7)
 	foco.spot_range = 14.0
 	lobby_root.add_child(foco)
+
+func _atualizar_arma_lobby() -> void:
+	# Operador de frente p/ a camera (+Z local). Boca da arma apontando p/ frente e
+	# esquerda do operador (perfil visivel, nao enterrada no peito nem p/ tras):
+	# direcao local da boca (-0.75, 0, 0.66). SMG boca +X -> rot_y -139; AWP/pistola
+	# boca -X -> rot_y 41; faca lamina -Z -> rot_y 131. Centro = grip - dir*0.55*esc.
+	if arma_lobby:
+		arma_lobby.queue_free()
+	var w = WEAPONS[arma_idx]
+	var dir_boca := Vector3(-0.75, 0, 0.66).normalized()
+	var grip := Vector3(0.22, 1.04, 0.28)
+	if w.file == "":
+		arma_lobby = _faca()
+		arma_lobby.scale = Vector3.ONE * 1.5
+		arma_lobby.rotation_degrees = Vector3(0, 131, 0)
+		arma_lobby.position = grip - dir_boca * 0.1
+	else:
+		var esc_local: float = w.escala * 0.78 # operador tem escala 1.25 por cima
+		arma_lobby = _glb(w.file, esc_local)
+		arma_lobby.rotation_degrees = Vector3(0, -139.0 if w.rot_y > 0.0 else 41.0, 0)
+		arma_lobby.position = grip - dir_boca * (0.55 * esc_local) + Vector3(0, 0.05, 0)
+	operador.add_child(arma_lobby)
 
 func _label(txt: String, tam: int, cor := Color.WHITE) -> Label:
 	var l := Label.new()
@@ -414,12 +508,49 @@ func _label(txt: String, tam: int, cor := Color.WHITE) -> Label:
 func _ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
+	scope_rect = ColorRect.new()
+	scope_rect.color = Color(0, 0, 0, 0.38)
+	scope_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scope_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scope_rect.visible = false
+	ui.add_child(scope_rect)
+	dano_rect = ColorRect.new()
+	dano_rect.color = Color(0.85, 0.08, 0.05, 0)
+	dano_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dano_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(dano_rect)
 	lbl_titulo = _label("", 84, Color(1,0.48,0.1))
-	lbl_info = _label("", 34)
+	lbl_info = _label("", 32)
 	lbl_hud = _label("", 36)
 	lbl_msg = _label("", 44, Color(1,0.85,0.3))
 	lbl_mira = _label("+", 44, Color(0.4,1,0.6))
 	lbl_mira.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	joy_base = _label("○", 150, Color(1, 1, 1, 0.35))
+	joy_base.size = Vector2(170, 170)
+	joy_base.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	joy_base.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	joy_base.visible = false
+	joy_knob = _label("●", 62, Color(1, 1, 1, 0.6))
+	joy_knob.size = Vector2(80, 80)
+	joy_knob.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	joy_knob.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	joy_knob.visible = false
+
+func _set_text(l: Label, txt: String) -> void:
+	# Evita re-layout de Label a cada frame com o mesmo texto.
+	if _ui_cache.get(l, "") != txt:
+		_ui_cache[l] = txt
+		l.text = txt
+
+func _safe() -> Rect2:
+	# Safe area (notch/Dynamic Island) convertida p/ coordenadas do viewport.
+	var vp := _vp()
+	var win := Vector2(DisplayServer.window_get_size())
+	if win.x <= 0.0 or win.y <= 0.0:
+		return Rect2(Vector2.ZERO, vp)
+	var area := DisplayServer.get_display_safe_area()
+	var esc := Vector2(vp.x / win.x, vp.y / win.y)
+	return Rect2(Vector2(area.position) * esc, Vector2(area.size) * esc)
 
 func _vp() -> Vector2:
 	return get_viewport().get_visible_rect().size
@@ -431,21 +562,29 @@ func _desenhar_botoes() -> void:
 	botoes_lobby.clear()
 	botoes_hud.clear()
 	var s := _vp()
+	var safe := _safe()
 	if estado == "lobby":
 		var itens := [["▶ MATA-MATA (bots)","mata"],["🛡 DEFESA (ondas)","defesa"],["🎯 TREINO (alvos)","treino"],
 			["🔫 ARMA: " + WEAPONS[arma_idx].nome,"arma"],["👤 junior9yz  •  @junior9yz","perfil"]]
+		var larg: float = min(620.0, s.x * 0.44)
 		for i in itens.size():
-			var r := Rect2(60, 300 + i*118, 560, 96)
+			# 124px de altura = ~45pt no iPhone 13 (antes 96px = ~35pt, abaixo do minimo)
+			var r := Rect2(safe.position.x + 36, 268 + i * 140, larg, 124)
 			_botao(botoes_lobby, r, itens[i][0], itens[i][1], Color(0.08,0.14,0.28,0.92))
 	elif estado == "partida":
-		_botao(botoes_hud, Rect2(s.x-300, s.y-330, 240, 240), "FOGO", "fogo", Color(0.75,0.18,0.1,0.55))
-		_botao(botoes_hud, Rect2(s.x-560, s.y-300, 180, 180), "MIRA", "ads", Color(0.1,0.28,0.55,0.55))
-		_botao(botoes_hud, Rect2(s.x-330, s.y-560, 160, 160), "PULO", "pulo", Color(0.18,0.45,0.28,0.55))
-		_botao(botoes_hud, Rect2(s.x-560, s.y-540, 160, 130), "RECARGA", "recarga", Color(0.45,0.36,0.12,0.55))
-		_botao(botoes_hud, Rect2(s.x-250, 40, 190, 90), "ARMA", "arma", Color(0.1,0.14,0.28,0.85))
-		_botao(botoes_hud, Rect2(40, 40, 150, 90), "II", "pausa", Color(0.1,0.14,0.28,0.85))
+		var rx := safe.end.x - 24.0 # borda direita segura
+		var by := safe.end.y - 24.0 # borda inferior segura
+		_botao(botoes_hud, Rect2(rx - 240, by - 240, 240, 240), "FOGO", "fogo", Color(0.75,0.18,0.1,0.55))
+		_botao(botoes_hud, Rect2(rx - 500, by - 210, 180, 180), "MIRA", "ads", Color(0.1,0.28,0.55,0.55))
+		_botao(botoes_hud, Rect2(rx - 270, by - 470, 160, 160), "PULO", "pulo", Color(0.18,0.45,0.28,0.55))
+		_botao(botoes_hud, Rect2(rx - 500, by - 440, 180, 140), "RECARGA", "recarga", Color(0.45,0.36,0.12,0.55))
+		_botao(botoes_hud, Rect2(rx - 220, safe.position.y + 24, 220, 128), "ARMA", "arma", Color(0.1,0.14,0.28,0.85))
+		_botao(botoes_hud, Rect2(safe.position.x + 24, safe.position.y + 24, 160, 128), "II", "pausa", Color(0.1,0.14,0.28,0.85))
+	elif estado == "pausa":
+		_botao(botoes_lobby, Rect2(s.x/2 - 320, s.y/2 - 40, 640, 130), "▶ CONTINUAR", "continuar", Color(0.1,0.32,0.18,0.95))
+		_botao(botoes_lobby, Rect2(s.x/2 - 320, s.y/2 + 120, 640, 130), "SAIR P/ LOBBY", "lobby", Color(0.08,0.14,0.28,0.95))
 	elif estado == "fim":
-		_botao(botoes_lobby, Rect2(s.x/2-300, s.y/2+120, 600, 110), "VOLTAR AO LOBBY", "lobby", Color(0.08,0.14,0.28,0.95))
+		_botao(botoes_lobby, Rect2(s.x/2-320, s.y/2+120, 640, 130), "VOLTAR AO LOBBY", "lobby", Color(0.08,0.14,0.28,0.95))
 
 func _botao(lista: Array, r: Rect2, txt: String, id: String, cor: Color) -> void:
 	var l := _label(txt, 34 if txt.length() > 6 else 40)
@@ -463,8 +602,16 @@ func _botao(lista: Array, r: Rect2, txt: String, id: String, cor: Color) -> void
 	l.add_theme_stylebox_override("normal", sb)
 	lista.append({"rect":r, "id":id, "label":l})
 
+func _limpar_toques() -> void:
+	toques.clear()
+	joy_vec = Vector2.ZERO
+	joy_ativo = false
+	atirando = false
+
 func _mostrar_lobby() -> void:
 	estado = "lobby"
+	_limpar_toques()
+	ads = false
 	lobby_root.visible = true
 	viewmodel.visible = false
 	player.position = Vector3(-2.2, 1.1, 42)
@@ -476,6 +623,13 @@ func _mostrar_lobby() -> void:
 func _iniciar(m: String) -> void:
 	modo = m
 	estado = "partida"
+	_limpar_toques()
+	ads = false
+	recarregando = 0.0
+	tiro_cd = 0.0
+	recoil = 0.0
+	kick = 0.0
+	dano_flash = 0.0
 	lobby_root.visible = false
 	viewmodel.visible = true
 	vida = 100; pontos = 0; mortes = 0; onda = 1; tempo = 0
@@ -505,6 +659,27 @@ func _achar_anim(n: Node) -> AnimationPlayer:
 		if a: return a
 	return null
 
+func _spawn_pos_bot() -> Vector3:
+	for tentativa in 14:
+		var pos: Vector3
+		if modo == "treino":
+			pos = Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-38, -8))
+		else:
+			var ang := rng.randf_range(0, TAU)
+			var dist := rng.randf_range(26, 44)
+			pos = Vector3(sin(ang) * dist, 0, -abs(cos(ang)) * dist - 2)
+		if _pos_livre(pos, 1.2) and pos.distance_to(player.position) > 20.0:
+			return pos
+	return Vector3(16, 0, -38)
+
+func _bot_clip(b: Dictionary, nome: String) -> void:
+	if b.get("clip", "") == nome:
+		return
+	b["clip"] = nome
+	if b.anim and b.anim.has_animation(nome):
+		b.anim.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+		b.anim.play(nome)
+
 func _spawn_bot() -> void:
 	var node := Node3D.new()
 	var corpo := _glb("res://assets/bot-animado.glb" if bots.size() % 2 == 0 else "res://assets/bot-animado2.glb", 1.0)
@@ -512,22 +687,20 @@ func _spawn_bot() -> void:
 	corpo.rotation.y = PI
 	node.add_child(corpo)
 	var anim := _achar_anim(corpo)
-	if anim:
-		var clip := "correr" if modo != "treino" else "parado"
-		if anim.has_animation(clip):
-			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-			anim.play(clip)
-	var arma := _glb("res://assets/smg.glb", 0.4)
-	arma.position = Vector3(0.25, 1.35, -0.35)
+	# SMG boca +X; node encara o jogador com -Z, logo rot_y 90 aponta p/ o jogador.
+	# Escala 0.34 = 0.65m de comprimento (antes 0.4 = 0.76m, grande p/ o corpo de 1.82m).
+	var arma := _glb("res://assets/smg.glb", 0.34)
+	arma.position = Vector3(0.24, 1.34, -0.32)
 	arma.rotation_degrees = Vector3(0, 90, 0)
 	node.add_child(arma)
-	var ang := rng.randf_range(0, TAU)
-	var dist := rng.randf_range(26, 44)
-	node.position = Vector3(sin(ang)*dist, 0, -abs(cos(ang))*dist - 2)
-	if modo == "treino":
-		node.position = Vector3(rng.randf_range(-30,30), 0, rng.randf_range(-35,-8))
+	node.position = _spawn_pos_bot()
 	add_child(node)
-	bots.append({"node":node, "corpo":corpo, "anim":anim, "arma":arma, "vida":100.0, "cd":rng.randf_range(0.8,2.0), "morto":0.0, "vel":rng.randf_range(2.6,3.8), "fase":rng.randf_range(0,TAU), "flinch":0.0, "tiro_anim":0.0})
+	var vel := rng.randf_range(2.6, 3.8)
+	if modo == "defesa":
+		vel += 0.22 * float(onda - 1)
+	var b := {"node":node, "corpo":corpo, "anim":anim, "arma":arma, "vida":100.0, "cd":rng.randf_range(0.8,2.0), "morto":0.0, "vel":vel, "fase":rng.randf_range(0,TAU), "flinch":0.0, "tiro_anim":0.0, "clip":""}
+	bots.append(b)
+	_bot_clip(b, "parado" if modo == "treino" else "correr")
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -542,6 +715,24 @@ func _input(event: InputEvent) -> void:
 		else: _toque_up(999)
 	elif event is InputEventMouseMotion and toques.has(999):
 		_toque_drag(999, event.position, event.relative)
+	elif event is InputEventKey and estado == "partida":
+		if event.pressed and not event.echo:
+			match event.keycode:
+				KEY_R: _recarregar()
+				KEY_SPACE:
+					if player.is_on_floor():
+						player.velocity.y = 6.2
+						_sfx("pulo", 0.5)
+				KEY_1: _trocar_arma(0)
+				KEY_2: _trocar_arma(1)
+				KEY_3: _trocar_arma(2)
+				KEY_4: _trocar_arma(3)
+				KEY_ESCAPE: _pausar()
+				KEY_F: atirando = true
+		elif not event.pressed and event.keycode == KEY_F:
+			atirando = false
+	elif event is InputEventKey and event.pressed and not event.echo and estado == "pausa" and event.keycode == KEY_ESCAPE:
+		_continuar()
 
 func _toque_down(idx: int, pos: Vector2) -> void:
 	var lista := botoes_lobby if estado != "partida" else botoes_hud
@@ -553,6 +744,8 @@ func _toque_down(idx: int, pos: Vector2) -> void:
 	if estado == "partida":
 		if pos.x < _vp().x * 0.42:
 			joy_centro = pos
+			joy_ativo = true
+			joy_vec = Vector2.ZERO
 			toques[idx] = {"pos":pos, "tipo":"joy"}
 		else:
 			toques[idx] = {"pos":pos, "tipo":"olhar"}
@@ -561,7 +754,9 @@ func _toque_up(idx: int) -> void:
 	if toques.has(idx):
 		var t = toques[idx]
 		if t.tipo == "botao": _acao(t.id, false)
-		if t.tipo == "joy": joy_vec = Vector2.ZERO
+		if t.tipo == "joy":
+			joy_vec = Vector2.ZERO
+			joy_ativo = false
 		toques.erase(idx)
 
 func _toque_drag(idx: int, pos: Vector2, rel: Vector2) -> void:
@@ -575,27 +770,59 @@ func _toque_drag(idx: int, pos: Vector2, rel: Vector2) -> void:
 		yaw -= rel.x * sens
 		pitch = clamp(pitch - rel.y * sens, -1.35, 1.35)
 
+func _pausar() -> void:
+	if estado != "partida":
+		return
+	estado = "pausa"
+	_limpar_toques()
+	_sfx("clique", 0.5)
+	_desenhar_botoes()
+
+func _continuar() -> void:
+	if estado != "pausa":
+		return
+	estado = "partida"
+	_limpar_toques()
+	_sfx("clique", 0.5)
+	_desenhar_botoes()
+
 func _acao(id: String, down: bool) -> void:
 	if estado == "lobby" and down:
 		if id in ["mata","defesa","treino"]:
 			_sfx("clique", 0.6)
 			_iniciar(id)
 		elif id == "arma":
+			_sfx("troca", 0.6)
 			_aplicar_arma((arma_idx + 1) % WEAPONS.size())
+			_atualizar_arma_lobby()
 			_desenhar_botoes()
+		elif id == "perfil":
+			_sfx("clique", 0.6)
+			OS.shell_open("https://www.instagram.com/junior9yz/")
+	elif estado == "pausa" and down:
+		if id == "continuar":
+			_continuar()
+		elif id == "lobby":
+			_mostrar_lobby()
 	elif estado == "fim" and down and id == "lobby":
 		_mostrar_lobby()
 	elif estado == "partida":
 		match id:
 			"fogo": atirando = down
-			"ads": if down: ads = not ads
-			"pulo": if down and player.is_on_floor(): player.velocity.y = 6.2
+			"ads":
+				if down:
+					ads = not ads
+					_sfx("clique", 0.35)
+			"pulo":
+				if down and player.is_on_floor():
+					player.velocity.y = 6.2
+					_sfx("pulo", 0.5)
 			"recarga": if down: _recarregar()
 			"arma":
 				if down:
 					_sfx("troca", 0.6)
 					_trocar_arma((arma_idx + 1) % WEAPONS.size())
-			"pausa": if down: _mostrar_lobby()
+			"pausa": if down: _pausar()
 
 func _recarregar() -> void:
 	var w = WEAPONS[arma_idx]
@@ -616,7 +843,7 @@ func _sfx(tipo: String, vol := 0.7, pitch_var := 1.0) -> void:
 
 func _gerar_som(tipo: String) -> AudioStreamWAV:
 	# Sintese 16-bit normalizada (sem estourar), envelope suave, por tipo.
-	var cfg := {"smg":[0.16,190.0,0.75],"awp":[0.42,95.0,0.9],"pistola":[0.20,260.0,0.8],"faca":[0.14,700.0,0.35],"recarga_ini":[0.22,420.0,0.4],"recarga_fim":[0.18,650.0,0.45],"troca":[0.16,520.0,0.35],"hit":[0.07,1250.0,0.35],"headshot":[0.12,1700.0,0.45],"abate":[0.25,880.0,0.45],"vazio":[0.06,900.0,0.3],"passo":[0.09,130.0,0.22],"bot_tiro":[0.18,170.0,0.5],"clique":[0.07,800.0,0.3],"dano":[0.15,220.0,0.4],"pulo":[0.12,300.0,0.25]}
+	var cfg := {"smg":[0.16,190.0,0.75],"awp":[0.42,95.0,0.9],"pistola":[0.20,260.0,0.8],"faca":[0.14,700.0,0.35],"recarga_ini":[0.22,420.0,0.4],"recarga_fim":[0.18,650.0,0.45],"troca":[0.16,520.0,0.35],"hit":[0.07,1250.0,0.35],"headshot":[0.12,1700.0,0.45],"abate":[0.25,880.0,0.45],"vazio":[0.06,900.0,0.3],"passo":[0.09,130.0,0.22],"bot_tiro":[0.18,170.0,0.5],"clique":[0.07,800.0,0.3],"dano":[0.15,220.0,0.4],"pulo":[0.12,300.0,0.25],"vitoria":[0.5,660.0,0.45],"derrota":[0.55,180.0,0.45]}
 	var c: Array = cfg.get(tipo, [0.12, 440.0, 0.4])
 	var dur: float = c[0]; var freq: float = c[1]; var amp: float = c[2]
 	var rate := 44100
@@ -638,7 +865,35 @@ func _gerar_som(tipo: String) -> AudioStreamWAV:
 	wav.data = data
 	return wav
 
-func _atirar() -> void:
+func _dist_raio_segmento(o: Vector3, d: Vector3, comprimento: float, a: Vector3, b: Vector3) -> Array:
+	# Menor distancia entre o raio do tiro (o + d*t) e o segmento vertical do bot
+	# (a..b). Retorna [distancia, t_no_raio, y_do_ponto_no_segmento].
+	var u := d * comprimento
+	var v := b - a
+	var w := o - a
+	var aa := u.dot(u)
+	var bb := u.dot(v)
+	var cc := v.dot(v)
+	var dd := u.dot(w)
+	var ee := v.dot(w)
+	var den := aa * cc - bb * bb
+	var t := 0.0
+	var q := 0.0
+	if den > 0.000001:
+		t = clamp((bb * ee - cc * dd) / den, 0.0, 1.0)
+		q = clamp((aa * ee - bb * dd) / den, 0.0, 1.0)
+	# Reajusta um parametro com o outro fixo (bordas do segmento).
+	q = clamp((ee + bb * t) / max(cc, 0.000001), 0.0, 1.0)
+	t = clamp((bb * q - dd) / max(aa, 0.000001), 0.0, 1.0)
+	var ponto_raio := o + u * t
+	var ponto_seg := a + v * q
+	return [ponto_raio.distance_to(ponto_seg), t * comprimento, ponto_seg.y]
+
+func _atirar() -> bool:
+	# Retorna true se o tiro saiu (p/ semi-automatica nao consumir o toque durante
+	# recarga/troca). Antes dava p/ atirar recarregando e no meio da troca de arma.
+	if recarregando > 0.0 or troca_pendente >= 0:
+		return false
 	var w = WEAPONS[arma_idx]
 	if w.file == "":
 		tiro_cd = 60.0 / w.rpm
@@ -652,14 +907,15 @@ func _atirar() -> void:
 				b.vida -= w.dano
 				b.flinch = 0.3
 				hitmark = 0.22
+				_sfx("hit", 0.6)
 				if b.vida <= 0: _matar_bot(b, false)
 				break
-		return
+		return true
 	if municao <= 0:
 		_sfx("vazio", 0.55)
 		_recarregar()
 		tiro_cd = 0.3
-		return
+		return true
 	municao -= 1
 	tiro_cd = 60.0 / w.rpm
 	recoil = min(recoil + 0.035, 0.12)
@@ -668,33 +924,45 @@ func _atirar() -> void:
 	_sfx(["smg","awp","pistola"][arma_idx], 0.85)
 	var origem := cam.global_position
 	var dir := -cam.global_transform.basis.z
-	# Parede bloqueia?
+	# Dispersao: hip espalha, ADS fecha (AWP no scope quase zero).
+	var disp: float = w.dispersao * (0.25 if ads else 1.0)
+	if disp > 0.0:
+		dir = (dir + cam.global_transform.basis.x * rng.randf_range(-disp, disp)
+			+ cam.global_transform.basis.y * rng.randf_range(-disp, disp)).normalized()
 	var query := PhysicsRayQueryParameters3D.create(origem, origem + dir * 160)
 	query.exclude = [player.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var dist_parede := 160.0
 	if hit: dist_parede = origem.distance_to(hit.position)
-	# Bot mais perto da mira
+	# Hitbox em capsula (segmento 0.25..1.62m, raio 0.44) em vez de esfera de 0.62
+	# centrada em 1.15m, que aceitava tiro no pe a 0.53m do centro como acerto.
 	var melhor = null
 	var melhor_t := 160.0
+	var melhor_y := 0.0
 	for b in bots:
 		if b.morto > 0: continue
-		var centro: Vector3 = b.node.position + Vector3(0, 1.15, 0)
-		var t := (centro - origem).dot(dir)
-		if t < 1 or t > dist_parede: continue
-		var perto := origem + dir * t
-		if perto.distance_to(centro) < 0.62 and t < melhor_t:
-			melhor = b; melhor_t = t
+		var base: Vector3 = b.node.position
+		var r := _dist_raio_segmento(origem, dir, dist_parede, base + Vector3(0, 0.25, 0), base + Vector3(0, 1.62, 0))
+		if r[0] < 0.44 and r[1] > 0.8 and r[1] < melhor_t:
+			melhor = b
+			melhor_t = r[1]
+			melhor_y = r[2]
 	var fim := origem + dir * (melhor_t if melhor else dist_parede)
-	_tracer(origem + dir * 1.2 + Vector3(0,-0.12,0), fim, Color(1,0.8,0.3))
+	var boca := origem + cam.global_transform.basis.x * 0.18 - cam.global_transform.basis.y * 0.12 + dir * 1.0
+	_tracer(boca, fim, Color(1, 0.8, 0.3))
 	if melhor:
-		var headshot: bool = (origem + dir * melhor_t).y > melhor.node.position.y + 1.55
-		melhor.vida -= w.dano * (2.0 if headshot else 1.0)
+		var headshot: bool = melhor_y > melhor.node.position.y + 1.42
+		# Queda de dano com distancia (AWP nao cai).
+		var fator := 1.0
+		if arma_idx != 1 and melhor_t > 35.0:
+			fator = clamp(1.0 - (melhor_t - 35.0) / 90.0, 0.55, 1.0)
+		melhor.vida -= w.dano * fator * (2.0 if headshot else 1.0)
 		melhor.flinch = 0.28
 		hitmark = 0.22
 		_sfx("headshot" if headshot else "hit", 0.6)
 		if melhor.vida <= 0:
 			_matar_bot(melhor, headshot)
+	return true
 
 func _matar_bot(b, headshot: bool) -> void:
 	_sfx("abate", 0.65)
@@ -706,6 +974,10 @@ func _matar_bot(b, headshot: bool) -> void:
 	if modo == "treino" and pontos >= 12: _fim(true)
 
 func _tracer(a: Vector3, b: Vector3, cor: Color) -> void:
+	if _tracer_mat == null:
+		_tracer_mat = StandardMaterial3D.new()
+		_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_tracer_mat.vertex_color_use_as_albedo = true
 	var mi := MeshInstance3D.new()
 	var im := ImmediateMesh.new()
 	im.surface_begin(Mesh.PRIMITIVE_LINES)
@@ -714,21 +986,26 @@ func _tracer(a: Vector3, b: Vector3, cor: Color) -> void:
 	im.surface_add_vertex(b)
 	im.surface_end()
 	mi.mesh = im
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	mi.material_override = m
+	mi.material_override = _tracer_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	tracers.append({"node":mi, "t":0.07})
 
 func _fim(venceu: bool) -> void:
+	if estado == "fim":
+		return
 	estado = "fim"
-	atirando = false
+	_limpar_toques()
+	ads = false
+	_sfx("vitoria" if venceu else "derrota", 0.8)
 	msg = ("VITORIA! " if venceu else "DERROTA. ") + "Abates: " + str(pontos) + "  Mortes: " + str(mortes)
 	msg_t = 999
 	_desenhar_botoes()
 
 func _process(delta: float) -> void:
+	if estado == "pausa":
+		_atualizar_ui()
+		return
 	if msg_t > 0 and msg_t < 900: msg_t -= delta
 	if hitmark > 0: hitmark -= delta
 	if dano_flash > 0: dano_flash -= delta
@@ -759,16 +1036,14 @@ func _process(delta: float) -> void:
 			reserva -= falta
 			_sfx("recarga_fim", 0.65)
 	if atirando and tiro_cd <= 0:
-		_atirar()
-		if not WEAPONS[arma_idx].auto: atirando = false
+		if _atirar() and not WEAPONS[arma_idx].auto:
+			atirando = false
 	# Teclado (QA/desktop)
 	var kb := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_A): kb.x -= 1
 	if Input.is_physical_key_pressed(KEY_D): kb.x += 1
 	if Input.is_physical_key_pressed(KEY_W): kb.y -= 1
 	if Input.is_physical_key_pressed(KEY_S): kb.y += 1
-	if Input.is_physical_key_pressed(KEY_R): _recarregar()
-	if Input.is_physical_key_pressed(KEY_SPACE) and player.is_on_floor(): player.velocity.y = 6.2
 	var mv := joy_vec + kb
 	if mv.length() > 1: mv = mv.normalized()
 	var vel := 6.4 if not ads else 3.6
@@ -817,7 +1092,9 @@ func _process(delta: float) -> void:
 		rec_dip = sin(rp * PI) * 0.13
 		rec_tilt = sin(rp * PI) * 0.55
 	var swing: float = sin(clamp(1.0 - swing_t / 0.36, 0.0, 1.0) * PI) if swing_t > 0 else 0.0
-	var base := Vector3(0.27, -0.27, -0.62).lerp(Vector3(0, -0.21, -0.58), ads_t)
+	# ADS em y -0.17: topo da arma (SMG +0.155, AWP +0.117, pistola +0.183 rel. ao
+	# viewmodel) fica a ~0.02-0.05 abaixo do centro da mira, sem cobrir o alvo.
+	var base := Vector3(0.24, -0.25, -0.58).lerp(Vector3(0, -0.17, -0.55), ads_t)
 	viewmodel.position = base
 	viewmodel.position.y += sin(bob) * 0.014 * mv.length() * (1.0 - ads_t) + sin(tempo * 1.7) * 0.004 - troca_dip - rec_dip
 	viewmodel.position.x += cos(bob * 0.5) * 0.01 * mv.length() * (1.0 - ads_t) - swing * 0.22
@@ -825,49 +1102,103 @@ func _process(delta: float) -> void:
 	viewmodel.rotation = Vector3(recoil * 2.2 - rec_tilt * 0.6 - swing * 0.9, swing * 0.7, rec_tilt + sin(bob * 0.5) * 0.02 * mv.length())
 	var w_atual = WEAPONS[arma_idx]
 	maos_node.position = w_atual.maos_pos + Vector3(0, -rec_dip * 0.7, rec_dip * 0.4)
-	maos_node.rotation_degrees = Vector3(-18.0 + rec_tilt * 35.0, 180, 0)
+	maos_node.rotation_degrees = Vector3(-8.0 + rec_tilt * 35.0, 0, 0)
 	_bots(delta)
 	_atualizar_ui()
 
 func _bots(delta: float) -> void:
 	var vivos := 0
-	for b in bots:
+	var remover: Array = []
+	for b in bots.duplicate():
 		if b.morto > 0:
 			b.morto -= delta
-			# Morte: colapsa e afunda, sem girar o corpo inteiro.
+			# Na defesa o corpo conta como "na arena" ate sumir: a proxima onda so
+			# entra depois (antes entrava por cima dos corpos caindo).
+			if modo == "defesa":
+				vivos += 1
 			var mp: float = clamp(1.0 - b.morto / 2.2, 0.0, 1.0)
 			if b.anim: b.anim.stop()
+			b["clip"] = ""
 			b.corpo.rotation.x = -mp * 1.45
 			b.node.position.y = -mp * 0.25
+			b.arma.position.y = lerpf(1.34, 0.22, mp)
+			b.arma.rotation_degrees.x = -mp * 65.0
 			if b.morto <= 0:
 				if modo == "defesa":
-					b.node.queue_free()
-					bots.erase(b)
+					remover.append(b)
 				else:
 					b.vida = 100
+					b.flinch = 0.0
+					b.tiro_anim = 0.0
+					b.cd = rng.randf_range(0.8, 2.0)
 					b.corpo.rotation = Vector3(0, PI, 0)
-					if b.anim and b.anim.has_animation("correr"): b.anim.play("correr")
-					b.node.position.y = 0
-					var ang := rng.randf_range(0, TAU)
-					b.node.position = Vector3(sin(ang)*rng.randf_range(28,44), 0, -abs(cos(ang))*36)
+					b.corpo.position = Vector3.ZERO
+					b.arma.position = Vector3(0.24, 1.34, -0.32)
+					b.arma.rotation_degrees = Vector3(0, 90, 0)
+					b.node.position = _spawn_pos_bot()
+					_bot_clip(b, "parado" if modo == "treino" else "correr")
 			continue
 		vivos += 1
 		var node: Node3D = b.node
-		var alvo := player.position
-		node.look_at(Vector3(alvo.x, 0, alvo.z), Vector3.UP)
-		var dist := node.position.distance_to(Vector3(alvo.x, 0, alvo.z))
-		if modo != "treino" and dist > 9.0:
-			var d := (Vector3(alvo.x,0,alvo.z) - node.position).normalized()
-			# desvia de conteineres simples: desliza lateral se bloqueado
-			var q := PhysicsRayQueryParameters3D.create(node.position + Vector3(0,1,0), node.position + Vector3(0,1,0) + d * 2.2)
-			if get_world_3d().direct_space_state.intersect_ray(q):
-				d = d.rotated(Vector3.UP, 1.1)
-			node.position += d * b.vel * delta
-			# Andar procedural: inclinacao a frente, balanco lateral e passo sutil.
+		var alvo_xz := Vector3(player.position.x, 0, player.position.z)
+		var dist := node.position.distance_to(alvo_xz)
+		if dist > 0.6:
+			node.look_at(alvo_xz, Vector3.UP)
+		var d := (alvo_xz - node.position)
+		d.y = 0
+		d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD
+		# Modos de verdade diferentes: mata-mata orbita a ~12m atirando; defesa
+		# avanca ate 6.5m e aperta a cada onda; treino fica parado de alvo.
+		var dir_mov := Vector3.ZERO
+		var vel_mov := 0.0
+		if modo == "mata":
+			if dist > 16.0:
+				dir_mov = d
+				vel_mov = b.vel
+			elif dist > 7.0:
+				var tang := Vector3(-d.z, 0, d.x) * (1.0 if sin(b.fase) >= 0.0 else -1.0)
+				dir_mov = (tang + d * clamp((dist - 12.0) * 0.12, -0.6, 0.6)).normalized()
+				vel_mov = b.vel * 0.62
+			else:
+				dir_mov = -d
+				vel_mov = b.vel * 0.7
+		elif modo == "defesa" and dist > 6.5:
+			dir_mov = d
+			vel_mov = b.vel
+		if vel_mov > 0.0:
+			# Separacao: bots nao empilham no mesmo ponto.
+			for outro in bots:
+				if outro == b or outro.morto > 0:
+					continue
+				var sep: Vector3 = node.position - outro.node.position
+				sep.y = 0
+				if sep.length() > 0.01 and sep.length() < 1.5:
+					dir_mov += sep.normalized() * 0.8
+			dir_mov = dir_mov.normalized()
+			# Desvio: testa leque de direcoes e usa a primeira livre (antes girava
+			# 1.1 rad fixo e atravessava o conteiner de lado).
+			var escolhida := Vector3.ZERO
+			for giro in [0.0, 0.65, -0.65, 1.25, -1.25]:
+				var cand := dir_mov.rotated(Vector3.UP, giro)
+				var q := PhysicsRayQueryParameters3D.create(node.position + Vector3(0, 1, 0), node.position + Vector3(0, 1, 0) + cand * 1.9)
+				if not get_world_3d().direct_space_state.intersect_ray(q):
+					escolhida = cand
+					break
+			if escolhida != Vector3.ZERO:
+				node.position += escolhida * vel_mov * delta
+				node.position.x = clamp(node.position.x, -52, 52)
+				node.position.z = clamp(node.position.z, -52, 52)
+				node.position.y = 0
 			var passo := sin(tempo * 8.5 + b.fase)
 			b.corpo.position.y = abs(passo) * 0.02
 			b.corpo.rotation = Vector3(0.10, PI, passo * 0.045)
-			b.arma.position = Vector3(0.25, 1.35 + passo * 0.02, -0.35)
+			b.arma.position = Vector3(0.24, 1.34 + passo * 0.02, -0.32)
+			_bot_clip(b, "correr")
+		else:
+			b.corpo.position.y = 0
+			b.corpo.rotation = Vector3(0, PI, 0)
+			b.arma.position = Vector3(0.24, 1.36, -0.34)
+			_bot_clip(b, "parado" if modo == "treino" else "apontar")
 		if b.flinch > 0:
 			b.flinch -= delta
 			b.corpo.rotation.x -= b.flinch * 0.55
@@ -876,34 +1207,48 @@ func _bots(delta: float) -> void:
 			b.corpo.position.z = 0
 		if b.tiro_anim > 0:
 			b.tiro_anim -= delta
-			b.arma.position.z = -0.35 + b.tiro_anim * 0.35
+			b.arma.position.z = -0.34 + b.tiro_anim * 0.35
 			b.arma.rotation_degrees.x = -b.tiro_anim * 28.0
+		elif b.arma.rotation_degrees.x != 0.0:
+			b.arma.rotation_degrees.x = 0.0
 		if modo != "treino":
 			b.cd -= delta
 			if b.cd <= 0 and dist < 55:
-				b.cd = rng.randf_range(0.7, 1.5)
+				b.cd = rng.randf_range(0.7, 1.5) * (0.9 if modo == "defesa" and onda >= 4 else 1.0)
 				b.tiro_anim = 0.22
 				var origem: Vector3 = node.position + Vector3(0, 1.4, 0)
-				var destino := player.position + Vector3(rng.randf_range(-0.7,0.7), rng.randf_range(0.2,1.2), rng.randf_range(-0.7,0.7))
+				var destino := player.position + Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(0.2, 1.2), rng.randf_range(-0.7, 0.7))
 				var q := PhysicsRayQueryParameters3D.create(origem, destino)
 				var hit := get_world_3d().direct_space_state.intersect_ray(q)
-				_tracer(origem, destino, Color(1,0.35,0.25))
+				# Tracer para na parede (antes atravessava o conteiner ate o jogador).
+				var fim_tiro: Vector3 = hit.position if hit and hit.collider != player else destino
+				_tracer(origem, fim_tiro, Color(1, 0.35, 0.25))
 				_sfx("bot_tiro", clamp(14.0 / max(player.position.distance_to(b.node.position), 4.0), 0.08, 0.55))
 				if not hit or hit.collider == player:
-					if rng.randf() < clamp(1.15 - dist / 60.0, 0.25, 0.85):
-						vida -= rng.randf_range(6, 13)
-						dano_flash = 0.3
+					var chance := clamp(1.05 - dist / 65.0, 0.22, 0.8)
+					if modo == "defesa":
+						chance = min(chance + 0.04 * float(onda - 1), 0.85)
+					if rng.randf() < chance:
+						var dano := rng.randf_range(5, 11)
+						if modo == "defesa":
+							dano += float(onda - 1) * 1.5
+						vida -= dano
+						dano_flash = 0.35
+						_sfx("dano", 0.65)
 						if vida <= 0:
 							mortes += 1
 							if modo == "defesa":
 								_fim(false)
 							else:
 								vida = 100
-								player.position = Vector3(rng.randf_range(-20,20), 1.6, 42)
+								player.position = Vector3(rng.randf_range(-20, 20), 1.6, 42)
 								player.velocity = Vector3.ZERO
 								pitch = 0
 								msg = "Voce caiu! Renascendo..."
 								msg_t = 2.0
+	for b in remover:
+		b.node.queue_free()
+		bots.erase(b)
 	if modo == "defesa" and vivos == 0 and estado == "partida":
 		onda += 1
 		if onda > 5:
@@ -912,38 +1257,64 @@ func _bots(delta: float) -> void:
 			msg = "ONDA " + str(onda) + "!"
 			msg_t = 2.5
 			vida = min(100, vida + 35)
-			reserva += 60
+			reservas[0] += 64
+			if arma_idx == 0:
+				reserva += 64
 			for i in 3 + onda: _spawn_bot()
 
 func _atualizar_ui() -> void:
 	var s := _vp()
+	var safe := _safe()
+	scope_rect.visible = estado == "partida" and ads and arma_idx == 1
+	var alfa_dano := 0.0
+	if estado == "partida":
+		alfa_dano = clamp(dano_flash * 1.3, 0.0, 0.45)
+		if vida < 30.0 and vida > 0.0:
+			alfa_dano = max(alfa_dano, 0.14 + 0.07 * sin(tempo * 6.0))
+	dano_rect.color = Color(0.85, 0.08, 0.05, alfa_dano)
+	joy_base.visible = estado == "partida" and joy_ativo
+	joy_knob.visible = joy_base.visible
+	if joy_base.visible:
+		joy_base.position = joy_centro - Vector2(85, 85)
+		joy_knob.position = joy_centro + joy_vec * 85.0 - Vector2(40, 40)
 	if estado == "lobby":
-		lbl_titulo.text = "NEXUS STRIKE"
-		lbl_titulo.position = Vector2(60, 60)
-		lbl_info.text = "FPS tatico Godot  •  junior9yz\nArma: " + WEAPONS[arma_idx].nome + "  •  Mapa novo: Patio Zero"
-		lbl_info.position = Vector2(60, 175)
-		lbl_hud.text = ""
-		lbl_mira.text = ""
-	elif estado == "partida":
-		lbl_titulo.text = ""
-		lbl_info.text = ""
-		var extra := ""
-		if modo == "defesa": extra = "  ONDA " + str(onda) + "/5"
-		lbl_hud.text = "❤ " + str(int(max(vida,0))) + "   🎯 " + str(pontos) + "   💀 " + str(mortes) + extra + "\n" + WEAPONS[arma_idx].nome + "  " + str(municao) + "/" + str(reserva) + (("  RECARREGANDO" if recarregando > 0 else ""))
-		lbl_hud.position = Vector2(40, s.y - 150)
-		lbl_mira.text = "✕" if hitmark > 0 else "+"
-		lbl_mira.add_theme_color_override("font_color", Color(1,0.3,0.2) if hitmark > 0 else Color(0.4,1,0.6))
-		lbl_mira.position = Vector2(s.x/2 - 30, s.y/2 - 34)
+		_set_text(lbl_titulo, "NEXUS STRIKE")
+		lbl_titulo.position = Vector2(safe.position.x + 36, 48)
+		_set_text(lbl_info, "FPS tatico  •  junior9yz  •  Mapa: Patio Zero\nArma: " + WEAPONS[arma_idx].nome + "  •  Joystick esq.  •  Arrastar dir. = mira")
+		lbl_info.position = Vector2(safe.position.x + 36, 158)
+		_set_text(lbl_hud, "")
+		_set_text(lbl_mira, "")
+	elif estado == "partida" or estado == "pausa":
+		_set_text(lbl_titulo, "PAUSADO" if estado == "pausa" else "")
+		lbl_titulo.position = Vector2(s.x / 2 - 230, s.y / 2 - 230)
+		_set_text(lbl_info, "")
+		var objetivo := ""
+		if modo == "mata":
+			objetivo = "  🎯 " + str(pontos) + "/10"
+		elif modo == "treino":
+			objetivo = "  🎯 " + str(pontos) + "/12"
+		elif modo == "defesa":
+			objetivo = "  ONDA " + str(onda) + "/5  🎯 " + str(pontos)
+		var relogio := "%d:%02d" % [int(tempo) / 60, int(tempo) % 60]
+		_set_text(lbl_hud, "❤ " + str(int(max(vida, 0))) + objetivo + "   💀 " + str(mortes) + "   ⏱ " + relogio + "\n" + WEAPONS[arma_idx].nome + "  " + str(municao) + "/" + str(reserva) + ("  RECARREGANDO" if recarregando > 0 else ""))
+		lbl_hud.position = Vector2(safe.position.x + 36, safe.position.y + 170)
+		var mira := ""
+		if estado == "partida":
+			mira = "✕" if hitmark > 0 or dano_flash > 0 else ("⊕" if scope_rect.visible else "+")
+		_set_text(lbl_mira, mira)
+		var mira_cor := "hit" if hitmark > 0 else ("dano" if dano_flash > 0 else "normal")
+		if mira_cor != _mira_estado:
+			_mira_estado = mira_cor
+			lbl_mira.add_theme_color_override("font_color", Color(1, 0.3, 0.2) if mira_cor == "hit" else (Color(1, 0.15, 0.1) if mira_cor == "dano" else Color(0.4, 1, 0.6)))
+		lbl_mira.position = Vector2(s.x / 2 - 30, s.y / 2 - 34)
 		lbl_mira.size = Vector2(60, 60)
 	else:
-		lbl_titulo.text = "FIM DE JOGO"
-		lbl_titulo.position = Vector2(s.x/2 - 280, s.y/2 - 220)
-		lbl_hud.text = ""
-		lbl_mira.text = ""
-	lbl_msg.text = msg if msg_t > 0 else ""
-	lbl_msg.position = Vector2(s.x/2 - 500, 130)
+		_set_text(lbl_titulo, "FIM DE JOGO")
+		lbl_titulo.position = Vector2(s.x / 2 - 280, s.y / 2 - 220)
+		_set_text(lbl_info, "")
+		_set_text(lbl_hud, "")
+		_set_text(lbl_mira, "")
+	_set_text(lbl_msg, msg if msg_t > 0 else "")
+	lbl_msg.position = Vector2(s.x / 2 - 500, safe.position.y + 120)
 	lbl_msg.size = Vector2(1000, 70)
 	lbl_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if dano_flash > 0:
-		lbl_mira.text = "✕"
-		lbl_mira.add_theme_color_override("font_color", Color(1,0.15,0.1))
