@@ -13,6 +13,15 @@
    "category": "games",
    "versions": [
     {
+     "version": "0.2.370",
+     "buildVersion": "370",
+     "date": "2026-12-26T05:55:04Z",
+     "localizedDescription": "Nexus Strike Godot 370: tudo da 368 (grip faca/armas, mapa cor e props Poly Haven CC0, editor de HUD, minimapa, killfeed, placar, qualidade, skins jogando, missao do dia, bots com papeis, barris explosivos) + lobby novo operador ilustrativo 2D no centro, JOGAR grande, modo compacto e navegacao inferior. Mesmo bundle.",
+     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-370/com.nexusstrike.game.ipa",
+     "size": 43806245,
+     "minOSVersion": "15.0"
+    },
+    {
      "version": "0.2.368",
      "buildVersion": "368",
      "date": "2026-12-26T05:32:31Z",
