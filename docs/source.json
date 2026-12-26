@@ -1,107 +1,116 @@
 {
- "name": "NEXUS STRIKE",
- "identifier": "com.nexusstrike.game.source",
- "apps": [
-  {
-   "name": "NEXUS STRIKE",
-   "bundleIdentifier": "com.nexusstrike.game",
-   "developerName": "Gilson Junior (@junior9yz)",
-   "subtitle": "FPS tatico Godot - iPhone",
-   "localizedDescription": "NEXUS STRIKE e um FPS tatico mobile em evolucao continua: modos competitivos, bots, arsenal, skins e atualizacoes frequentes direto pelo Junior IPAS.\n\nDesenvolvedor: Gilson Junior\nInstagram: @junior9yz (https://www.instagram.com/junior9yz)\n\nModelos 3D: Meshy (CC BY 4.0)",
-   "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/nexus-strike/refs/heads/agents/main/Assets/Art/AppIcon/NEXUS_STRIKE_AppIcon.png",
-   "tintColor": "FF7A1A",
-   "category": "games",
-   "versions": [
+  "name": "NEXUS STRIKE",
+  "identifier": "com.nexusstrike.game.source",
+  "apps": [
     {
-     "version": "0.2.370",
-     "buildVersion": "370",
-     "date": "2026-12-26T05:55:04Z",
-     "localizedDescription": "Nexus Strike Godot 370: tudo da 368 (grip faca/armas, mapa cor e props Poly Haven CC0, editor de HUD, minimapa, killfeed, placar, qualidade, skins jogando, missao do dia, bots com papeis, barris explosivos) + lobby novo operador ilustrativo 2D no centro, JOGAR grande, modo compacto e navegacao inferior. Mesmo bundle.",
-     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-370/com.nexusstrike.game.ipa",
-     "size": 43806245,
-     "minOSVersion": "15.0"
-    },
-    {
-     "version": "0.2.368",
-     "buildVersion": "368",
-     "date": "2026-12-26T05:32:31Z",
-     "localizedDescription": "Nexus Strike Godot 368: grip faca/pistola/AWP/SMG corrigido dos prints, lobby operador maior sem duplicar perfil/chat, mapa com cor/contraste e props Poly Haven CC0, HUD claro com editor de HUD arrastavel e salvo, minimapa, killfeed, placar, qualidade grafica, skins desbloqueaveis jogando sem paywall, missao do dia, bots com papeis, barris explosivos, recompensa de fim de partida. Mesmo bundle.",
-     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-368/com.nexusstrike.game.ipa",
-     "size": 41947745,
-     "minOSVersion": "15.0"
-    },
-    {
-     "version": "0.2.367",
-     "buildVersion": "367",
-     "date": "2026-12-26T02:39:09Z",
-     "localizedDescription": "Nexus Strike Godot 367: game feel com mira e movimento suavizados, sensibilidade ajustavel no lobby, recuo e ADS por arma, recarga cancelavel atirando, sprint, mira dinamica e hitmarker de abate, bots com reacao e rajadas, aviso de pouca municao. Inclui as correcoes da 366 (AWP/pistola p/ frente, maos sem inversao, predios texturizados, pausa, HUD safe-area). Mesmo bundle do Unity.",
-     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-367/com.nexusstrike.game.ipa",
-     "size": 35524404,
-     "minOSVersion": "15.0"
-    },
-    {
-     "version": "0.2.365",
-     "buildVersion": "365",
-     "date": "2026-12-22T02:37:55Z",
-     "localizedDescription": "Nexus Strike Godot 365: spawn/colisao corrigidos sem cair do mapa, lobby com operador de frente em pose armada, predios texturizados coloridos, viewmodel com grip fechado. Mesmo bundle do Unity.",
-     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-365/com.nexusstrike.game.ipa",
-     "size": 33489433,
-     "minOSVersion": "15.0"
-    },
-    {
-     "version": "0.2.364",
-     "buildVersion": "364",
-     "date": "2026-12-22T01:46:38Z",
-     "localizedDescription": "Nexus Strike Godot 364: debug fora da tela (LSSupportsGameMode na IPA), lobby com operador animado armado e fundo texturizado sem deserto.",
-     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-364/com.nexusstrike.game.ipa",
-     "size": 33488108,
-     "minOSVersion": "15.0"
-    },
-    {
-     "version": "0.2.363",
-     "buildVersion": "363",
-     "date": "2026-12-22T01:02:15Z",
-     "localizedDescription": "Nexus Strike Godot 363: versao interna corrigida (0.2.363/build 363) e audio refeito - pool de sons 16-bit por arma (SMG/AWP/pistola/faca), recarga, troca, hit/headshot, abate, passos, tiros dos bots por distancia e clique do lobby, sem cortar nem estourar. Mesmo bundle do Unity.",
-     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-363/com.nexusstrike.game.ipa",
-     "size": 33487128,
-     "minOSVersion": "15.0"
-    },
-    {
-     "version": "0.2.362",
-     "buildVersion": "362",
-     "date": "2026-12-22T00:27:36Z",
-     "localizedDescription": "Nexus Strike Godot 362: sem aviso de debug na tela, viewmodel maos+arma maior com grip, bots animados no chao armados sem T-pose, mapa PBR sem blocos crus, operador grande no lobby, HUD limpo. Mesmo bundle do Unity.",
-     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-362/com.nexusstrike.game.ipa",
-     "size": 33485316,
-     "minOSVersion": "15.0"
-    },
-    {
-     "version": "0.2.361",
-     "buildVersion": "361",
-     "date": "2026-12-21T23:24:21Z",
-     "localizedDescription": "Nexus Strike Godot 361: faca, grip das maos por arma, animacoes de troca/recarga/ADS/recuo/idle/walk, municao guardada por arma, operador do lobby com arma na mao, bots com animacao de andar/atirar/morrer. Mesmo bundle do Unity.",
-     "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-361/com.nexusstrike.game.ipa",
-     "size": 33043080,
-     "minOSVersion": "15.0"
+      "name": "NEXUS STRIKE",
+      "bundleIdentifier": "com.nexusstrike.game",
+      "developerName": "Gilson Junior (@junior9yz)",
+      "subtitle": "FPS tatico Godot - iPhone",
+      "localizedDescription": "NEXUS STRIKE e um FPS tatico mobile em evolucao continua: modos competitivos, bots, arsenal, skins e atualizacoes frequentes direto pelo Junior IPAS.\n\nDesenvolvedor: Gilson Junior\nInstagram: @junior9yz (https://www.instagram.com/junior9yz)\n\nModelos 3D: Meshy (CC BY 4.0)",
+      "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/nexus-strike/refs/heads/agents/main/Assets/Art/AppIcon/NEXUS_STRIKE_AppIcon.png",
+      "tintColor": "FF7A1A",
+      "category": "games",
+      "versions": [
+        {
+          "version": "0.2.371",
+          "buildVersion": "371",
+          "date": "2026-12-26T06:13:12Z",
+          "localizedDescription": "Nexus Strike Godot 371: perfil interno de jogo (nivel/XP, moedas/gemas, estatisticas salvas, historico, missao) sem abrir Instagram, telas Armas/Skin proprias, lobby reenquadrado com operador inteiro e chat visivel, luvas fechando grip das armas, minimapa grafico sem texto debug, barra de vida, mapa com UV/material corrigidos e portas/janelas nos conteineres. Mesmo bundle.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-371/com.nexusstrike.game.ipa",
+          "size": 43815705,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.2.370",
+          "buildVersion": "370",
+          "date": "2026-12-26T05:55:04Z",
+          "localizedDescription": "Nexus Strike Godot 370: tudo da 368 (grip faca/armas, mapa cor e props Poly Haven CC0, editor de HUD, minimapa, killfeed, placar, qualidade, skins jogando, missao do dia, bots com papeis, barris explosivos) + lobby novo operador ilustrativo 2D no centro, JOGAR grande, modo compacto e navegacao inferior. Mesmo bundle.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-370/com.nexusstrike.game.ipa",
+          "size": 43806245,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.2.368",
+          "buildVersion": "368",
+          "date": "2026-12-26T05:32:31Z",
+          "localizedDescription": "Nexus Strike Godot 368: grip faca/pistola/AWP/SMG corrigido dos prints, lobby operador maior sem duplicar perfil/chat, mapa com cor/contraste e props Poly Haven CC0, HUD claro com editor de HUD arrastavel e salvo, minimapa, killfeed, placar, qualidade grafica, skins desbloqueaveis jogando sem paywall, missao do dia, bots com papeis, barris explosivos, recompensa de fim de partida. Mesmo bundle.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-368/com.nexusstrike.game.ipa",
+          "size": 41947745,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.2.367",
+          "buildVersion": "367",
+          "date": "2026-12-26T02:39:09Z",
+          "localizedDescription": "Nexus Strike Godot 367: game feel com mira e movimento suavizados, sensibilidade ajustavel no lobby, recuo e ADS por arma, recarga cancelavel atirando, sprint, mira dinamica e hitmarker de abate, bots com reacao e rajadas, aviso de pouca municao. Inclui as correcoes da 366 (AWP/pistola p/ frente, maos sem inversao, predios texturizados, pausa, HUD safe-area). Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-367/com.nexusstrike.game.ipa",
+          "size": 35524404,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.2.365",
+          "buildVersion": "365",
+          "date": "2026-12-22T02:37:55Z",
+          "localizedDescription": "Nexus Strike Godot 365: spawn/colisao corrigidos sem cair do mapa, lobby com operador de frente em pose armada, predios texturizados coloridos, viewmodel com grip fechado. Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-365/com.nexusstrike.game.ipa",
+          "size": 33489433,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.2.364",
+          "buildVersion": "364",
+          "date": "2026-12-22T01:46:38Z",
+          "localizedDescription": "Nexus Strike Godot 364: debug fora da tela (LSSupportsGameMode na IPA), lobby com operador animado armado e fundo texturizado sem deserto.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-364/com.nexusstrike.game.ipa",
+          "size": 33488108,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.2.363",
+          "buildVersion": "363",
+          "date": "2026-12-22T01:02:15Z",
+          "localizedDescription": "Nexus Strike Godot 363: versao interna corrigida (0.2.363/build 363) e audio refeito - pool de sons 16-bit por arma (SMG/AWP/pistola/faca), recarga, troca, hit/headshot, abate, passos, tiros dos bots por distancia e clique do lobby, sem cortar nem estourar. Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-363/com.nexusstrike.game.ipa",
+          "size": 33487128,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.2.362",
+          "buildVersion": "362",
+          "date": "2026-12-22T00:27:36Z",
+          "localizedDescription": "Nexus Strike Godot 362: sem aviso de debug na tela, viewmodel maos+arma maior com grip, bots animados no chao armados sem T-pose, mapa PBR sem blocos crus, operador grande no lobby, HUD limpo. Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-362/com.nexusstrike.game.ipa",
+          "size": 33485316,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.2.361",
+          "buildVersion": "361",
+          "date": "2026-12-21T23:24:21Z",
+          "localizedDescription": "Nexus Strike Godot 361: faca, grip das maos por arma, animacoes de troca/recarga/ADS/recuo/idle/walk, municao guardada por arma, operador do lobby com arma na mao, bots com animacao de andar/atirar/morrer. Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-361/com.nexusstrike.game.ipa",
+          "size": 33043080,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "0.1.359",
+      "versionDate": "2026-12-20T20:43:34Z",
+      "versionDescription": "Build 359",
+      "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-359/NEXUS-STRIKE.ipa",
+      "size": 251532441,
+      "screenshots": [
+        "https://juniorconstantino720-dotcom.github.io/nexus-strike/banner.svg"
+      ]
     }
-   ],
-   "version": "0.1.359",
-   "versionDate": "2026-12-20T20:43:34Z",
-   "versionDescription": "Build 359",
-   "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/ios-build-359/NEXUS-STRIKE.ipa",
-   "size": 251532441,
-   "screenshots": [
-    "https://juniorconstantino720-dotcom.github.io/nexus-strike/banner.svg"
-   ]
-  }
- ],
- "subtitle": "FPS tatico mobile oficial",
- "description": "Fonte oficial do Nexus Strike no Junior IPAS. Atualizacoes diretas do jogo, sem SideStore. Instagram: @junior9yz",
- "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/nexus-strike/refs/heads/agents/main/Assets/Art/AppIcon/NEXUS_STRIKE_AppIcon.png",
- "headerURL": "https://juniorconstantino720-dotcom.github.io/nexus-strike/banner.svg",
- "website": "https://www.instagram.com/junior9yz",
- "tintColor": "FF7A1A",
- "featuredApps": [
-  "com.nexusstrike.game"
- ]
+  ],
+  "subtitle": "FPS tatico mobile oficial",
+  "description": "Fonte oficial do Nexus Strike no Junior IPAS. Atualizacoes diretas do jogo, sem SideStore. Instagram: @junior9yz",
+  "iconURL": "https://raw.githubusercontent.com/juniorconstantino720-dotcom/nexus-strike/refs/heads/agents/main/Assets/Art/AppIcon/NEXUS_STRIKE_AppIcon.png",
+  "headerURL": "https://juniorconstantino720-dotcom.github.io/nexus-strike/banner.svg",
+  "website": "https://www.instagram.com/junior9yz",
+  "tintColor": "FF7A1A",
+  "featuredApps": [
+    "com.nexusstrike.game"
+  ]
 }
