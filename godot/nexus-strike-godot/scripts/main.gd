@@ -100,6 +100,7 @@ var skin_idx := 0
 var killfeed: Array = []
 var barris: Array = []
 var lbl_feed: Label
+var lobby_fundo: TextureRect
 var lbl_mapa: Label
 var sol_ref: DirectionalLight3D
 
@@ -602,6 +603,15 @@ func _label(txt: String, tam: int, cor := Color.WHITE) -> Label:
 func _ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
+	# Operador ilustrativo 2D do lobby (arte propria gerada p/ o Nexus, recorte
+	# 1600px WebP), separado do modelo jogavel/bots: visual alto, custo baixo.
+	lobby_fundo = TextureRect.new()
+	lobby_fundo.texture = load("res://assets/lobby-operador.webp")
+	lobby_fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lobby_fundo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lobby_fundo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	lobby_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(lobby_fundo)
 	scope_rect = ColorRect.new()
 	scope_rect.color = Color(0, 0, 0, 0.38)
 	scope_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -719,7 +729,8 @@ func _mostrar_lobby() -> void:
 	estado = "lobby"
 	_limpar_toques()
 	ads = false
-	lobby_root.visible = true
+	lobby_root.visible = false
+	if lobby_fundo: lobby_fundo.visible = true
 	viewmodel.visible = false
 	player.position = Vector3(-2.2, 1.1, 42)
 	player.velocity = Vector3.ZERO
@@ -739,6 +750,7 @@ func _iniciar(m: String) -> void:
 	kick = 0.0
 	dano_flash = 0.0
 	lobby_root.visible = false
+	if lobby_fundo: lobby_fundo.visible = false
 	viewmodel.visible = true
 	vida = 100; pontos = 0; mortes = 0; onda = 1; tempo = 0
 	player.position = Vector3(0, 1.1, 42)
@@ -970,6 +982,7 @@ func _acao(id: String, down: bool) -> void:
 		elif id == "editor":
 			_sfx("clique", 0.6)
 			estado = "editor"
+			if lobby_fundo: lobby_fundo.visible = false
 			_limpar_toques()
 			_desenhar_botoes()
 		elif id == "perfil":
@@ -991,6 +1004,7 @@ func _acao(id: String, down: bool) -> void:
 			_continuar()
 		elif id == "editor":
 			estado = "editor"
+			if lobby_fundo: lobby_fundo.visible = false
 			_limpar_toques()
 			_desenhar_botoes()
 		elif id == "lobby":
