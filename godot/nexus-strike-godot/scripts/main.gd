@@ -9,10 +9,10 @@ extends Node3D
 # (SMG tinha 0.48m de altura, pistola 0.53m) mantendo o grip no mesmo ponto das maos:
 # centro_z = grip_z - 0.55 * escala. Sem rig/clips nas armas: animacao procedural.
 const WEAPONS := [
-	{"nome":"SMG NEXUS","file":"res://assets/smg.glb","dano":18,"rpm":720.0,"pente":32,"reserva":128,"recarga":1.6,"zoom":55.0,"escala":0.46,"rot_y":90.0,"dispersao":0.014,"auto":true,"pos":Vector3(0,-0.01,-0.21),"maos_pos":Vector3(-0.03,-0.15,0.06),"maos_esc":0.145},
-	{"nome":"AWP NEXUS","file":"res://assets/awp.glb","dano":95,"rpm":42.0,"pente":5,"reserva":25,"recarga":2.6,"zoom":32.0,"escala":0.56,"rot_y":-90.0,"dispersao":0.022,"auto":false,"pos":Vector3(0,0.01,-0.27),"maos_pos":Vector3(-0.04,-0.14,0.05),"maos_esc":0.145},
-	{"nome":"PISTOLA NEXUS","file":"res://assets/pistola.glb","dano":30,"rpm":380.0,"pente":12,"reserva":60,"recarga":1.3,"zoom":58.0,"escala":0.32,"rot_y":-90.0,"dispersao":0.011,"auto":false,"pos":Vector3(0,-0.02,-0.19),"maos_pos":Vector3(-0.02,-0.13,0.05),"maos_esc":0.135},
-	{"nome":"FACA NEXUS","file":"","dano":55,"rpm":110.0,"pente":0,"reserva":0,"recarga":0.0,"zoom":70.0,"escala":1.0,"rot_y":0.0,"dispersao":0.0,"auto":false,"pos":Vector3(0.02,-0.04,-0.30),"maos_pos":Vector3(-0.01,-0.13,0.05),"maos_esc":0.13},
+	{"nome":"SMG NEXUS","file":"res://assets/smg.glb","dano":18,"rpm":720.0,"pente":32,"reserva":128,"recarga":1.6,"zoom":55.0,"escala":0.46,"rot_y":90.0,"dispersao":0.014,"auto":true,"recuo":0.030,"ads_vel":8.5,"pos":Vector3(0,-0.01,-0.21),"maos_pos":Vector3(-0.03,-0.15,0.06),"maos_esc":0.145},
+	{"nome":"AWP NEXUS","file":"res://assets/awp.glb","dano":95,"rpm":42.0,"pente":5,"reserva":25,"recarga":2.6,"zoom":32.0,"escala":0.56,"rot_y":-90.0,"dispersao":0.022,"auto":false,"recuo":0.110,"ads_vel":5.0,"pos":Vector3(0,0.01,-0.27),"maos_pos":Vector3(-0.04,-0.14,0.05),"maos_esc":0.145},
+	{"nome":"PISTOLA NEXUS","file":"res://assets/pistola.glb","dano":30,"rpm":380.0,"pente":12,"reserva":60,"recarga":1.3,"zoom":58.0,"escala":0.32,"rot_y":-90.0,"dispersao":0.011,"auto":false,"recuo":0.045,"ads_vel":9.5,"pos":Vector3(0,-0.02,-0.19),"maos_pos":Vector3(-0.02,-0.13,0.05),"maos_esc":0.135},
+	{"nome":"FACA NEXUS","file":"","dano":55,"rpm":110.0,"pente":0,"reserva":0,"recarga":0.0,"zoom":70.0,"escala":1.0,"rot_y":0.0,"dispersao":0.0,"auto":false,"recuo":0.0,"ads_vel":10.0,"pos":Vector3(0.02,-0.04,-0.30),"maos_pos":Vector3(-0.01,-0.13,0.05),"maos_esc":0.13},
 ]
 var estado := "lobby" # lobby | partida | pausa | fim
 var modo := "mata" # mata | defesa | treino
@@ -29,6 +29,11 @@ var tiro_cd := 0.0
 var ads := false
 var yaw := 0.0
 var pitch := 0.0
+var yaw_alvo := 0.0
+var pitch_alvo := 0.0
+var sens_idx := 1 # 0 baixa, 1 normal, 2 alta
+var vel_suave := Vector2.ZERO
+var hitmark_abate := 0.0
 var recoil := 0.0
 var bob := 0.0
 var hitmark := 0.0
@@ -61,6 +66,7 @@ var _tracer_mat: StandardMaterial3D
 var _ui_cache := {}
 var _mira_estado := ""
 var tracers: Array = []
+var tracer_pool: Array = []
 var rng := RandomNumberGenerator.new()
 
 var ui: CanvasLayer
@@ -69,6 +75,7 @@ var lbl_info: Label
 var lbl_hud: Label
 var lbl_msg: Label
 var lbl_mira: Label
+var lbl_chat: Label
 var botoes_lobby: Array = []
 var botoes_hud: Array = [] # {rect, id, label}
 var toques := {} # index -> {pos, tipo}
@@ -525,6 +532,7 @@ func _ui() -> void:
 	lbl_msg = _label("", 44, Color(1,0.85,0.3))
 	lbl_mira = _label("+", 44, Color(0.4,1,0.6))
 	lbl_mira.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_chat = _label("", 30, Color(1, 1, 1, 0.92))
 	joy_base = _label("○", 150, Color(1, 1, 1, 0.35))
 	joy_base.size = Vector2(170, 170)
 	joy_base.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -565,11 +573,11 @@ func _desenhar_botoes() -> void:
 	var safe := _safe()
 	if estado == "lobby":
 		var itens := [["▶ MATA-MATA (bots)","mata"],["🛡 DEFESA (ondas)","defesa"],["🎯 TREINO (alvos)","treino"],
-			["🔫 ARMA: " + WEAPONS[arma_idx].nome,"arma"],["👤 junior9yz  •  @junior9yz","perfil"]]
+			["🔫 ARMA: " + WEAPONS[arma_idx].nome,"arma"],["🎚 SENSIBILIDADE: " + ["BAIXA","NORMAL","ALTA"][sens_idx],"sens"],["👤 junior9yz  •  @junior9yz","perfil"]]
 		var larg: float = min(620.0, s.x * 0.44)
 		for i in itens.size():
 			# 124px de altura = ~45pt no iPhone 13 (antes 96px = ~35pt, abaixo do minimo)
-			var r := Rect2(safe.position.x + 36, 268 + i * 140, larg, 124)
+			var r := Rect2(safe.position.x + 36, 240 + i * 126, larg, 112)
 			_botao(botoes_lobby, r, itens[i][0], itens[i][1], Color(0.08,0.14,0.28,0.92))
 	elif estado == "partida":
 		var rx := safe.end.x - 24.0 # borda direita segura
@@ -617,6 +625,7 @@ func _mostrar_lobby() -> void:
 	player.position = Vector3(-2.2, 1.1, 42)
 	player.velocity = Vector3.ZERO
 	yaw = 0.18; pitch = -0.02
+	yaw_alvo = yaw; pitch_alvo = pitch
 	_limpar_bots()
 	_desenhar_botoes()
 
@@ -636,6 +645,8 @@ func _iniciar(m: String) -> void:
 	player.position = Vector3(0, 1.1, 42)
 	player.velocity = Vector3.ZERO
 	yaw = 0; pitch = 0
+	yaw_alvo = 0; pitch_alvo = 0
+	vel_suave = Vector2.ZERO
 	municoes = [32, 5, 12, 0]
 	reservas = [128, 25, 60, 0]
 	troca_pendente = -1
@@ -698,7 +709,7 @@ func _spawn_bot() -> void:
 	var vel := rng.randf_range(2.6, 3.8)
 	if modo == "defesa":
 		vel += 0.22 * float(onda - 1)
-	var b := {"node":node, "corpo":corpo, "anim":anim, "arma":arma, "vida":100.0, "cd":rng.randf_range(0.8,2.0), "morto":0.0, "vel":vel, "fase":rng.randf_range(0,TAU), "flinch":0.0, "tiro_anim":0.0, "clip":""}
+	var b := {"node":node, "corpo":corpo, "anim":anim, "arma":arma, "vida":100.0, "cd":rng.randf_range(1.2,2.2), "rajada":0, "strafe_t":rng.randf_range(1.4,2.6), "strafe_dir":1.0 if rng.randf() < 0.5 else -1.0, "morto":0.0, "vel":vel, "fase":rng.randf_range(0,TAU), "flinch":0.0, "tiro_anim":0.0, "clip":""}
 	bots.append(b)
 	_bot_clip(b, "parado" if modo == "treino" else "correr")
 
@@ -766,9 +777,11 @@ func _toque_drag(idx: int, pos: Vector2, rel: Vector2) -> void:
 	if t.tipo == "joy":
 		joy_vec = ((pos - joy_centro) / 130.0).limit_length(1.0)
 	elif t.tipo == "olhar":
-		var sens := 0.0038 if not ads else 0.0022
-		yaw -= rel.x * sens
-		pitch = clamp(pitch - rel.y * sens, -1.35, 1.35)
+		var mult_sens: float = [0.72, 1.0, 1.35][sens_idx]
+		var zoom_ratio: float = WEAPONS[arma_idx].zoom / 75.0 if ads else 1.0
+		var sens := 0.0038 * mult_sens * zoom_ratio
+		yaw_alvo -= rel.x * sens
+		pitch_alvo = clamp(pitch_alvo - rel.y * sens, -1.35, 1.35)
 
 func _pausar() -> void:
 	if estado != "partida":
@@ -796,6 +809,10 @@ func _acao(id: String, down: bool) -> void:
 			_aplicar_arma((arma_idx + 1) % WEAPONS.size())
 			_atualizar_arma_lobby()
 			_desenhar_botoes()
+		elif id == "sens":
+			_sfx("clique", 0.6)
+			sens_idx = (sens_idx + 1) % 3
+			_desenhar_botoes()
 		elif id == "perfil":
 			_sfx("clique", 0.6)
 			OS.shell_open("https://www.instagram.com/junior9yz/")
@@ -808,7 +825,13 @@ func _acao(id: String, down: bool) -> void:
 		_mostrar_lobby()
 	elif estado == "partida":
 		match id:
-			"fogo": atirando = down
+			"fogo":
+				if down and recarregando > 0.0 and municao > 0:
+					# Recarga cancelavel: atirar com municao no pente interrompe.
+					recarregando = 0.0
+					if msg == "RECARREGANDO...": msg_t = 0.0
+					_sfx("clique", 0.4)
+				atirando = down
 			"ads":
 				if down:
 					ads = not ads
@@ -918,8 +941,8 @@ func _atirar() -> bool:
 		return true
 	municao -= 1
 	tiro_cd = 60.0 / w.rpm
-	recoil = min(recoil + 0.035, 0.12)
-	kick = min(kick + 0.05, 0.11)
+	recoil = min(recoil + w.recuo, 0.16)
+	kick = min(kick + w.recuo * 1.15, 0.14)
 	muzzle.light_energy = 3.0
 	_sfx(["smg","awp","pistola"][arma_idx], 0.85)
 	var origem := cam.global_position
@@ -965,6 +988,7 @@ func _atirar() -> bool:
 	return true
 
 func _matar_bot(b, headshot: bool) -> void:
+	hitmark_abate = 0.38
 	_sfx("abate", 0.65)
 	b.morto = 2.2
 	pontos += 1
@@ -978,17 +1002,25 @@ func _tracer(a: Vector3, b: Vector3, cor: Color) -> void:
 		_tracer_mat = StandardMaterial3D.new()
 		_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_tracer_mat.vertex_color_use_as_albedo = true
-	var mi := MeshInstance3D.new()
-	var im := ImmediateMesh.new()
+	var mi: MeshInstance3D
+	var im: ImmediateMesh
+	if tracer_pool.is_empty():
+		mi = MeshInstance3D.new()
+		im = ImmediateMesh.new()
+		mi.mesh = im
+		mi.material_override = _tracer_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+	else:
+		mi = tracer_pool.pop_back()
+		im = mi.mesh
+		im.clear_surfaces()
+		mi.visible = true
 	im.surface_begin(Mesh.PRIMITIVE_LINES)
 	im.surface_set_color(cor)
 	im.surface_add_vertex(a)
 	im.surface_add_vertex(b)
 	im.surface_end()
-	mi.mesh = im
-	mi.material_override = _tracer_mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
 	tracers.append({"node":mi, "t":0.07})
 
 func _fim(venceu: bool) -> void:
@@ -1008,12 +1040,14 @@ func _process(delta: float) -> void:
 		return
 	if msg_t > 0 and msg_t < 900: msg_t -= delta
 	if hitmark > 0: hitmark -= delta
+	if hitmark_abate > 0: hitmark_abate -= delta
 	if dano_flash > 0: dano_flash -= delta
 	muzzle.light_energy = max(0.0, muzzle.light_energy - delta * 30)
 	for i in range(tracers.size() - 1, -1, -1):
 		tracers[i].t -= delta
 		if tracers[i].t <= 0:
-			tracers[i].node.queue_free()
+			tracers[i].node.visible = false
+			tracer_pool.append(tracers[i].node)
 			tracers.remove_at(i)
 	if estado == "lobby":
 		operador.rotation.y = -0.35 + sin(Time.get_ticks_msec() / 1000.0 * 0.45) * 0.18
@@ -1044,9 +1078,14 @@ func _process(delta: float) -> void:
 	if Input.is_physical_key_pressed(KEY_D): kb.x += 1
 	if Input.is_physical_key_pressed(KEY_W): kb.y -= 1
 	if Input.is_physical_key_pressed(KEY_S): kb.y += 1
-	var mv := joy_vec + kb
-	if mv.length() > 1: mv = mv.normalized()
-	var vel := 6.4 if not ads else 3.6
+	var mv_bruto := joy_vec + kb
+	if mv_bruto.length() > 1: mv_bruto = mv_bruto.normalized()
+	vel_suave = vel_suave.lerp(mv_bruto, clamp(delta * 11.0, 0.0, 1.0))
+	var mv := vel_suave
+	var sprint: bool = not ads and joy_vec.length() > 0.92 and joy_vec.y < -0.55
+	var vel := 7.9 if sprint else (7.0 if arma_idx == 3 else 6.4)
+	if ads:
+		vel = 3.1 if arma_idx == 1 else 3.8
 	var frente := -player.global_transform.basis.z
 	var direita := player.global_transform.basis.x
 	var dir_mov := (direita * mv.x - frente * mv.y)
@@ -1063,18 +1102,21 @@ func _process(delta: float) -> void:
 		player.position = Vector3(0, 1.6, 42)
 		player.velocity = Vector3.ZERO
 		pitch = 0
+		pitch_alvo = 0
 	passo_t -= delta
 	if mv.length() > 0.25 and player.is_on_floor() and passo_t <= 0:
-		passo_t = 0.36
+		passo_t = 0.29 if sprint else 0.36
 		_sfx("passo", 0.4)
 	player.position.x = clamp(player.position.x, -52, 52)
 	player.position.z = clamp(player.position.z, -52, 52)
+	yaw = lerpf(yaw, yaw_alvo, clamp(delta * 20.0, 0.0, 1.0))
+	pitch = lerpf(pitch, pitch_alvo, clamp(delta * 20.0, 0.0, 1.0))
 	player.rotation.y = yaw
-	recoil = max(0.0, recoil - delta * 0.25)
+	recoil = max(0.0, recoil - delta * (0.16 if arma_idx == 1 else 0.30))
 	cam.rotation.x = pitch + recoil
 	cam.fov = lerpf(cam.fov, lerpf(75.0, WEAPONS[arma_idx].zoom, ads_t), delta * 10)
 	bob += delta * (mv.length() * 9.0)
-	ads_t = move_toward(ads_t, 1.0 if ads else 0.0, delta * 7.0)
+	ads_t = move_toward(ads_t, 1.0 if ads else 0.0, delta * WEAPONS[arma_idx].ads_vel)
 	kick = max(0.0, kick - delta * 0.45)
 	if swing_t > 0: swing_t -= delta
 	var troca_dip := 0.0
@@ -1130,7 +1172,8 @@ func _bots(delta: float) -> void:
 					b.vida = 100
 					b.flinch = 0.0
 					b.tiro_anim = 0.0
-					b.cd = rng.randf_range(0.8, 2.0)
+					b.cd = rng.randf_range(1.2, 2.2)
+					b.rajada = 0
 					b.corpo.rotation = Vector3(0, PI, 0)
 					b.corpo.position = Vector3.ZERO
 					b.arma.position = Vector3(0.24, 1.34, -0.32)
@@ -1156,7 +1199,11 @@ func _bots(delta: float) -> void:
 				dir_mov = d
 				vel_mov = b.vel
 			elif dist > 7.0:
-				var tang := Vector3(-d.z, 0, d.x) * (1.0 if sin(b.fase) >= 0.0 else -1.0)
+				b.strafe_t -= delta
+				if b.strafe_t <= 0.0:
+					b.strafe_t = rng.randf_range(1.4, 2.8)
+					b.strafe_dir = -b.strafe_dir
+				var tang: Vector3 = Vector3(-d.z, 0, d.x) * float(b.strafe_dir)
 				dir_mov = (tang + d * clamp((dist - 12.0) * 0.12, -0.6, 0.6)).normalized()
 				vel_mov = b.vel * 0.62
 			else:
@@ -1172,8 +1219,8 @@ func _bots(delta: float) -> void:
 					continue
 				var sep: Vector3 = node.position - outro.node.position
 				sep.y = 0
-				if sep.length() > 0.01 and sep.length() < 1.5:
-					dir_mov += sep.normalized() * 0.8
+				if sep.length() > 0.01 and sep.length() < 2.3:
+					dir_mov += sep.normalized() * 1.15
 			dir_mov = dir_mov.normalized()
 			# Desvio: testa leque de direcoes e usa a primeira livre (antes girava
 			# 1.1 rad fixo e atravessava o conteiner de lado).
@@ -1214,7 +1261,12 @@ func _bots(delta: float) -> void:
 		if modo != "treino":
 			b.cd -= delta
 			if b.cd <= 0 and dist < 55:
-				b.cd = rng.randf_range(0.7, 1.5) * (0.9 if modo == "defesa" and onda >= 4 else 1.0)
+				if b.rajada > 0:
+					b.rajada -= 1
+					b.cd = rng.randf_range(0.15, 0.24)
+				else:
+					b.rajada = rng.randi_range(2, 4)
+					b.cd = rng.randf_range(1.05, 1.9) * (0.9 if modo == "defesa" and onda >= 4 else 1.0)
 				b.tiro_anim = 0.22
 				var origem: Vector3 = node.position + Vector3(0, 1.4, 0)
 				var destino := player.position + Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(0.2, 1.2), rng.randf_range(-0.7, 0.7))
@@ -1244,6 +1296,7 @@ func _bots(delta: float) -> void:
 								player.position = Vector3(rng.randf_range(-20, 20), 1.6, 42)
 								player.velocity = Vector3.ZERO
 								pitch = 0
+								pitch_alvo = 0
 								msg = "Voce caiu! Renascendo..."
 								msg_t = 2.0
 	for b in remover:
@@ -1278,6 +1331,8 @@ func _atualizar_ui() -> void:
 		joy_base.position = joy_centro - Vector2(85, 85)
 		joy_knob.position = joy_centro + joy_vec * 85.0 - Vector2(40, 40)
 	if estado == "lobby":
+		_set_text(lbl_chat, "💬 Chat   •   👤 junior9yz   •   @junior9yz")
+		lbl_chat.position = Vector2(safe.position.x + 36, safe.end.y - 58)
 		_set_text(lbl_titulo, "NEXUS STRIKE")
 		lbl_titulo.position = Vector2(safe.position.x + 36, 48)
 		_set_text(lbl_info, "FPS tatico  •  junior9yz  •  Mapa: Patio Zero\nArma: " + WEAPONS[arma_idx].nome + "  •  Joystick esq.  •  Arrastar dir. = mira")
@@ -1285,6 +1340,7 @@ func _atualizar_ui() -> void:
 		_set_text(lbl_hud, "")
 		_set_text(lbl_mira, "")
 	elif estado == "partida" or estado == "pausa":
+		_set_text(lbl_chat, "")
 		_set_text(lbl_titulo, "PAUSADO" if estado == "pausa" else "")
 		lbl_titulo.position = Vector2(s.x / 2 - 230, s.y / 2 - 230)
 		_set_text(lbl_info, "")
@@ -1296,19 +1352,28 @@ func _atualizar_ui() -> void:
 		elif modo == "defesa":
 			objetivo = "  ONDA " + str(onda) + "/5  🎯 " + str(pontos)
 		var relogio := "%d:%02d" % [int(tempo) / 60, int(tempo) % 60]
-		_set_text(lbl_hud, "❤ " + str(int(max(vida, 0))) + objetivo + "   💀 " + str(mortes) + "   ⏱ " + relogio + "\n" + WEAPONS[arma_idx].nome + "  " + str(municao) + "/" + str(reserva) + ("  RECARREGANDO" if recarregando > 0 else ""))
+		var aviso_mun := ""
+		if WEAPONS[arma_idx].file != "" and recarregando <= 0.0:
+			if municao == 0 and reserva == 0: aviso_mun = "  SEM MUNICAO"
+			elif municao <= int(WEAPONS[arma_idx].pente * 0.25): aviso_mun = "  ⚠ POUCA MUNICAO"
+		_set_text(lbl_hud, "❤ " + str(int(max(vida, 0))) + objetivo + "   💀 " + str(mortes) + "   ⏱ " + relogio + "\n" + WEAPONS[arma_idx].nome + "  " + str(municao) + "/" + str(reserva) + ("  RECARREGANDO" if recarregando > 0 else aviso_mun))
 		lbl_hud.position = Vector2(safe.position.x + 36, safe.position.y + 170)
 		var mira := ""
 		if estado == "partida":
-			mira = "✕" if hitmark > 0 or dano_flash > 0 else ("⊕" if scope_rect.visible else "+")
+			mira = "✕" if hitmark > 0 or hitmark_abate > 0 or dano_flash > 0 else ("⊕" if scope_rect.visible else "+")
 		_set_text(lbl_mira, mira)
-		var mira_cor := "hit" if hitmark > 0 else ("dano" if dano_flash > 0 else "normal")
+		var mira_cor := "hit" if hitmark > 0 or hitmark_abate > 0 else ("dano" if dano_flash > 0 else "normal")
 		if mira_cor != _mira_estado:
 			_mira_estado = mira_cor
 			lbl_mira.add_theme_color_override("font_color", Color(1, 0.3, 0.2) if mira_cor == "hit" else (Color(1, 0.15, 0.1) if mira_cor == "dano" else Color(0.4, 1, 0.6)))
+		var mira_tam := 38 if ads else (58 if vel_suave.length() > 0.65 else 46)
+		if hitmark_abate > 0: mira_tam = 62
+		if lbl_mira.get_theme_font_size("font_size") != mira_tam:
+			lbl_mira.add_theme_font_size_override("font_size", mira_tam)
 		lbl_mira.position = Vector2(s.x / 2 - 30, s.y / 2 - 34)
 		lbl_mira.size = Vector2(60, 60)
 	else:
+		_set_text(lbl_chat, "")
 		_set_text(lbl_titulo, "FIM DE JOGO")
 		lbl_titulo.position = Vector2(s.x / 2 - 280, s.y / 2 - 220)
 		_set_text(lbl_info, "")
