@@ -13,12 +13,12 @@
       "category": "games",
       "versions": [
         {
-          "version": "0.2.371",
-          "buildVersion": "371",
-          "date": "2026-12-26T06:13:12Z",
-          "localizedDescription": "Nexus Strike Godot 371: perfil interno de jogo (nivel/XP, moedas/gemas, estatisticas salvas, historico, missao) sem abrir Instagram, telas Armas/Skin proprias, lobby reenquadrado com operador inteiro e chat visivel, luvas fechando grip das armas, minimapa grafico sem texto debug, barra de vida, mapa com UV/material corrigidos e portas/janelas nos conteineres. Mesmo bundle.",
-          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-371/com.nexusstrike.game.ipa",
-          "size": 43815705,
+          "version": "0.2.372",
+          "buildVersion": "372",
+          "date": "2026-12-26T07:46:22.525995-03:00",
+          "localizedDescription": "Nexus Strike Godot 372: luvas escuras, lobby full-bleed/config/recompensa diaria, mapa por zonas, bots visao/audicao/cobertura/granada, rounds/MVP, rifle/shotgun/granada.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-372/com.nexusstrike.game.ipa",
+          "size": 43838944,
           "minOSVersion": "15.0"
         },
         {
