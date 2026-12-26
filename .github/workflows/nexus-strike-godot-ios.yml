@@ -25,7 +25,7 @@ jobs:
       GODOT_VERSION: 4.8-stable
       GODOT_TEMPLATES: 4.8.stable
       PROJECT_DIR: godot/nexus-strike-godot
-      BUILD_NUMBER: "371"
+      BUILD_NUMBER: "372"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
