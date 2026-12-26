@@ -361,6 +361,20 @@ func _mapa() -> void:
 		mundo.add_child(barril)
 		_colisao(mundo, bp + Vector3(0,0.53,0), Vector3(0.85,1.05,0.85))
 		barris.append({"node":barril, "pos":bp, "vivo":true})
+	# Props Poly Haven CC0 medidos: crate 0.93x0.36x0.68 (escala 1.7 = cobertura
+	# 1.58x0.61x1.16m), ammo box 0.09x0.18x0.26 (escala 2.2). Creditos em CREDITOS.md.
+	for cp in [Vector3(-18,0,-4), Vector3(20,0,16), Vector3(-8,0,30), Vector3(34,0,-12), Vector3(-38,0,-32)]:
+		if not _pos_livre(cp, 1.2): continue
+		var crate := _glb("res://assets/polyhaven/old_military_crate/old_military_crate_1k.gltf", 1.7)
+		crate.position = cp + Vector3(0, 0.17, 0)
+		crate.rotation.y = rng.randf_range(0, TAU)
+		mundo.add_child(crate)
+		_colisao(mundo, cp + Vector3(0,0.3,0), Vector3(1.58,0.61,1.16), crate.rotation.y)
+	for ap2 in [Vector3(-4,0,36), Vector3(16,0,-24), Vector3(-30,0,2)]:
+		var ab := _glb("res://assets/polyhaven/ammo_box/ammo_box_1k.gltf", 2.2)
+		ab.position = ap2 + Vector3(0, 0.05, 0)
+		ab.rotation.y = rng.randf_range(0, TAU)
+		mundo.add_child(ab)
 	# Letreiro
 	var letreiro := Label3D.new()
 	letreiro.text = "NEXUS STRIKE"
