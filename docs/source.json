@@ -13,6 +13,15 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.2.367",
+          "buildVersion": "367",
+          "date": "2026-12-26T02:39:09Z",
+          "localizedDescription": "Nexus Strike Godot 367: game feel com mira e movimento suavizados, sensibilidade ajustavel no lobby, recuo e ADS por arma, recarga cancelavel atirando, sprint, mira dinamica e hitmarker de abate, bots com reacao e rajadas, aviso de pouca municao. Inclui as correcoes da 366 (AWP/pistola p/ frente, maos sem inversao, predios texturizados, pausa, HUD safe-area). Mesmo bundle do Unity.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-367/com.nexusstrike.game.ipa",
+          "size": 35524404,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.2.365",
           "buildVersion": "365",
           "date": "2026-12-22T02:37:55Z",
