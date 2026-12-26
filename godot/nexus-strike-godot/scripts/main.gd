@@ -500,11 +500,11 @@ func _lobby() -> void:
 	neon.font_size = 200
 	neon.modulate = Color(1, 0.5, 0.12)
 	neon.outline_size = 20
-	neon.position = Vector3(2.6, 5.2, 31.2)
+	neon.position = Vector3(0.6, 5.6, 31.2)
 	lobby_root.add_child(neon)
 	# Operador animado grande, perto da camera, arma na mao (sem T-pose)
 	operador = _glb("res://assets/bot-animado2.glb", 1.5)
-	operador.position = Vector3(3.1, 0.24, 37.4)
+	operador.position = Vector3(0.6, 0.24, 37.2)
 	operador.rotation.y = -0.35
 	lobby_root.add_child(operador)
 	var anim_op := _achar_anim(operador)
@@ -515,9 +515,9 @@ func _lobby() -> void:
 				anim_op.play(clip)
 				break
 	_atualizar_arma_lobby()
-	_box(lobby_root, Vector3(3.1, 0.12, 37.4), Vector3(3.8, 0.24, 3.8), Color(0.08,0.11,0.18), false, 0.35)
+	_box(lobby_root, Vector3(0.6, 0.12, 37.2), Vector3(4.2, 0.24, 4.2), Color(0.08,0.11,0.18), false, 0.35)
 	var foco := SpotLight3D.new()
-	foco.position = Vector3(2.6, 6.5, 40.5)
+	foco.position = Vector3(0.6, 6.5, 40.5)
 	foco.rotation_degrees = Vector3(-48, 180, 0)
 	foco.light_energy = 2.2
 	foco.light_color = Color(1, 0.85, 0.7)
@@ -661,13 +661,19 @@ func _desenhar_botoes() -> void:
 	var s := _vp()
 	var safe := _safe()
 	if estado == "lobby":
-		var itens := [["MATA-MATA  •  primeiro a 10","mata"],["DEFESA  •  sobreviva 5 ondas","defesa"],["TREINO  •  12 alvos","treino"],
-			["ARMA: " + WEAPONS[arma_idx].nome,"arma"],["SENSIBILIDADE: " + ["BAIXA","NORMAL","ALTA"][sens_idx],"sens"],["EDITOR DE HUD","editor"],["QUALIDADE: " + ["LEVE","EQUILIBRADA","ALTA"][qualidade],"qualidade"],["SKIN ARMA: " + ["PADRAO","DESERTO","NEON","OURO"][skin_idx] + (" (recompensa " + str(recompensa_total) + ")" if skin_idx == 0 else ""),"skin"],["junior9yz  •  @junior9yz","perfil"]]
-		var larg: float = min(560.0, s.x * 0.40)
-		for i in itens.size():
-			var r := Rect2(safe.position.x + 36, 205 + i * 88, larg, 78)
-			_botao(botoes_lobby, r, itens[i][0], itens[i][1], Color(0.08,0.14,0.28,0.92))
+		var modo_nome: String = {"mata":"MATA-MATA","defesa":"DEFESA","treino":"TREINO"}[modo]
+		# Layout inspirado em lobby mobile: operador centro, JOGAR grande embaixo
+		# a direita, modo compacto acima dele, navegacao inferior limpa, sem lista.
+		_botao(botoes_lobby, Rect2(safe.end.x - 470, safe.end.y - 300, 430, 170), "JOGAR", "jogar", Color(0.85,0.42,0.08,0.97))
+		_botao(botoes_lobby, Rect2(safe.end.x - 470, safe.end.y - 420, 430, 100), "MODO: " + modo_nome, "modo", Color(0.08,0.14,0.28,0.92))
+		var nav := [["INICIO","inicio"],["ARMAS","arma"],["SKIN","skin"],["EDITOR HUD","editor"],["PERFIL","perfil"]]
+		var nav_w: float = min(300.0, (safe.size.x - 80.0) / 5.0)
+		for i in nav.size():
+			_botao(botoes_lobby, Rect2(safe.position.x + 40 + i * nav_w, safe.end.y - 120, nav_w - 12, 92), nav[i][0], nav[i][1], Color(0.06,0.1,0.2,0.9))
+		_botao(botoes_lobby, Rect2(safe.end.x - 430, safe.position.y + 24, 390, 86), "QUALIDADE: " + ["LEVE","EQUILIBRADA","ALTA"][qualidade], "qualidade", Color(0.08,0.14,0.28,0.85))
+		_botao(botoes_lobby, Rect2(safe.end.x - 430, safe.position.y + 122, 390, 86), "SENSIBILIDADE: " + ["BAIXA","NORMAL","ALTA"][sens_idx], "sens", Color(0.08,0.14,0.28,0.85))
 	elif estado == "partida" or estado == "editor":
+
 		var rx := safe.end.x - 24.0
 		var by := safe.end.y - 24.0
 		_botao(botoes_hud, _hud_rect("fogo", Rect2(rx - 230, by - 230, 230, 230)), "●\nFOGO", "fogo", Color(0.75,0.18,0.1,0.55))
@@ -920,7 +926,17 @@ func _continuar() -> void:
 
 func _acao(id: String, down: bool) -> void:
 	if estado == "lobby" and down:
-		if id in ["mata","defesa","treino"]:
+		if id == "jogar":
+			_sfx("clique", 0.7)
+			_iniciar(modo)
+		elif id == "modo":
+			_sfx("clique", 0.6)
+			modo = {"mata":"defesa","defesa":"treino","treino":"mata"}[modo]
+			_desenhar_botoes()
+		elif id == "inicio":
+			_sfx("clique", 0.5)
+			_desenhar_botoes()
+		elif id in ["mata","defesa","treino"]:
 			_sfx("clique", 0.6)
 			_iniciar(id)
 		elif id == "arma":
