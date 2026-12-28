@@ -13,6 +13,15 @@
       "category": "games",
       "versions": [
         {
+          "version": "0.2.373",
+          "buildVersion": "373",
+          "date": "2026-12-28T00:50:00-03:00",
+          "localizedDescription": "Nexus Strike Godot 373: correcoes do video da 372 - viewmodel sem braco-tubo e sem arma branca, mapa sem lavado, HUD redondo com joystick visivel, lobby sem duplicar, bots visiveis na frente.",
+          "downloadURL": "https://github.com/juniorconstantino720-dotcom/nexus-strike/releases/download/nexus-godot-build-373/com.nexusstrike.game.ipa",
+          "size": 43839327,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.2.372",
           "buildVersion": "372",
           "date": "2026-12-26T07:46:22.525995-03:00",
