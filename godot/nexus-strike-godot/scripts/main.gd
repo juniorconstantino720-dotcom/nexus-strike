@@ -9,9 +9,9 @@ extends Node3D
 # (SMG tinha 0.48m de altura, pistola 0.53m) mantendo o grip no mesmo ponto das maos:
 # centro_z = grip_z - 0.55 * escala. Sem rig/clips nas armas: animacao procedural.
 const WEAPONS := [
-	{"nome":"SMG NEXUS","file":"res://assets/smg.glb","tipo":"tiro","som":"smg","dano":18,"rpm":720.0,"pente":32,"reserva":128,"recarga":1.6,"zoom":55.0,"escala":0.34,"rot_y":90.0,"dispersao":0.014,"auto":true,"recuo":0.030,"ads_vel":8.5,"pos":Vector3(0,0.0,-0.16),"maos_pos":Vector3(-0.02,-0.065,0.03),"maos_esc":0.14},
-	{"nome":"AWP NEXUS","file":"res://assets/awp.glb","tipo":"tiro","som":"awp","dano":95,"rpm":42.0,"pente":5,"reserva":25,"recarga":2.6,"zoom":32.0,"escala":0.40,"rot_y":-90.0,"dispersao":0.022,"auto":false,"recuo":0.110,"ads_vel":5.0,"pos":Vector3(0,0.01,-0.20),"maos_pos":Vector3(-0.03,-0.055,0.03),"maos_esc":0.14},
-	{"nome":"PISTOLA NEXUS","file":"res://assets/pistola.glb","tipo":"tiro","som":"pistola","dano":30,"rpm":380.0,"pente":12,"reserva":60,"recarga":1.3,"zoom":58.0,"escala":0.235,"rot_y":-90.0,"dispersao":0.011,"auto":false,"recuo":0.045,"ads_vel":9.5,"pos":Vector3(0,-0.01,-0.13),"maos_pos":Vector3(-0.01,-0.075,0.02),"maos_esc":0.135},
+	{"nome":"SMG NEXUS","file":"res://assets/smg.glb","tipo":"tiro","som":"smg","dano":18,"rpm":720.0,"pente":32,"reserva":128,"recarga":1.6,"zoom":55.0,"escala":0.40,"rot_y":90.0,"dispersao":0.014,"auto":true,"recuo":0.030,"ads_vel":8.5,"pos":Vector3(0,0.0,-0.10),"maos_pos":Vector3(-0.02,-0.065,0.03),"maos_esc":0.14},
+	{"nome":"AWP NEXUS","file":"res://assets/awp.glb","tipo":"tiro","som":"awp","dano":95,"rpm":42.0,"pente":5,"reserva":25,"recarga":2.6,"zoom":32.0,"escala":0.44,"rot_y":-90.0,"dispersao":0.022,"auto":false,"recuo":0.110,"ads_vel":5.0,"pos":Vector3(0,0.01,-0.14),"maos_pos":Vector3(-0.03,-0.055,0.03),"maos_esc":0.14},
+	{"nome":"PISTOLA NEXUS","file":"res://assets/pistola.glb","tipo":"tiro","som":"pistola","dano":30,"rpm":380.0,"pente":12,"reserva":60,"recarga":1.3,"zoom":58.0,"escala":0.27,"rot_y":-90.0,"dispersao":0.011,"auto":false,"recuo":0.045,"ads_vel":9.5,"pos":Vector3(0,-0.01,-0.08),"maos_pos":Vector3(-0.01,-0.075,0.02),"maos_esc":0.135},
 	{"nome":"FACA NEXUS","file":"","tipo":"melee","som":"faca","dano":55,"rpm":110.0,"pente":0,"reserva":0,"recarga":0.0,"zoom":70.0,"escala":1.0,"rot_y":0.0,"dispersao":0.0,"auto":false,"recuo":0.0,"ads_vel":10.0,"pos":Vector3(0.03,-0.105,-0.15),"maos_pos":Vector3(0.0,-0.105,0.02),"maos_esc":0.13},
 	# Rifle/shotgun/granada procedurais proprios (sem asset de site sem licenca/rig provados).
 	{"nome":"RIFLE NEXUS","file":"","tipo":"tiro","som":"rifle","dano":34,"rpm":540.0,"pente":25,"reserva":100,"recarga":2.0,"zoom":48.0,"escala":1.0,"rot_y":0.0,"dispersao":0.008,"auto":true,"recuo":0.052,"ads_vel":7.0,"pos":Vector3(0,-0.02,-0.18),"maos_pos":Vector3(-0.02,-0.07,0.03),"maos_esc":0.14},
@@ -182,10 +182,10 @@ func _ambiente() -> void:
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.34
 	env.tonemap_exposure = 0.92
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.28
+	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.14
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = false # glow custa caro no mobile; emissao continua visivel
@@ -203,6 +203,11 @@ func _ambiente() -> void:
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol_ref = sol
 	add_child(sol)
+
+func _box_tex(pai: Node, pos: Vector3, tam: Vector3, cor: Color, colide := true) -> MeshInstance3D:
+	var mi := _box(pai, pos, tam, cor, colide, 0.8)
+	mi.material_override = _pbr(cor.lightened(0.55), 2.6)
+	return mi
 
 func _box(pai: Node, pos: Vector3, tam: Vector3, cor: Color, colide := true, rough := 0.85) -> MeshInstance3D:
 	# Mesh unitaria e material em cache: antes cada caixa criava BoxMesh + material
@@ -290,7 +295,7 @@ func _mapa() -> void:
 	gm.normal_texture = load("res://assets/asfalto-NormalGL.jpg")
 	gm.roughness_texture = load("res://assets/asfalto-Roughness.jpg")
 	gm.uv1_scale = Vector3(46, 46, 1)
-	gm.albedo_color = Color(0.34, 0.33, 0.31)
+	gm.albedo_color = Color(0.46, 0.43, 0.38)
 	pm.material = gm
 	chao.mesh = pm
 	mundo.add_child(chao)
@@ -304,15 +309,15 @@ func _mapa() -> void:
 	mundo.add_child(sb)
 	# Muros perimetrais
 	for d in [[0,-55,110,2],[0,55,110,2],[-55,0,2,110],[55,0,2,110]]:
-		_box(mundo, Vector3(d[0], 3, d[1]), Vector3(d[2], 6, d[3]), Color(0.45,0.42,0.4))
+		_box_tex(mundo, Vector3(d[0], 3, d[1]), Vector3(d[2], 6, d[3]), Color(0.42,0.4,0.38))
 	# Conteineres coloridos (cobertura)
-	var cores := [Color(0.58,0.28,0.16), Color(0.16,0.36,0.52), Color(0.24,0.42,0.34), Color(0.66,0.46,0.18), Color(0.34,0.38,0.44)]
+	var cores := [Color(0.42,0.2,0.12), Color(0.13,0.27,0.4), Color(0.18,0.32,0.26), Color(0.48,0.34,0.14), Color(0.26,0.3,0.35)]
 	var conts := [[-14,-10,0],[12,-16,1],[-20,8,1],[18,10,0],[0,-28,0],[-30,-26,1],[30,-4,1],[-6,22,0],[24,28,1],[-34,26,0],[6,2,1],[-2,-2,0]]
 	for i in conts.size():
 		var c = conts[i]
 		var tam := Vector3(12, 3.2, 3) if c[2] == 0 else Vector3(3, 3.2, 12)
 		obstaculos.append(Rect2(c[0] - tam.x / 2.0, c[1] - tam.z / 2.0, tam.x, tam.z))
-		_box(mundo, Vector3(c[0], 1.6, c[1]), tam, cores[i % cores.size()], true, 0.6)
+		_box_tex(mundo, Vector3(c[0], 1.6, c[1]), tam, cores[i % cores.size()])
 		_box(mundo, Vector3(c[0], 3.35, c[1]), tam + Vector3(0.2, 0.15, 0.2), cores[i % cores.size()].darkened(0.3), false, 0.6)
 		for r in 7:
 			var off := -4.8 + r * 1.6
@@ -380,10 +385,10 @@ func _mapa() -> void:
 	dump.position = Vector3(-24, 0.19, -34) # min.y do GLB e -0.045: compensa p/ nao afundar
 	mundo.add_child(dump)
 	_colisao(mundo, Vector3(-24, 0.52, -34), Vector3(1.6, 1.05, 1.55))
-	for fx in [-24.0, 0.0, 24.0]:
-		_box(mundo, Vector3(fx, 0.02, 0), Vector3(0.35, 0.04, 96), Color(0.95,0.72,0.18), false, 0.7)
-	for fz in [-24.0, 12.0]:
-		_box(mundo, Vector3(0, 0.02, fz), Vector3(96, 0.04, 0.35), Color(0.9,0.9,0.88), false, 0.7)
+	# Faixa central de rua: segmentos finos e apagados (antes: linha amarela
+	# gigante de 96m atravessando o mapa no video da 373).
+	for i in 16:
+		_box(mundo, Vector3(0, 0.015, -45.0 + i * 6.0), Vector3(0.22, 0.03, 2.6), Color(0.72,0.66,0.5), false, 0.8)
 	for pp in [Vector3(-36,0,-20), Vector3(36,0,-20), Vector3(-36,0,24), Vector3(36,0,24)]:
 		_box(mundo, pp + Vector3(0,2.6,0), Vector3(0.22,5.2,0.22), Color(0.16,0.18,0.22))
 		var lamp := OmniLight3D.new()
@@ -447,8 +452,8 @@ func _zonas_mapa() -> void:
 	# becos laterais. Colisao em tudo; obstaculos p/ spawn nao nascer dentro.
 	# GALPAO (norte): paredes com abertura de entrada virada p/ o spawn.
 	var gz := -40.0
-	_box(mundo, Vector3(-9, 3, gz), Vector3(14, 6, 1.2), Color(0.36,0.4,0.46))
-	_box(mundo, Vector3(9, 3, gz), Vector3(14, 6, 1.2), Color(0.36,0.4,0.46))
+	_box_tex(mundo, Vector3(-9, 3, gz), Vector3(14, 6, 1.2), Color(0.34,0.38,0.44))
+	_box_tex(mundo, Vector3(9, 3, gz), Vector3(14, 6, 1.2), Color(0.34,0.38,0.44))
 	_box(mundo, Vector3(0, 5.2, gz), Vector3(5, 1.6, 1.2), Color(0.3,0.34,0.4))
 	_box(mundo, Vector3(-16, 3, gz - 7), Vector3(1.2, 6, 15), Color(0.33,0.37,0.43))
 	_box(mundo, Vector3(16, 3, gz - 7), Vector3(1.2, 6, 15), Color(0.33,0.37,0.43))
@@ -465,7 +470,7 @@ func _zonas_mapa() -> void:
 		mundo.add_child(lamp)
 	# TELHADO (leste): plataforma 3.2m com rampa de acesso + degraus visuais + grade.
 	var tx := 38.0
-	_box(mundo, Vector3(tx, 1.6, -18), Vector3(16, 3.2, 14), Color(0.42,0.38,0.34))
+	_box_tex(mundo, Vector3(tx, 1.6, -18), Vector3(16, 3.2, 14), Color(0.4,0.36,0.32))
 	obstaculos.append(Rect2(tx - 8, -25, 16, 14))
 	_box(mundo, Vector3(tx + 7.6, 3.7, -18), Vector3(0.35, 1.0, 14), Color(0.2,0.22,0.26), false)
 	_box(mundo, Vector3(tx, 3.7, -24.6), Vector3(16, 1.0, 0.35), Color(0.2,0.22,0.26), false)
@@ -484,7 +489,7 @@ func _zonas_mapa() -> void:
 	mundo.add_child(rampa)
 	# BECOS (oeste): paredes em L formando corredores estreitos.
 	for bz in [-26.0, -8.0, 12.0]:
-		_box(mundo, Vector3(-38, 2.4, bz), Vector3(18, 4.8, 1.1), Color(0.4,0.34,0.3))
+		_box_tex(mundo, Vector3(-38, 2.4, bz), Vector3(18, 4.8, 1.1), Color(0.38,0.32,0.28))
 		_box(mundo, Vector3(-29.5, 2.4, bz + 5), Vector3(1.1, 4.8, 11), Color(0.37,0.32,0.29))
 		obstaculos.append(Rect2(-47, bz - 0.8, 18, 1.6))
 	_placa("BECO", Vector3(-38, 5.6, -6.8))
@@ -510,7 +515,7 @@ func _jogador() -> void:
 	add_child(player)
 	# Viewmodel: maos + arma reaproveitados
 	viewmodel = Node3D.new()
-	viewmodel.position = Vector3(0.19, -0.20, -0.58)
+	viewmodel.position = Vector3(0.17, -0.18, -0.46)
 	cam.add_child(viewmodel)
 	# Maos medidas: dedos no centro em z -0.92..-0.40, antebracos nas laterais ate
 	# z +0.93. Ou seja, ja vem em convencao FPS (dedos p/ frente, antebraco p/ a
@@ -565,69 +570,63 @@ func _aplicar_arma(idx: int) -> void:
 	equip_t = 0.32 # animacao de sacar: sobe do dip ate a posicao
 
 func _luva(pos: Vector3, rot_z: float) -> Node3D:
-	# Luva tatica procedural: palma + 4 dedos enrolados no grip + polegar.
-	# Fecha o grip visualmente onde o GLB de maos so mostrava tubo de antebraco.
+	# Luva tatica escura em escala real (373: bolha azul gigante + cilindro
+	# horizontal). Palma achatada, 4 dedos enrolados no grip, polegar lateral,
+	# antebraco fino descendo p/ tras e saindo do quadro.
 	var raiz := Node3D.new()
 	raiz.position = pos
 	raiz.rotation.z = rot_z
-	var mat_luva := _mat(Color(0.10,0.12,0.20), 0.75)
-	var mat_det := _mat(Color(0.16,0.18,0.22), 0.8)
+	var mat_luva := _mat(Color(0.07,0.08,0.10), 0.8)
+	var mat_det := _mat(Color(0.13,0.15,0.13), 0.85)
 	var palma := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.036; sm.height = 0.072; sm.radial_segments = 14; sm.rings = 8
+	sm.radius = 0.034; sm.height = 0.068; sm.radial_segments = 14; sm.rings = 8
 	sm.material = mat_luva
 	palma.mesh = sm
-	palma.scale = Vector3(0.8, 1.05, 1.25)
+	palma.scale = Vector3(0.75, 1.0, 1.3)
 	raiz.add_child(palma)
 	for i in 4:
 		var dedo := MeshInstance3D.new()
 		var cm := CapsuleMesh.new()
-		cm.radius = 0.0095; cm.height = 0.046; cm.radial_segments = 8
+		cm.radius = 0.0085; cm.height = 0.042; cm.radial_segments = 8
 		cm.material = mat_luva
 		dedo.mesh = cm
-		var ang := -0.9 + i * 0.55
-		dedo.position = Vector3(sin(ang) * 0.038, -cos(ang) * 0.030 + 0.012, -0.028 + i * 0.019)
-		dedo.rotation_degrees = Vector3(18, 0, rad_to_deg(ang) * 0.8)
+		var ang := -0.85 + i * 0.5
+		dedo.position = Vector3(sin(ang) * 0.032, -cos(ang) * 0.026 + 0.010, -0.024 + i * 0.017)
+		dedo.rotation_degrees = Vector3(15, 0, rad_to_deg(ang) * 0.8)
 		raiz.add_child(dedo)
 	var polegar := MeshInstance3D.new()
 	var pm2 := CapsuleMesh.new()
-	pm2.radius = 0.0105; pm2.height = 0.05; pm2.radial_segments = 8
+	pm2.radius = 0.0095; pm2.height = 0.046; pm2.radial_segments = 8
 	pm2.material = mat_det
 	polegar.mesh = pm2
-	polegar.position = Vector3(-0.042, 0.018, -0.01)
-	polegar.rotation_degrees = Vector3(-32, 0, 48)
+	polegar.position = Vector3(-0.036, 0.016, -0.008)
+	polegar.rotation_degrees = Vector3(-30, 0, 45)
 	raiz.add_child(polegar)
+	# Antebraco: cilindro fino inclinado p/ baixo e p/ a camera, manga escura.
 	var punho := MeshInstance3D.new()
 	var cm3 := CylinderMesh.new()
-	cm3.top_radius = 0.030; cm3.bottom_radius = 0.042; cm3.height = 0.34
+	cm3.top_radius = 0.026; cm3.bottom_radius = 0.034; cm3.height = 0.30
 	cm3.material = mat_det
 	punho.mesh = cm3
-	punho.position = Vector3(0.03, -0.10, 0.17)
-	punho.rotation_degrees = Vector3(58, 0, -14)
+	punho.position = Vector3(0.045, -0.13, 0.10)
+	punho.rotation_degrees = Vector3(38, 0, -20)
 	raiz.add_child(punho)
 	return raiz
 
 func _montar_luvas(idx: int) -> void:
 	if luvas_node == null: return
 	for f in luvas_node.get_children(): f.queue_free()
-	# Posicoes medidas no viewmodel por arma: direita no grip/gatilho,
-	# esquerda no foregrip (SMG/AWP), empilhada (pistola), so direita (faca).
-	var dir_pos: Vector3 = [Vector3(0.015,-0.085,0.005), Vector3(0.015,-0.080,0.005), Vector3(0.008,-0.088,0.012), Vector3(0.035,-0.108,0.018), Vector3(0.015,-0.085,0.005), Vector3(0.015,-0.085,0.005), Vector3(0.04,-0.095,0.01)][idx]
-	var luva_dir := _luva(dir_pos, -0.18)
-	luva_dir.scale = Vector3.ONE * 1.45
-	luvas_node.add_child(luva_dir)
+	# Grip medido no render: direita sob o receptor/gatilho, esquerda no
+	# foregrip. Sem escala 1.45 (373: luva maior que a arma).
+	var dir_pos: Vector3 = [Vector3(0.01,-0.10,0.0), Vector3(0.01,-0.095,0.0), Vector3(0.005,-0.10,0.01), Vector3(0.035,-0.115,0.02), Vector3(0.01,-0.10,0.0), Vector3(0.01,-0.10,0.0), Vector3(0.04,-0.10,0.01)][idx]
+	luvas_node.add_child(_luva(dir_pos, -0.15))
 	if idx in [0, 4, 5]:
-		var le := _luva(Vector3(-0.012,-0.062,-0.30), 0.35)
-		le.scale = Vector3.ONE * 1.45
-		luvas_node.add_child(le)
+		luvas_node.add_child(_luva(Vector3(-0.01,-0.075,-0.30), 0.3))
 	elif idx == 1:
-		var le2 := _luva(Vector3(-0.012,-0.058,-0.34), 0.35)
-		le2.scale = Vector3.ONE * 1.45
-		luvas_node.add_child(le2)
+		luvas_node.add_child(_luva(Vector3(-0.01,-0.07,-0.34), 0.3))
 	elif idx == 2:
-		var le3 := _luva(Vector3(-0.018,-0.112,0.045), 0.55)
-		le3.scale = Vector3.ONE * 1.45
-		luvas_node.add_child(le3)
+		luvas_node.add_child(_luva(Vector3(-0.02,-0.125,0.04), 0.5))
 
 func _peca(pai: Node, tam: Vector3, pos: Vector3, cor: Color, rot := Vector3.ZERO) -> void:
 	var mi := MeshInstance3D.new()
@@ -673,8 +672,8 @@ func _faca() -> Node3D:
 	var raiz := Node3D.new()
 	var lamina := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.012, 0.05, 0.27)
-	bm.material = _mat(Color(0.42, 0.47, 0.55), 0.38, 0.25)
+	bm.size = Vector3(0.014, 0.055, 0.30)
+	bm.material = _mat(Color(0.15, 0.17, 0.21), 0.42, 0.35)
 	lamina.mesh = bm
 	lamina.position = Vector3(0, 0.01, -0.165)
 	lamina.rotation_degrees = Vector3(-6, 0, 0)
@@ -821,10 +820,13 @@ func _aplicar_qualidade() -> void:
 	get_viewport().scaling_3d_scale = [0.75, 0.85, 1.0][qualidade]
 
 func _aplicar_skin() -> void:
-	var cores_skin := [Color(1,1,1), Color(0.95,0.75,0.45), Color(0.45,1.0,0.85), Color(1.0,0.82,0.3)]
-	if arma_node:
+	# CAUSA DO BRANCO (373): _tingir trocava albedo_color de TODA superficie;
+	# arma procedural/faca nao tem textura, entao virava branca. Skin so tinge
+	# GLB texturizado (multiplica a textura); procedural mantem a cor propria.
+	var cores_skin := [Color(0.52,0.56,0.62), Color(0.95,0.75,0.45), Color(0.45,1.0,0.85), Color(1.0,0.82,0.3)]
+	if arma_node and WEAPONS[arma_idx].file != "":
 		_tingir(arma_node, cores_skin[skin_idx])
-	if arma_lobby:
+	if arma_lobby and WEAPONS[arma_idx].file != "":
 		_tingir(arma_lobby, cores_skin[skin_idx])
 
 func _label(txt: String, tam: int, cor := Color.WHITE) -> Label:
@@ -854,7 +856,7 @@ func _ui() -> void:
 	lobby_fundo_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lobby_fundo_cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	lobby_fundo_cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	lobby_fundo_cover.modulate = Color(0.42, 0.48, 0.62, 1)
+	lobby_fundo_cover.modulate = Color(0.30, 0.36, 0.50, 1)
 	lobby_fundo_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(lobby_fundo_cover)
 	lobby_fundo = TextureRect.new()
@@ -1185,8 +1187,8 @@ func _spawn_bot() -> void:
 	var anim := _achar_anim(corpo)
 	# SMG boca +X; node encara o jogador com -Z, logo rot_y 90 aponta p/ o jogador.
 	# Escala 0.34 = 0.65m de comprimento (antes 0.4 = 0.76m, grande p/ o corpo de 1.82m).
-	var arma := _glb("res://assets/smg.glb", 0.34)
-	arma.position = Vector3(0.24, 1.34, -0.32)
+	var arma := _glb("res://assets/smg.glb", 0.40)
+	arma.position = Vector3(0.16, 1.30, -0.44)
 	arma.rotation_degrees = Vector3(0, 90, 0)
 	node.add_child(arma)
 	node.position = _spawn_pos_bot()
@@ -1199,10 +1201,11 @@ func _spawn_bot() -> void:
 	if papel == "suporte": vel *= 0.88
 	var nomes_bot := ["Vex","Kobra","Tigre","Raven","Bolt","Sombra"]
 	var nome_bot: String = nomes_bot[bots.size() % nomes_bot.size()]
-	_tingir(corpo, [Color(1,0.82,0.78), Color(0.78,0.88,1), Color(0.82,1,0.84), Color(1,0.95,0.75), Color(0.9,0.8,1), Color(0.75,0.95,0.95)][bots.size() % 6])
+	# Macacao laranja da textura vira operador escuro (373: boneco laranja).
+	_tingir(corpo, [Color(0.16,0.24,0.4), Color(0.16,0.3,0.24), Color(0.28,0.27,0.22), Color(0.2,0.2,0.34), Color(0.3,0.22,0.18), Color(0.16,0.26,0.3)][bots.size() % 6])
 	var tag := Label3D.new()
 	tag.text = nome_bot
-	tag.font_size = 72
+	tag.font_size = 56
 	tag.modulate = Color(1, 0.45, 0.3)
 	tag.outline_size = 12
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1903,7 +1906,7 @@ func _process(delta: float) -> void:
 	var swing: float = sin(clamp(1.0 - swing_t / 0.36, 0.0, 1.0) * PI) if swing_t > 0 else 0.0
 	# ADS em y -0.17: topo da arma (SMG +0.155, AWP +0.117, pistola +0.183 rel. ao
 	# viewmodel) fica a ~0.02-0.05 abaixo do centro da mira, sem cobrir o alvo.
-	var base := Vector3(0.19, -0.20, -0.58).lerp(Vector3(0, -0.145, -0.55), ads_t)
+	var base := Vector3(0.17, -0.18, -0.46).lerp(Vector3(0, -0.135, -0.46), ads_t)
 	viewmodel.position = base
 	if equip_t > 0: equip_t -= delta
 	viewmodel.position.y += -sin(clamp(equip_t / 0.32, 0.0, 1.0) * PI * 0.5) * 0.16 + sin(bob) * 0.014 * mv.length() * (1.0 - ads_t) + sin(tempo * 1.7) * 0.004 - troca_dip - rec_dip
@@ -1944,7 +1947,7 @@ func _bots(delta: float) -> void:
 					b.rajada = 0
 					b.corpo.rotation = Vector3(0, PI, 0)
 					b.corpo.position = Vector3.ZERO
-					b.arma.position = Vector3(0.24, 1.34, -0.32)
+					b.arma.position = Vector3(0.10, 1.32, -0.32)
 					b.arma.rotation_degrees = Vector3(0, 90, 0)
 					b.node.position = _spawn_pos_bot()
 					_bot_clip(b, "parado" if modo == "treino" else "correr")
@@ -2022,12 +2025,12 @@ func _bots(delta: float) -> void:
 			var passo := sin(tempo * 8.5 + b.fase)
 			b.corpo.position.y = abs(passo) * 0.02
 			b.corpo.rotation = Vector3(0.10, PI, passo * 0.045)
-			b.arma.position = Vector3(0.24, 1.34 + passo * 0.02, -0.32)
+			b.arma.position = Vector3(0.10, 1.32 + passo * 0.02, -0.32)
 			_bot_clip(b, "correr")
 		else:
 			b.corpo.position.y = 0
 			b.corpo.rotation = Vector3(0, PI, 0)
-			b.arma.position = Vector3(0.24, 1.36, -0.34)
+			b.arma.position = Vector3(0.10, 1.34, -0.42)
 			_bot_clip(b, "parado" if modo == "treino" else "apontar")
 		if b.flinch > 0:
 			b.flinch -= delta
@@ -2216,13 +2219,15 @@ func _atualizar_ui() -> void:
 		barra_vida.visible = false
 		barra_vida_bg.visible = false
 		_set_text(lbl_chat, "Chat  •  junior9yz: bora mata-mata?" if estado == "lobby" else "")
-		lbl_chat.position = Vector2(safe.position.x + 36, safe.end.y - 178)
+		lbl_chat.position = Vector2(safe.position.x + 36, safe.end.y - 196)
 		_set_text(lbl_moedas, "● " + str(recompensa_total) + " moedas    ◆ " + str(int(recompensa_total / 50)) + " gemas" if estado == "lobby" else "")
 		lbl_moedas.position = Vector2(safe.end.x - 700, safe.position.y + 28)
 		lbl_moedas.size = Vector2(660, 50)
 		lbl_moedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_set_text(lbl_titulo, "NEXUS STRIKE" if estado == "lobby" else "")
-		lbl_titulo.position = Vector2(safe.position.x + 36, safe.position.y + 18)
+		lbl_titulo.add_theme_font_size_override("font_size", 54)
+		lbl_titulo.position = Vector2(safe.position.x + 36, safe.position.y + 30)
+		lbl_titulo.size = Vector2(700, 80)
 		var missoes := ["Missao do dia: 5 headshots", "Missao do dia: vencer 1 mata-mata", "Missao do dia: sobreviver 3 ondas", "Missao do dia: 12 alvos no treino"]
 		var eventos := ["Evento: Noite Neon no Patio Zero", "Evento: Cacada de Headshots", "Evento: Defesa em Dobro", "Evento: Treino Premiado"]
 		_set_text(lbl_info, ("Mapa: Patio Zero  •  " + missoes[Time.get_date_dict_from_system().day % 4]) if estado == "lobby" else "")
@@ -2248,16 +2253,22 @@ func _atualizar_ui() -> void:
 		if WEAPONS[arma_idx].pente > 0 and recarregando <= 0.0:
 			if municao == 0 and reserva == 0: aviso_mun = "  SEM MUNICAO"
 			elif municao <= int(WEAPONS[arma_idx].pente * 0.25): aviso_mun = "  POUCA MUNICAO!"
-		_set_text(lbl_hud, "♥ " + str(int(max(vida, 0))) + objetivo + "   MORTES " + str(mortes) + "   " + relogio + "\n" + WEAPONS[arma_idx].nome + "  " + str(municao) + "/" + str(reserva) + ("  RECARREGANDO" if recarregando > 0 else aviso_mun))
-		lbl_hud.position = Vector2(safe.position.x + 36, safe.position.y + 158)
+		_set_text(lbl_hud, "♥ " + str(int(max(vida, 0))) + objetivo + "   " + relogio)
+		lbl_hud.position = Vector2(s.x / 2 - 520, safe.position.y + 30)
+		lbl_hud.size = Vector2(1040, 60)
+		lbl_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_set_text(lbl_info, WEAPONS[arma_idx].nome + "  " + str(municao) + "/" + str(reserva) + ("  RECARREGANDO" if recarregando > 0 else aviso_mun))
+		lbl_info.position = Vector2(safe.end.x - 760, safe.position.y + 158)
+		lbl_info.size = Vector2(720, 54)
+		lbl_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_set_text(lbl_feed, "\n".join(killfeed))
-		lbl_feed.position = Vector2(safe.end.x - 520, safe.position.y + 158)
+		lbl_feed.position = Vector2(safe.end.x - 520, safe.position.y + 222)
 		lbl_feed.size = Vector2(480, 140)
 		lbl_feed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_set_text(lbl_mapa, "")
 		# Minimapa grafico: jogador verde, bots vermelhos, barris laranja.
-		var mm_tam := 300.0
-		var mm_pos := Vector2(safe.position.x + 28, safe.position.y + 300)
+		var mm_tam := 238.0
+		var mm_pos := Vector2(safe.position.x + 28, safe.position.y + 316)
 		minimapa.visible = estado == "partida"
 		minimapa.position = mm_pos
 		minimapa.size = Vector2(mm_tam, mm_tam)
@@ -2287,12 +2298,13 @@ func _atualizar_ui() -> void:
 			di += 1
 		barra_vida_bg.visible = estado == "partida"
 		barra_vida.visible = estado == "partida"
-		barra_vida_bg.position = Vector2(safe.position.x + 36, safe.position.y + 252)
+		barra_vida_bg.position = Vector2(safe.position.x + 36, safe.position.y + 262)
 		barra_vida_bg.size = Vector2(360, 22)
 		barra_vida.position = barra_vida_bg.position + Vector2(2, 2)
 		barra_vida.size = Vector2(356.0 * clamp(vida, 0.0, 100.0) / 100.0, 18)
 		barra_vida.color = Color(0.25,0.9,0.4,0.95) if vida >= 30.0 else Color(0.95,0.25,0.15,0.95)
 		if estado == "pausa":
+			_set_text(lbl_hud, "")
 			_set_text(lbl_info, "PLACAR  Abates " + str(pontos) + "  Mortes " + str(mortes) + "  Vida " + str(int(max(vida,0))) + "  Recompensa total " + str(recompensa_total))
 			lbl_info.position = Vector2(s.x / 2 - 520, s.y / 2 - 150)
 			lbl_info.size = Vector2(1040, 60)
